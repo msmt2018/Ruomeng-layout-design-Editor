@@ -1,3 +1,5 @@
+import org.gradle.kotlin.dsl.withGroovyBuilder
+
 plugins {
     id("ruomeng.android.library")
     id("com.google.protobuf")
@@ -37,11 +39,13 @@ dependencies {
  * Keep the checked-in AAPT2 schemas as the source of truth. The import root is
  * src/main/proto-schemas, matching the framework-relative import statements.
  */
-android.sourceSets.getByName("main").extensions.configure<org.gradle.api.file.SourceDirectorySet>("proto") {
-    srcDir("src/main/proto-schemas")
+android.sourceSets.getByName("main").withGroovyBuilder {
+    "proto" {
+        "srcDir"("src/main/proto-schemas")
+    }
 }
 
-val protobufRuntimeVersion = libs.versions.protobuf.get()
+val protobufRuntimeVersion = libs.versions.protobuf
 
 protobuf {
     protoc {
