@@ -13,7 +13,7 @@ The module remains at `xml/aaptcompiler`; all original production sources, tests
 ## Proto generation
 
 - Standard schema root: `src/main/proto`.
-- Includes `ApkInfo.proto`, `ResourceMetadata.proto`, and AAPT2's `Configuration.proto`, `Resources.proto`, and `ResourcesInternal.proto` under the framework-relative import hierarchy.
+- Keeps all five schemas together at the `src/main/proto` root so Protoc resolves sibling imports directly (`Configuration.proto` and `Resources.proto`) without depending on AOSP repository-relative paths.
 - Protoc is pinned to protobuf runtime version 4.31.1.
 - Every Android variant generates full Java message classes and Kotlin DSL wrappers from the same schemas.
 - Generated Java is wired by the protobuf Gradle plugin. Generated Kotlin is registered with the matching Android variant through the Android Components variant source API.
