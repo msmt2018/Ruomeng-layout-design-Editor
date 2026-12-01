@@ -3,7 +3,9 @@ package com.zerostudio.idea.designer.core.xml.model
 import com.zerostudio.idea.designer.core.common.DocumentRevision
 import com.zerostudio.idea.designer.core.xml.document.XmlDocumentSnapshot
 import com.zerostudio.idea.designer.core.xml.parser.TolerantXmlParser
+import com.zerostudio.idea.designer.core.xml.parser.XmlSyntaxKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,10 +28,12 @@ class XmlModelBuilderTest {
         val orientation = root.attributes.single()
         assertEquals("android:orientation", orientation.qualifiedName)
         assertEquals("vertical", orientation.value)
-        assertEquals("android:orientation=\"vertical\"",
-            source.substring(orientation.sourceStart, orientation.sourceEndExclusive))
+        assertEquals(
+            "android:orientation=\"vertical\"",
+            source.substring(orientation.sourceStart, orientation.sourceEndExclusive)
+        )
 
-        val child = root.children.single()
+        val child = root.elementChildren.single()
         assertEquals("TextView", child.elementName)
         assertEquals("A &amp; B", child.attributes.single().value)
         assertTrue(child.stableId.startsWith(root.stableId))
@@ -42,6 +46,35 @@ class XmlModelBuilderTest {
         val model = XmlModelBuilder.build(snapshot, parser.parse(snapshot))
 
         assertEquals("unfinished", model.roots.single().attributes.single().value)
+    }
+
+    @Test
+    fun retainsAllPsiLikeContentNodesAndParserDiagnostics() {
+        val source = "<root><!--note-->text<![CDATA[data]]><?target value?><child/></root>"
+        val snapshot = XmlDocumentSnapshot(DocumentRevision(3), source)
+        val parsed = parser.parse(snapshot)
+        val model = XmlModelBuilder.build(snapshot, parsed)
+        val root = model.roots.single()
+
+        assertEquals(
+            listOf(XmlSyntaxKind.COMMENT, XmlSyntaxKind.TEXT, XmlSyntaxKind.CDATA,
+                XmlSyntaxKind.PROCESSING_INSTRUCTION, XmlSyntaxKind.ELEMENT),
+            root.children.map { if (it is XmlModelLeaf) it.kind else XmlSyntaxKind.ELEMENT }
+        )
+        assertEquals(parsed.diagnostics, model.diagnostics)
+        val comment = root.children.first() as XmlModelLeaf
+        assertEquals("<!--note-->", comment.text)
+    }
+
+    @Test
+    fun retainsDocumentLevelCommentsAndDoctype() {
+        val source = "<!--header--><!DOCTYPE root><root/>"
+        val snapshot = XmlDocumentSnapshot(DocumentRevision(0), source)
+        val model = XmlModelBuilder.build(snapshot, parser.parse(snapshot))
+
+        assertEquals(1, model.roots.size)
+        assertEquals(listOf(XmlSyntaxKind.COMMENT, XmlSyntaxKind.DOCTYPE),
+            model.content.filterIsInstance<XmlModelLeaf>().map { it.kind })
     }
 
     @Test(expected = IllegalArgumentException::class)
