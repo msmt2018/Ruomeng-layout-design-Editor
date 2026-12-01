@@ -5,7 +5,11 @@ plugins {
 
 android {
     namespace = "com.zerostudio.idea.designer"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.zerostudio.idea.designer"
