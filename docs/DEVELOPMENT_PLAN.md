@@ -706,3 +706,91 @@ Android XmlPullParser、SAX、DOM 可以作为基础解析组件，但单独使�
 6. 每个包标注为直接依赖、源码裁剪、Android adapter、等价替代或排除，并记录版本组合与回归测试。
 
 **当前决策：** 直接采用官方 Layoutlib API 和 framework resources；优先复用通过 ART 验证的 Android Tools 纯逻辑模块，不重写已有的 Android 资源、SDK、Manifest 算法。Layoutlib 核心是否可原样运行、IntelliJ XML PSI 是否可移植，分别由 ART POC 决定。桌面 native runtime 不能直接当 Android .so 使用。
+
+
+---
+
+## 17. `source/xml/` 全量 Android Runtime 迁移要求（强制范围）
+
+### 17.1 范围定义：整个源码树，不允许选择性迁移
+
+`source/xml/` 是必须完整迁移、重构并兼容 Android 的核心工程范围。迁移对象不是少数 XML Parser/PSI API 模块，而是该目录下**全部上游 XML 源码模块及其源码、资源、测试、配置和必要构建逻辑**。当前源码树已识别的模块包括：
+
+- `dom-impl`
+- `dom-openapi`
+- `dom-tests`
+- `emmet`
+- `impl`
+- `langInjection`
+- `plugin`
+- `relaxng`
+- `testFramework`
+- `tests`
+- `vcs`
+- `xml-analysis-api`
+- `xml-analysis-impl`
+- `xml-parser`
+- `xml-psi-api`
+- `xml-psi-impl`
+- `xml-structure-view-api`
+- `xml-structure-view-impl`
+- `xml-syntax`
+- `xml-ui-common`
+- `xmlbeans`
+
+以上清单是模块级入口，不是允许只迁移这些目录中的部分文件。必须递归枚举 `source/xml/` 的完整文件树，建立文件级迁移台账；任何源码文件都必须有明确处理结论，不允许无记录地遗漏。对于上游模块依赖的 IntelliJ Platform、Java/Kotlin PSI、VFS、Document、AST/Stub/Index、ReadAction/WriteAction、消息总线、扩展点、服务容器、Swing/AWT UI、插件系统和桌面文件系统能力，均需逐项替换为 Android 可运行实现或 Android 适配接口。
+
+### 17.2 目标不是保留桌面运行方式，而是完整 Android 化
+
+- 最终 XML 子系统必须在 Android ART 中运行，不得要求安装 IntelliJ IDEA/Android Studio，不得依赖桌面 IDE 进程、Swing/AWT、桌面 EDT 或桌面插件容器。
+- 不能将原始 IntelliJ Platform 依赖作为 Android App 的运行时前提；可以在开发/迁移阶段使用上游源码、工具和桌面测试环境辅助对照，但交付的 Android 运行时必须自包含其所需能力。
+- 保留上游 XML 模块的外部可观察行为、语言语义、扩展能力和用户工作流。内部实现允许改为 Android Native，但必须维持稳定的兼容 API/Facade，使 Designer、NlModel、XML Editor 和后续工具不需要绑定具体后端。
+- 不能以“该功能属于 IDE”“该模块不是核心”或“Android 没有对应桌面 API”为理由删除功能。若某能力与移动端交互不匹配，应重新设计 Android UX，但保留其语义和可达能力。
+- 不得将 XmlPullParser、SAX、普通 DOM 或单次全量解析作为完整替代方案；它们只能作为底层解析工具。
+
+### 17.3 全量功能域
+
+文件级迁移必须覆盖上游源码实际包含的全部功能域，至少逐项核对：
+
+1. XML Lexer、Token、Parser、语法树、错误恢复、编辑态不完整文档解析、实体、命名空间、DTD、Schema。
+2. XML PSI/AST、节点访问、父子关系、源码范围、注释/空白/属性顺序保留、节点替换和增量重建。
+3. XML DOM、描述符、类型化属性、DOM 与 PSI 同步、动态描述符和扩展机制。
+4. XML 语言服务：语法高亮、代码折叠、配对/结构编辑、格式化、缩进、注释、输入处理、Completion、Resolve、Reference、Find Usages、Rename、Navigation。
+5. XML 分析：Inspection、错误/警告、Quick Fix、Annotator、Validation、Schema/DTD/Relax NG 支持。
+6. XML Structure View、节点树、定位、过滤、搜索、折叠、与编辑器/Designer 选择状态同步。
+7. Emmet、语言注入、XMLBeans 相关功能、VCS/差异或历史集成中上游实际提供的 XML 能力；逐项确认其上游入口和依赖，不得静默忽略。
+8. XML 插件注册、扩展点、服务、配置、持久化、索引和缓存机制：重构为 Android 可用的模块注册、依赖注入、存储、索引与缓存机制。
+9. XML 文件系统抽象、Document 生命周期、并发读写、事务、撤销/重做、监听器和事件传播。
+10. 所有上游测试与测试数据：迁移可复用测试；桌面平台专属测试重写为 Android/JVM 可执行测试；补充 ART 真机/模拟器集成测试。
+
+以上为最低审计清单。若源码中还存在其他模块、扩展、测试或语言能力，必须纳入台账，不得以本清单作为裁剪边界。
+
+### 17.4 Android 目标架构
+
+将桌面平台能力按职责拆分为平台无关核心和 Android 平台适配层，至少建立：
+
+- **XML Core**：Lexer、Parser、Token、AST、错误恢复、增量解析。
+- **XML Document**：可编辑文档、文本缓冲区、行列映射、源码范围、局部 patch、版本与快照。
+- **XML PSI-Compatible Model**：XmlFile、XmlDocument、XmlTag、XmlAttribute、XmlAttributeValue、XmlText、XmlComment、XmlDoctype 等稳定节点 API。
+- **XML DOM / Descriptor**：类型化 DOM、描述符、Schema/DTD/Relax NG、命名空间和语义验证。
+- **XML Language Services**：Highlight、Completion、Reference、Resolve、Navigation、Inspection、Quick Fix、Formatter、Refactoring。
+- **XML Structure / Presentation API**：平台无关结构树模型，由 Jetpack Compose Material 3 实现 Android 展示和交互。
+- **XML Android Integration**：Android SDK、sdk-common、资源索引、Manifest、布局属性和资源引用集成。
+- **XML Runtime / Platform**：ART 线程与协程调度、文件访问、存储、生命周期、缓存、持久化、并发和取消机制。
+- **XML Transaction / History**：原子写入、回滚、Undo/Redo、批处理、冲突检测及与 Designer Model 的双向同步。
+- **XML Compatibility / Extension**：迁移上游扩展点和插件能力，形成 Android 可用的注册与扩展机制。
+
+### 17.5 迁移约束与验收
+
+1. **完整盘点**：递归生成 `source/xml/` 文件清单；每个文件记录上游路径、模块、用途、依赖、许可证、目标模块、迁移状态和测试证据。
+2. **依赖闭包**：不能只审计 XML 目录内部依赖。所有被引用的 IntelliJ Platform/其他源码模块都必须继续追踪，直到替代实现或可运行依赖形成闭包。
+3. **逐文件处置**：每个文件必须标记为直接移植、Android 化重构、合并迁移、由已验证依赖替代、测试/资源迁移或经证明确实不进入运行时的构建/开发资料。最后一种也必须说明理由和对应替代，不得简单丢弃。
+4. **许可证**：保留每个上游文件的版权、许可证和 NOTICE；按模块维护第三方许可证与来源 commit。
+5. **API 稳定性**：先建立平台无关 API，再迁移实现；禁止把 Android View、Activity、Compose 类型渗透到 XML Core/AST/Document 的底层接口。
+6. **性能**：支持大 XML 文件、局部编辑、增量 AST 更新、取消、并发读取、低分配和受控缓存；避免每次键入都全量解析/复制整个文档。
+7. **一致性**：编辑器文本、AST/PSI façade、DOM、Android Resource Model、NlModel 和 Designer Scene 必须有明确同步及事务规则。
+8. **测试等价**：将上游 XML 测试按行为迁移，覆盖合法/非法/不完整 XML、命名空间、实体、DTD/Schema、DOM、补全、Resolve、格式化、重构、Inspection、Quick Fix、结构树、增量更新、撤销重做和并发。
+9. **Android 验收**：核心测试之外，必须在 Android ART 真机/模拟器验证启动、文件读写、输入编辑、生命周期恢复、内存回收、后台任务取消和大型文件性能。
+10. **完成定义**：只有文件台账无未处置项、功能 parity matrix 无未说明缺口、目标测试通过、ART 集成验证通过，才允许声明 XML 全量迁移完成。
+
+**最终要求：** `source/xml/` 全部源码都必须完成迁移重构并兼容 Android 运行时及应用上下文。可以更换底层技术和架构，但不能缩减功能范围；任何不能直接移植的 IntelliJ/桌面能力，都必须有 Android 端等价实现和测试证据。
