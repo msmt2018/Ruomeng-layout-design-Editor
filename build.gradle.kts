@@ -2,6 +2,7 @@ import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.LibraryExtension
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.tasks.testing.Test
+import org.gradle.api.plugins.JavaPluginExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
@@ -51,7 +52,9 @@ subprojects {
         pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
         extensions.configure<ApplicationExtension> {
             namespace = "com.zerostudio.idea.designer.app"
-            compileSdk = 36
+            compileSdk {
+                version = release(37) { minorApiLevel = 1 }
+            }
             defaultConfig {
                 applicationId = "com.zerostudio.idea.designer"
                 minSdk = 26
@@ -84,6 +87,10 @@ subprojects {
         extensions.configure<KotlinJvmProjectExtension> {
             jvmToolchain(21)
             compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
+        }
+        extensions.configure<JavaPluginExtension> {
+            sourceCompatibility = JavaVersion.VERSION_17
+            targetCompatibility = JavaVersion.VERSION_17
         }
         dependencies.add("testImplementation", catalog.findLibrary("kotlin-test-junit").get())
         dependencies.add("testImplementation", catalog.findLibrary("junit").get())
