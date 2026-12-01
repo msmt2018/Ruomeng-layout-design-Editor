@@ -33,6 +33,12 @@ jetbrains-annotations = { group = "org.jetbrains", name = "annotations", version
 intellij-platform-syntax = { group = "com.jetbrains.intellij.platform", name = "syntax", version.ref = "intellij-platform" }
 intellij-platform-syntax-util = { group = "com.jetbrains.intellij.platform", name = "syntax-util", version.ref = "intellij-platform" }
 intellij-platform-util-multiplatform = { group = "com.jetbrains.intellij.platform", name = "util-multiplatform", version.ref = "intellij-platform" }
+intellij-platform-core = { group = "com.jetbrains.intellij.platform", name = "core", version.ref = "intellij-platform" }
+intellij-platform-core-impl = { group = "com.jetbrains.intellij.platform", name = "core-impl", version.ref = "intellij-platform" }
+intellij-platform-util = { group = "com.jetbrains.intellij.platform", name = "util", version.ref = "intellij-platform" }
+intellij-platform-util-base = { group = "com.jetbrains.intellij.platform", name = "util-base", version.ref = "intellij-platform" }
+intellij-platform-editor-ui-api = { group = "com.jetbrains.intellij.platform", name = "editor-ui-api", version.ref = "intellij-platform" }
+intellij-platform-syntax-psi = { group = "com.jetbrains.intellij.platform", name = "syntax-psi", version.ref = "intellij-platform" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
