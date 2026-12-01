@@ -16,6 +16,15 @@ The portable `tools.sdklib.core` target depends on:
 
 The full published `sdklib` artifact additionally bundles SDK repository/addon/site/system-image schema-generated libraries and command-line manager components. The IDE-facing IML target also references IntelliJ Java/SDK and generated schema classes. The source BUILD file excludes the `tool/**` Java sources from the core target and compiles CLI tools as separate targets; preserve this distinction.
 
+## Android compatibility findings
+
+The production device model uses desktop AWT geometry types, including:
+- `java.awt.Point` in `Meta.java`, `DeviceWriter.java` and `DeviceParser.java`
+- `java.awt.Dimension` in `Device.java` and `DeviceScreenShape.kt`
+- `java.awt.Shape`, `java.awt.geom.Area`, `Ellipse2D` and `Rectangle2D` in `DeviceScreenShape.kt`
+
+These are not Android graphics APIs. The device geometry and screen-shape algorithms must be ported to Android-native `android.graphics.Point`, `PointF`, `RectF`, `Path` / `Region` or a portable geometry layer, with adapters at API boundaries where required. Preserve shape semantics, cutout geometry, device XML parsing and serialization; do not exclude these classes or replace them with fixed/default values.
+
 ## Android migration status
 
 - [x] Copy all 368 upstream files and metadata unchanged.
