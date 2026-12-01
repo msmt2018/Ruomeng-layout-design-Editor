@@ -794,3 +794,89 @@ Android XmlPullParser、SAX、DOM 可以作为基础解析组件，但单独使�
 10. **完成定义**：只有文件台账无未处置项、功能 parity matrix 无未说明缺口、目标测试通过、ART 集成验证通过，才允许声明 XML 全量迁移完成。
 
 **最终要求：** `source/xml/` 全部源码都必须完成迁移重构并兼容 Android 运行时及应用上下文。可以更换底层技术和架构，但不能缩减功能范围；任何不能直接移植的 IntelliJ/桌面能力，都必须有 Android 端等价实现和测试证据。
+
+
+---
+
+## 18. 自动构建、APK 交付与端到端使用工作流
+
+### 18.1 Git 提交触发规则
+
+- 每次向任意分支 push 都触发 Android CI；向 Pull Request 提交/更新也触发。
+- 支持手动 workflow_dispatch，用于重新验证指定提交。
+- 同一分支的新提交可取消旧的、尚未完成的重复构建；不同分支构建互不覆盖。
+- CI 必须检出触发构建的精确 commit SHA，所有报告和 APK 均关联该 SHA。
+- 构建失败必须使 workflow 失败，不允许使用 continue-on-error、忽略失败或上传旧 APK 伪装成功。
+
+### 18.2 每次提交的基础流水线
+
+1. Checkout 精确提交。
+2. 安装并固定 JDK 21（Temurin）。
+3. 使用仓库 Gradle Wrapper；不在 CI 中自行猜测或下载浮动 Gradle 版本。
+4. Gradle 缓存与依赖校验；依赖版本必须由 Version Catalog/锁定策略固定。
+5. 执行 clean、Android 单元测试、Lint 和 Debug APK 构建。
+6. 检查 APK 文件确实生成且非空。
+7. 上传 APK、测试报告、Lint 报告和构建日志作为当前 commit 的 Actions Artifacts；保留期限明确。
+8. 失败时保留可诊断日志，并在 Actions Summary 中列出失败阶段和报告位置。
+
+正式工程建立后，流水线还必须加入 Android Emulator 集成阶段：安装本次构建的 APK、启动主 Activity、执行真实 XML 打开/编辑/渲染的 smoke test。不能把“Gradle assemble 成功”视为整个应用工作流通过。
+
+### 18.3 APK 交付与版本策略
+
+- 每个 push 至少产出可安装的 Debug APK，文件名包含 variant、版本和短 commit SHA。
+- main 分支通过完整验证后，可额外构建 Release APK；签名密钥只能通过 GitHub Actions Secrets 注入，禁止提交 keystore、密码或签名材料。
+- 未配置签名时不得伪称产出了可发布的签名 APK；应明确区分 Debug APK、未签名 Release APK 和签名 Release APK。
+- 只有验证成功的本次构建产物才允许上传；不从历史 workflow 下载或复用旧产物。
+- 后续可增加 Git Tag/Release 发布，但 Tag 发布不得替代每次 push 的 CI。
+
+### 18.4 Designer Surface：上游源码结构与行为基准
+
+Designer Surface 是本项目的核心，不得用简化 Compose Canvas、静态图片、伪造 View 树或 mock 渲染替代。
+
+必须对照 source/designer/ 中真实上游实现逐类迁移和核验，至少覆盖：
+- NlDesignSurface 及其 Surface/Viewport/Representation 管理；
+- ScreenView 对真实 Layoutlib RenderResult 图像的显示；
+- Scene、SceneComponent、选中/悬停/框选/边界框/尺寸标记/约束锚点/辅助线/操作手柄；
+- GlassLayer 对应的 Android 触摸输入层，以及 InteractionHandler 的语义事件分发；
+- Pan、Zoom、Scale、Marquee、Selection、Resize、Constraint 等 Controller；
+- LayoutlibSceneManager 将真实 RenderResult、ViewInfo 层级与几何边界映射到 Scene；
+- ViewHandler、ConstraintLayout 专属交互、Palette 拖放和多 PreviewRepresentation；
+- Design / Blueprint / Split 等模式及 Surface 生命周期、状态恢复。
+
+Android 端允许因 ART/Compose 平台差异重写 Swing/AWT/EDT/Graphics2D 等宿主实现，但必须保留上游职责边界、数据流、交互语义和可观察行为。不得把“类名相同”当成迁移完成，也不得把 Compose Canvas 本身误当成 Layoutlib 渲染器。
+
+### 18.5 真实渲染与实时性验收
+
+画布内容必须来自目标 Android 布局的实际渲染执行：
+1. 读取真实 XML、资源、主题、SDK 配置和依赖；
+2. 通过 Layoutlib/已验证的 Android 兼容渲染运行时执行布局加载、inflate、measure、layout、draw；
+3. 获取真实渲染图像、ViewInfo/节点层级、尺寸和坐标；
+4. 将图像显示在 Surface 的 ScreenView 区域；
+5. 将 ViewInfo 几何映射到 Scene overlay；
+6. 将用户画布操作转换为 XML/Model transaction；
+7. XML/Model 更新后调度新一轮真实渲染，并更新图像和 Scene。
+
+实时性必须测量并记录：
+- 首次打开至首帧真实渲染的耗时；
+- XML 输入停止至新渲染结果提交画布的耗时；
+- 属性修改、组件增删/移动、资源变化后的重新渲染耗时；
+- 连续快速编辑时任务取消、合并/去抖和过期结果丢弃情况；
+- 渲染失败/超时的可见错误状态与恢复行为；
+- RenderTask、RenderResult、Bitmap、图形资源和缓存的释放情况。
+
+必须保证结果版本单调：旧版本渲染结果不得覆盖较新的 XML/Model 状态。渲染线程不得阻塞 Compose 主线程；耗时资源查询不得放在 UI 线程。实时预览不能仅靠重绘静态 Bitmap，也不能只更新 overlay 而不重新执行布局渲染。
+
+### 18.6 Surface 与真实 Android 项目的端到端验收
+
+至少准备真实 XML fixture 项目，覆盖：
+- FrameLayout、LinearLayout、ConstraintLayout、常见 AndroidX/Material 组件；
+- include/merge、styles/themes、资源引用、drawable、字体、不同 density/夜间模式；
+- 自定义 View 和缺失依赖/错误资源；
+- 不完整 XML、语法错误、无效属性和渲染异常；
+- 不同设备尺寸、density、字体缩放和方向。
+
+每次合并到 main 的完整验证应覆盖：打开 XML → 构建 XML Model → Layoutlib 真实渲染 → Surface 显示 → 选择/拖动/缩放/约束操作 → XML 原子写回 → 增量 Model 更新 → 再次真实渲染 → Undo/Redo。通过真机或 Android Emulator 验证触摸、帧率、内存、生命周期和渲染时序。
+
+### 18.7 当前仓库状态约束
+
+截至本节加入时，仓库已有上游源码镜像和开发计划，但根目录尚未建立 Android Gradle Wrapper、settings.gradle(.kts)、app 模块及可构建 Android 工程。因此，自动化工作流文件可以先建立触发和构建契约，但在 Gradle 工程骨架提交前，不可能真实产出 APK。不得通过空壳 APK、预置旧 APK、伪造成功状态或跳过构建步骤掩盖这一前置条件。第一阶段应先建立最小可运行 Android Compose 应用与 Gradle Wrapper，再让每次 push 的 APK CI 进入真实绿色状态。
