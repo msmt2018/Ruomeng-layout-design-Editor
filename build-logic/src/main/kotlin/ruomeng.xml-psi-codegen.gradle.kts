@@ -1,0 +1,83 @@
+import org.jetbrains.intellij.platform.gradle.tasks.GenerateLexerTask
+
+plugins {
+    id("org.jetbrains.intellij.platform.grammarkit")
+}
+
+repositories {
+    mavenCentral()
+    intellijPlatform {
+        defaultRepositories()
+    }
+}
+
+val xmlSourceRoot = rootProject.layout.projectDirectory.dir("source/xml")
+val generatedLexerRoot = layout.buildDirectory.dir("generated/sources/xml-psi-lexer")
+
+fun registerXmlLexer(
+    taskName: String,
+    sourcePath: String,
+    packageNameValue: String,
+    outputPath: String,
+) = tasks.register<GenerateLexerTask>(taskName) {
+    group = "code generation"
+    description = "Generate the $outputPath lexer from the upstream Flex specification."
+    sourceFile.set(xmlSourceRoot.file(sourcePath))
+    targetRootOutputDir.set(generatedLexerRoot)
+    packageName.set(packageNameValue)
+    pathToClass.set(outputPath)
+}
+
+val xmlJavaLexers = listOf(
+    registerXmlLexer(
+        taskName = "generateXmlLexer",
+        sourcePath = "xml-parser/src/com/intellij/lexer/_XmlLexer.flex",
+        packageNameValue = "com.intellij.lexer",
+        outputPath = "com/intellij/lexer/__XmlLexer.java",
+    ),
+    registerXmlLexer(
+        taskName = "generateDtdLexer",
+        sourcePath = "xml-parser/src/com/intellij/lexer/_DtdLexer.flex",
+        packageNameValue = "com.intellij.lexer",
+        outputPath = "com/intellij/lexer/_DtdLexer.java",
+    ),
+    registerXmlLexer(
+        taskName = "generateHtmlLexer",
+        sourcePath = "xml-parser/src/com/intellij/lexer/_HtmlLexer.flex",
+        packageNameValue = "com.intellij.lexer",
+        outputPath = "com/intellij/lexer/_HtmlLexer.java",
+    ),
+    registerXmlLexer(
+        taskName = "generateHtmlRawTextLexer",
+        sourcePath = "xml-parser/src/com/intellij/lexer/_HtmlRawTextLexer.flex",
+        packageNameValue = "com.intellij.lexer",
+        outputPath = "com/intellij/lexer/_HtmlRawTextLexer.java",
+    ),
+)
+
+val xmlKotlinLexers = listOf(
+    registerXmlLexer(
+        taskName = "generateXmlSyntaxLexer",
+        sourcePath = "xml-syntax/src/com/intellij/xml/syntax/lexer/_XmlLexer.flex",
+        packageNameValue = "com.intellij.xml.syntax.lexer",
+        outputPath = "com/intellij/xml/syntax/lexer/__XmlLexer.kt",
+    ),
+)
+
+tasks.register("generateXmlJavaLexers") {
+    group = "code generation"
+    description = "Generate the Java XML, DTD, HTML, and HTML raw-text lexers."
+    dependsOn(xmlJavaLexers)
+}
+
+tasks.register("generateXmlKotlinLexers") {
+    group = "code generation"
+    description = "Generate the Kotlin XML syntax lexer."
+    dependsOn(xmlKotlinLexers)
+}
+
+tasks.register("generateXmlPsiSources") {
+    group = "code generation"
+    description = "Generate all XML lexer source files from the read-only upstream source/xml specifications."
+    dependsOn(xmlJavaLexers + xmlKotlinLexers)
+}
