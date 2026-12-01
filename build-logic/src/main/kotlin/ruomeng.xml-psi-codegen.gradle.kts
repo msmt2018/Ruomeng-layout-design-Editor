@@ -73,10 +73,6 @@ val xmlSyntaxFlex = xmlSourceRoot.file(
 val kotlinFlexSkeleton = rootProject.layout.projectDirectory.file(
     "build-logic/lexer/idea-flex-kotlin.skeleton"
 )
-val xmlSyntaxKotlinOutput = generatedLexerRoot.map {
-    it.file("com/intellij/xml/syntax/lexer/__XmlLexer.kt")
-}
-
 val xmlSyntaxLexer = tasks.register<JavaExec>("generateXmlSyntaxLexer") {
     group = "code generation"
     description = "Generate the Kotlin XML syntax lexer using JFlex Kotlin output mode."
@@ -94,7 +90,7 @@ val xmlSyntaxLexer = tasks.register<JavaExec>("generateXmlSyntaxLexer") {
         "--nobak",
     )
     inputs.files(xmlSyntaxFlex, kotlinFlexSkeleton)
-    outputs.file(xmlSyntaxKotlinOutput)
+    outputs.dir(generatedLexerRoot)
 }
 
 val xmlKotlinLexers = listOf(xmlSyntaxLexer)
@@ -135,11 +131,13 @@ tasks.register("verifyXmlLexerSources") {
             }
         }
 
-        val kotlinLexer = xmlSyntaxKotlinOutput.get().asFile
-        check(kotlinLexer.isFile && kotlinLexer.length() > 0L) {
-            "Missing generated Kotlin XML syntax lexer: $kotlinLexer"
+        val kotlinLexer = generatedLexerRoot.get().asFile
+            .walkTopDown()
+            .firstOrNull { it.isFile && it.name == "__XmlLexer.kt" }
+        check(kotlinLexer != null && kotlinLexer.length() > 0L) {
+            "Missing generated Kotlin XML syntax lexer under: ${generatedLexerRoot.get().asFile}"
         }
-        val kotlinSource = kotlinLexer.readText()
+        val kotlinSource = kotlinLexer!!.readText()
         check("class __XmlLexer : FlexLexer" in kotlinSource) {
             "The XML syntax lexer was not emitted in Kotlin output mode: $kotlinLexer"
         }
