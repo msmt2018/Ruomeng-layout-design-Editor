@@ -76,9 +76,10 @@ class XmlEditorSession(
     }
 
     /** Converts a complete text-field value into one minimal contiguous source edit. */
-    fun replaceText(newText: String, label: String = "Edit XML"): EditResult {
+    fun replaceText(newText: String, label: String = "Edit XML"): EditResult = synchronized(lock) {
+        check(!closed) { "XML editor session is closed." }
         val current = history.snapshot
-        if (newText == current.text) return EditResult.Applied(current)
+        if (newText == current.text) return@synchronized EditResult.Applied(current)
 
         var prefix = 0
         val sharedLength = minOf(current.text.length, newText.length)
@@ -93,7 +94,7 @@ class XmlEditorSession(
             suffix++
         }
 
-        return apply(
+        val result = history.apply(
             label,
             listOf(
                 TextEdit(
@@ -104,6 +105,8 @@ class XmlEditorSession(
                 )
             )
         )
+        if (result is EditResult.Applied) scheduleParseLocked(result.snapshot)
+        result
     }
 
     fun undo(): HistoryResult = synchronized(lock) {
@@ -166,7 +169,7 @@ class XmlEditorSession(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (failure: Throwable) {
+            } catch (failure: Exception) {
                 synchronized(lock) {
                     if (
                         !closed &&
