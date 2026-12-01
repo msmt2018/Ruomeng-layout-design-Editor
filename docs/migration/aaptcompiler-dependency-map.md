@@ -1,6 +1,6 @@
 # AAPT compiler migration dependency map
 
-This map is based on the current root copy of `xml/aaptcompiler/BUILD` and `xml/aaptcompiler/build.gradle`. It records dependencies that must be satisfied before this module can become a buildable Android Library.
+This map is based on the current root copy of `aaptcompiler/BUILD` and `aaptcompiler/build.gradle`. It records dependencies that must be satisfied before this module can become a buildable Android Library.
 
 ## Verified compile dependencies
 
@@ -24,7 +24,7 @@ The proposed first-layer order cannot compile `aaptcompiler` until these depende
 1. Retrieve and migrate the exact `tools/base/build-system/aapt2-proto` source/proto generation inputs. Do not assume the partial `source/aapt2` directory is a drop-in replacement.
 2. Retrieve/copy the required `tools/base/common` APIs and migrate the real implementations needed by `aaptcompiler`.
 3. Copy and migrate `source/layoutlib-api` into a root module, or use a verified published API artifact temporarily. Since `layoutlib-api` is listed in the second layer, its API surface must be moved forward as a prerequisite or the module order must be adjusted.
-4. Only then convert `xml/aaptcompiler` to the Android Gradle convention and compile its production sources.
+4. Only then convert `aaptcompiler` to the Android Gradle convention and compile its production sources.
 
 The root project currently contains no `aapt2-proto`, `common`, or root `layoutlib-api` module, so `aaptcompiler` should not be added to `settings.gradle.kts` yet. Doing so would produce a knowingly incomplete build graph.
 

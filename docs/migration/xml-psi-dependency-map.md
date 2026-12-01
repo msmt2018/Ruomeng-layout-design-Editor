@@ -1,6 +1,6 @@
 # XML PSI migration dependency map
 
-This map is derived from the checked-in `source/xml/**/BUILD.bazel` targets and the current source tree. The original `source/xml` tree is read-only; migrated code and generated output belong under the repository-root `xml/` and `xml-psi-codegen/` paths.
+This map is derived from the checked-in `source/xml/**/BUILD.bazel` targets and the current source tree. The original `xml` tree is read-only; migrated code and generated output belong under the repository-root `xml/` and `xml-psi-codegen/` paths.
 
 ## Source inventory
 
@@ -11,14 +11,14 @@ This map is derived from the checked-in `source/xml/**/BUILD.bazel` targets and 
 | `xml-psi-api` | 89 | 0 | 3 | 0 / 0 |
 | `xml-psi-impl` | 304 | 9 | 103 | 0 / 0 |
 
-The five Flex specifications are:
+The full upstream XML source subtree (4,649 files) has been copied to the root `xml/` directory; `source/xml/` remains unchanged. The five Flex specifications in the migrated copy are:
 - `xml-parser/src/com/intellij/lexer/_XmlLexer.flex`
 - `xml-parser/src/com/intellij/lexer/_DtdLexer.flex`
 - `xml-parser/src/com/intellij/lexer/_HtmlLexer.flex`
 - `xml-parser/src/com/intellij/lexer/_HtmlRawTextLexer.flex`
 - `xml-syntax/src/com/intellij/xml/syntax/lexer/_XmlLexer.flex`
 
-There are no `.bnf` files in the current `source/xml` tree. JFlex generates lexical scanners, not ASTs. XML parser/AST/PSI construction is a separate implementation layer; Grammar-Kit parser generation should only be added when the corresponding upstream BNF grammar exists.
+There are no `.bnf` files in the current `xml` tree. JFlex generates lexical scanners, not ASTs. XML parser/AST/PSI construction is a separate implementation layer; Grammar-Kit parser generation should only be added when the corresponding upstream BNF grammar exists.
 
 ## Verified dependency edges
 
@@ -78,7 +78,7 @@ The remaining source modules build on the PSI/parser core:
 
 1. Keep the Flex code-generation task working and verify Java and Kotlin output separately.
 2. Port the required platform syntax API/util/i18n dependencies as real modules or implement behaviorally complete Android-compatible equivalents.
-3. Copy and migrate `xml-syntax` into the root `xml/` tree.
+3. The source copy of `xml-syntax` is complete; next migrate its syntax API/util/i18n dependencies and Android runtime boundary.
 4. Migrate `xml-parser`, separating portable parsing from IntelliJ PSI services without deleting upstream behavior.
 5. Migrate `xml-psi-api` and then `xml-psi-impl`, adding explicit Android adapters for project, VFS, PSI, and analysis contracts.
 6. Migrate DOM, XML analysis, structure view, UI and plugin layers according to the verified dependency graph.

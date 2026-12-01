@@ -33,8 +33,8 @@ jobs:
             app
             build-logic
             gradle
-            source/xml/xml-parser/src/com/intellij/lexer
-            source/xml/xml-syntax/src/com/intellij/xml/syntax/lexer
+            xml/xml-parser/src/com/intellij/lexer
+            xml/xml-syntax/src/com/intellij/xml/syntax/lexer
             xml-psi-codegen
 
       - name: Set up JDK 21

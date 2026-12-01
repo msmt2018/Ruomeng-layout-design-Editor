@@ -12,7 +12,7 @@ dependencies {
     }
 }
 
-val xmlSourceRoot = rootProject.layout.projectDirectory.dir("source/xml")
+val xmlSourceRoot = rootProject.layout.projectDirectory.dir("xml")
 val generatedLexerRoot = layout.buildDirectory.dir("generated/sources/xml-psi-lexer")
 val generatedKotlinLexerRoot = layout.buildDirectory.dir("generated/sources/xml-psi-kotlin")
 
@@ -23,7 +23,7 @@ fun registerXmlLexer(
     outputPath: String,
 ) = tasks.register<GenerateLexerTask>(taskName) {
     group = "code generation"
-    description = "Generate the $outputPath lexer from the upstream Flex specification."
+    description = "Generate the $outputPath lexer from the migrated XML Flex specification."
     sourceFile.set(xmlSourceRoot.file(sourcePath))
     targetRootOutputDir.set(generatedLexerRoot)
     packageName.set(packageNameValue)
@@ -110,7 +110,7 @@ tasks.register("generateXmlKotlinLexers") {
 
 tasks.register("generateXmlLexerSources") {
     group = "code generation"
-    description = "Generate all Java and Kotlin XML lexer sources from the read-only upstream source/xml specifications."
+    description = "Generate all Java and Kotlin XML lexer sources from the migrated root xml specifications copied from source/xml."
     dependsOn(xmlJavaLexers + xmlKotlinLexers)
 }
 
