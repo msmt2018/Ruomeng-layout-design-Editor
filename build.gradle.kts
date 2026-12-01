@@ -90,7 +90,6 @@ subprojects {
         tasks.withType<Test>().configureEach { useJUnit() }
     } else {
         pluginManager.apply("com.android.library")
-        pluginManager.apply("org.jetbrains.kotlin.android")
         if (path in composeModules) pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
         extensions.configure<LibraryExtension> {
             namespace = "com.zerostudio.idea.designer." + path.removePrefix(":").replace(':', '.')
