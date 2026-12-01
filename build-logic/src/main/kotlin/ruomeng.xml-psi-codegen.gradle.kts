@@ -85,8 +85,8 @@ tasks.register("generateXmlKotlinLexers") {
     dependsOn(xmlKotlinLexers)
 }
 
-tasks.register("generateXmlPsiSources") {
+tasks.register("generateXmlLexerSources") {
     group = "code generation"
-    description = "Generate all XML lexer source files from the read-only upstream source/xml specifications."
+    description = "Generate all Java and Kotlin XML lexer sources from the read-only upstream source/xml specifications."
     dependsOn(xmlJavaLexers + xmlKotlinLexers)
 }
