@@ -4,7 +4,6 @@ import com.zerostudio.idea.designer.core.geometry.PointD
 import com.zerostudio.idea.designer.core.geometry.ViewportTransform
 import com.zerostudio.idea.designer.designer.scene.DesignerScene
 import com.zerostudio.idea.designer.designer.scene.SceneComponent
-import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -86,7 +85,7 @@ class InteractionHandler(
     }
 
     private fun onDown(input: SurfaceInput.Down): List<InteractionAction> {
-        gesture = null
+        if (gesture != null || !input.position.isFinite()) return emptyList()
         val contentPoint = viewport.screenToContent(input.position)
         val hit = hitTest(scene.components, contentPoint)
         if (hit != null) {
@@ -114,6 +113,7 @@ class InteractionHandler(
     }
 
     private fun onMove(input: SurfaceInput.Move): List<InteractionAction> {
+        if (!input.position.isFinite()) return emptyList()
         val active = gesture ?: return emptyList()
         if (active.pointerId != input.pointerId) return emptyList()
         val contentPoint = viewport.screenToContent(input.position)
@@ -142,6 +142,7 @@ class InteractionHandler(
     }
 
     private fun onUp(input: SurfaceInput.Up): List<InteractionAction> {
+        if (!input.position.isFinite()) return emptyList()
         val active = gesture ?: return emptyList()
         if (active.pointerId != input.pointerId) return emptyList()
         gesture = null
@@ -173,6 +174,7 @@ class InteractionHandler(
     }
 
     private fun onCancel(input: SurfaceInput.Cancel): List<InteractionAction> {
+        if (!input.position.isFinite()) return emptyList()
         val active = gesture ?: return emptyList()
         if (active.pointerId != input.pointerId) return emptyList()
         gesture = null
@@ -190,14 +192,25 @@ class InteractionHandler(
     }
 
     private fun onScroll(input: SurfaceInput.Scroll): List<InteractionAction> {
-        if (gesture != null) return emptyList()
-        viewport = viewport.panBy(-input.deltaX, -input.deltaY)
+        if (gesture != null || !input.position.isFinite() ||
+            !input.deltaX.isFinite() || !input.deltaY.isFinite()
+        ) return emptyList()
+        val nextX = viewport.translateX - input.deltaX
+        val nextY = viewport.translateY - input.deltaY
+        if (!nextX.isFinite() || !nextY.isFinite()) return emptyList()
+        viewport = ViewportTransform(viewport.scale, nextX, nextY)
         return listOf(InteractionAction.ViewportChanged(viewport))
     }
 
     private fun onZoom(input: SurfaceInput.Zoom): List<InteractionAction> {
-        if (gesture != null) return emptyList()
-        viewport = viewport.zoomAt(input.position, input.factor, minScale, maxScale)
+        if (gesture != null || !input.position.isFinite() ||
+            !input.factor.isFinite() || input.factor <= 0.0
+        ) return emptyList()
+        viewport = try {
+            viewport.zoomAt(input.position, input.factor, minScale, maxScale)
+        } catch (_: IllegalArgumentException) {
+            return emptyList()
+        }
         return listOf(InteractionAction.ViewportChanged(viewport))
     }
 
@@ -253,6 +266,8 @@ class InteractionHandler(
         }
         collect(components)
     }
+
+    private fun PointD.isFinite(): Boolean = x.isFinite() && y.isFinite()
 
     private fun subtract(first: PointD, second: PointD) =
         PointD(first.x - second.x, first.y - second.y)

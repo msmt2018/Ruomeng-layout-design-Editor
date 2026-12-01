@@ -71,7 +71,7 @@ class InteractionHandlerTest {
     @Test
     fun marqueeSelectsAllIntersectingComponentsAndCommitsOnUp() {
         val handler = InteractionHandler(scene())
-        handler.dispatch(SurfaceInput.Down(PointD(70.0, 70.0), pointerId = 1))
+        handler.dispatch(SurfaceInput.Down(PointD(120.0, 120.0), pointerId = 1))
         val move = handler.dispatch(SurfaceInput.Move(PointD(15.0, 15.0), pointerId = 1))
 
         assertTrue(move.single() is InteractionAction.MarqueeSelectionChanged)
@@ -118,4 +118,17 @@ class InteractionHandlerTest {
 
         assertEquals(emptySet<String>(), handler.scene.selection)
     }
+
+    @Test
+    fun ignoresAdditionalPointerDownAndNonFiniteInputs() {
+        val handler = InteractionHandler(scene())
+        handler.dispatch(SurfaceInput.Down(PointD(25.0, 25.0), pointerId = 1))
+
+        assertTrue(handler.dispatch(SurfaceInput.Down(PointD(50.0, 50.0), pointerId = 2)).isEmpty())
+        assertTrue(handler.dispatch(SurfaceInput.Move(PointD(Double.NaN, 0.0), pointerId = 1)).isEmpty())
+        assertTrue(handler.dispatch(SurfaceInput.Zoom(PointD(0.0, 0.0), factor = -1.0)).isEmpty())
+        assertEquals(setOf("second"), handler.scene.selection)
+    }
+
+
 }
