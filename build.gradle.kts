@@ -98,6 +98,7 @@ subprojects {
         dependencies.add("androidTestImplementation", catalog.findLibrary("androidx-test-ext-junit").get())
         dependencies.add("androidTestImplementation", catalog.findLibrary("androidx-test-espresso-core").get())
         dependencies.add("androidTestImplementation", catalog.findLibrary("androidx-compose-ui-test-junit4").get())
+        dependencies.add("debugImplementation", dependencies.platform(catalog.findLibrary("androidx-compose-bom").get()))
         dependencies.add("debugImplementation", catalog.findLibrary("androidx-compose-ui-test-manifest").get())
     } else if (path in jvmOnlyModules) {
         pluginManager.apply("java-library")
