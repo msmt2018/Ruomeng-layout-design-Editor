@@ -15,7 +15,7 @@ The repository is being prepared as an Android Gradle project using Kotlin DSL a
 | Compile SDK | 37.1 |
 | Target SDK | 37 |
 
-The root project includes an isolated `build-logic` included build with Android application, Android library, Compose library, and XML PSI code-generation conventions. The XML lexer generator uses JetBrains' maintained IntelliJ Platform Gradle GrammarKit plugin (`org.jetbrains.intellij.platform.grammarkit`) 2.19.0. The initial `:app` module is intentionally a minimal Compose APK used to verify the toolchain and packaging path; it is not the migrated Designer implementation. The wrapper launchers materialize the official wrapper JAR from its base64 payload on first use and verify its SHA-256 before starting Gradle.
+The root project includes an isolated `build-logic` included build with Android application, Android library, Compose library, and XML PSI code-generation conventions. The XML lexer generator uses JetBrains' maintained IntelliJ Platform Gradle GrammarKit plugin (`org.jetbrains.intellij.platform.grammarkit`) 2.20.1. The initial `:app` module is intentionally a minimal Compose APK used to verify the toolchain and packaging path; it is not the migrated Designer implementation. The wrapper launchers materialize the official wrapper JAR from its base64 payload on first use and verify its SHA-256 before starting Gradle.
 
 ### Build a debug APK
 
