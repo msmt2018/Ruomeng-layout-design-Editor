@@ -1,0 +1,187 @@
+/*
+ * Copyright (C) 2021 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.tools.idea.layoutinspector.pipeline
+
+import com.android.annotations.concurrency.GuardedBy
+import com.android.tools.idea.layoutinspector.LayoutInspectorBundle
+import com.android.tools.idea.layoutinspector.metrics.LayoutInspectorSessionMetrics
+import com.android.tools.idea.layoutinspector.metrics.statistics.SessionStatistics
+import com.android.tools.idea.layoutinspector.model.NotificationModel
+import com.android.tools.idea.layoutinspector.model.StatusNotificationAction
+import com.android.tools.idea.layoutinspector.pipeline.debugger.DebuggerDetection
+import com.android.tools.idea.layoutinspector.settings.LayoutInspectorSettings
+import com.android.tools.idea.util.ListenerCollection
+import com.google.wireless.android.sdk.stats.DynamicLayoutInspectorErrorInfo.AttachErrorCode
+import com.google.wireless.android.sdk.stats.DynamicLayoutInspectorErrorInfo.AttachErrorState
+import com.google.wireless.android.sdk.stats.DynamicLayoutInspectorEvent
+import com.intellij.openapi.diagnostic.Logger
+import com.intellij.ui.EditorNotificationPanel.Status
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.jetbrains.annotations.TestOnly
+import org.jetbrains.annotations.VisibleForTesting
+
+@VisibleForTesting val CONNECTED_STATE = AttachErrorState.MODEL_UPDATED
+@VisibleForTesting const val CONNECT_TIMEOUT_SECONDS: Long = 30L
+@VisibleForTesting const val CONNECT_TIMEOUT_MESSAGE_KEY = "connect.timeout"
+@VisibleForTesting const val DEBUGGER_CHECK_MESSAGE_KEY = "debugger.paused"
+
+class InspectorClientLaunchMonitor(
+  private val notificationModel: NotificationModel,
+  private val attachErrorStateListeners: ListenerCollection<(AttachErrorState) -> Unit>,
+  private val stats: SessionStatistics,
+  coroutineScope: CoroutineScope,
+  private val timeoutScope: CoroutineScope = coroutineScope,
+  private val debuggerCheckScope: CoroutineScope = coroutineScope,
+) {
+  private var lastUpdate: Long = 0L
+  private var timeoutJob: Job? = null
+  private val clientLock = Any()
+  private var debuggerDetection: DebuggerDetection? = null
+
+  var currentProgress = AttachErrorState.UNKNOWN_ATTACH_ERROR_STATE
+    private set
+
+  // This is to make sure we never schedule a timeout check after the monitor is stopped.
+  // Note: a stop() call could happen while updateProgress is being executed (on different threads).
+  @GuardedBy("clientLock") private var client: InspectorClient? = null
+
+  fun start(client: AbstractInspectorClient) {
+    assert(this.client == null)
+    synchronized(clientLock) { this.client = client }
+    updateProgress(AttachErrorState.NOT_STARTED)
+    setUpDebuggerCheck(client)
+    timeoutJob = timeoutScope.launch { timeoutCheck() }
+  }
+
+  val timeoutHandlerScheduled: Boolean
+    @TestOnly get() = timeoutJob != null
+
+  fun updateProgress(progress: AttachErrorState) {
+    attachErrorStateListeners.forEach { it.invoke(progress) }
+
+    if (progress <= currentProgress) {
+      return
+    }
+    currentProgress = progress
+    stats.currentProgress = progress
+    if (currentProgress < CONNECTED_STATE) {
+      lastUpdate = System.currentTimeMillis()
+    } else {
+      stopAsyncJob()
+      notificationModel.removeNotification(DEBUGGER_CHECK_MESSAGE_KEY)
+      debuggerDetection?.attachCompleted()
+    }
+    notificationModel.removeNotification(CONNECT_TIMEOUT_MESSAGE_KEY)
+  }
+
+  private fun setUpDebuggerCheck(client: AbstractInspectorClient) {
+    val debug = DebuggerDetection(client, debuggerCheckScope)
+    debuggerDetection = debug
+    debuggerCheckScope.launch {
+      debug.state.collect { state ->
+        if (!state.attached || !state.isPaused) {
+          notificationModel.removeNotification(DEBUGGER_CHECK_MESSAGE_KEY)
+        }
+        if (state.attached) {
+          client.stats.debuggerInUse(state.isPaused)
+          if (state.isPaused) {
+            val actions = mutableListOf<StatusNotificationAction>()
+            actions.add(createResumeDebuggerAction(debug))
+            if (!LayoutInspectorSettings.getInstance().embeddedLayoutInspectorEnabled) {
+              // Do not offer disconnect action in embedded Layout Inspector. Since disconnecting is
+              // not possible, we would have to un-toggle [ToggleLayoutInspectorAction].
+              actions.add(createDisconnectAction())
+            }
+            notificationModel.addNotification(
+              DEBUGGER_CHECK_MESSAGE_KEY,
+              LayoutInspectorBundle.message(DEBUGGER_CHECK_MESSAGE_KEY),
+              Status.Error,
+              actions,
+            )
+            notificationModel.removeNotification(CONNECT_TIMEOUT_MESSAGE_KEY)
+          }
+        }
+      }
+    }
+  }
+
+  private suspend fun timeoutCheck() {
+    delay(CONNECT_TIMEOUT_SECONDS.seconds)
+
+    synchronized(clientLock) {
+      if (client == null || currentProgress == CONNECTED_STATE) {
+        // We are disconnected or connected: stop the timeout check
+        return
+      }
+    }
+    if (debuggerDetection?.state?.value?.isPaused == true) {
+      // Ignore the timeout if we know we are stuck in the debugger
+      return
+    }
+    val continueWaiting = createContinueWaitingAction()
+    val disconnect = createDisconnectAction()
+    notificationModel.addNotification(
+      CONNECT_TIMEOUT_MESSAGE_KEY,
+      LayoutInspectorBundle.message(CONNECT_TIMEOUT_MESSAGE_KEY),
+      Status.Warning,
+      listOf(continueWaiting, disconnect),
+    )
+  }
+
+  private fun createContinueWaitingAction() =
+    StatusNotificationAction("Continue Waiting") {
+      notificationModel.removeNotification(CONNECT_TIMEOUT_MESSAGE_KEY)
+      synchronized(clientLock) {
+        if (client != null) {
+          timeoutJob = timeoutScope.launch { timeoutCheck() }
+        }
+      }
+    }
+
+  private fun createDisconnectAction(): StatusNotificationAction {
+    return StatusNotificationAction("Disconnect") {
+      notificationModel.removeNotification(CONNECT_TIMEOUT_MESSAGE_KEY)
+      Logger.getInstance(InspectorClientLaunchMonitor::class.java)
+        .warn("Client $client timed out during attach at step $currentProgress on the users request")
+      logAttachErrorToMetrics(AttachErrorCode.CONNECT_TIMEOUT)
+      client?.disconnect()
+    }
+  }
+
+  private fun createResumeDebuggerAction(debug: DebuggerDetection) =
+    StatusNotificationAction("Resume Debugger") { synchronized(clientLock) { debug.resumeDebugger() } }
+
+  /** Log an attach error from the Dynamic Layout Inspector to metrics. */
+  fun logAttachErrorToMetrics(errorCode: AttachErrorCode) {
+    val stats = client?.stats ?: DisconnectedClient.stats
+    LayoutInspectorSessionMetrics(null, client?.process, null)
+      .logEvent(DynamicLayoutInspectorEvent.DynamicLayoutInspectorEventType.ATTACH_ERROR, stats, currentProgress, errorCode)
+  }
+
+  fun stop() {
+    synchronized(clientLock) { client = null }
+    stopAsyncJob()
+  }
+
+  private fun stopAsyncJob() {
+    timeoutJob?.cancel()
+    timeoutJob = null
+  }
+}

@@ -1,0 +1,188 @@
+/*
+ * Copyright (C) 2020 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.tools.idea.layoutinspector
+
+import com.android.tools.adblib.testutils.FakeAdbServerAdbLibRule
+import com.android.tools.adtui.model.FakeTimer
+import com.android.tools.idea.appinspection.api.process.ProcessesModel
+import com.android.tools.idea.appinspection.internal.process.toDeviceDescriptor
+import com.android.tools.idea.appinspection.test.TestProcessDiscovery
+import com.android.tools.idea.concurrency.AndroidCoroutineScope
+import com.android.tools.idea.layoutinspector.model.InspectorModel
+import com.android.tools.idea.layoutinspector.model.NotificationModel
+import com.android.tools.idea.layoutinspector.model.ROOT
+import com.android.tools.idea.layoutinspector.pipeline.InspectorClientLauncher
+import com.android.tools.idea.layoutinspector.pipeline.InspectorClientSettings
+import com.android.tools.idea.layoutinspector.pipeline.fakeDevice
+import com.android.tools.idea.layoutinspector.pipeline.foregroundprocessdetection.DeviceModel
+import com.android.tools.idea.layoutinspector.pipeline.foregroundprocessdetection.ForegroundProcessDetection
+import com.android.tools.idea.layoutinspector.tree.TreeSettings
+import com.android.tools.idea.transport.faketransport.FakeGrpcServer
+import com.android.tools.idea.transport.faketransport.FakeTransportService
+import com.android.tools.profiler.proto.Common
+import com.google.common.truth.Truth.assertThat
+import com.intellij.testFramework.DisposableRule
+import com.intellij.testFramework.ProjectRule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoMoreInteractions
+import org.mockito.kotlin.mock
+
+class LayoutInspectorTest {
+  @get:Rule val disposableRule = DisposableRule()
+
+  private val projectRule = ProjectRule()
+
+  private val adbRule = FakeAdbServerAdbLibRule()
+
+  private val timer = FakeTimer()
+  private val transportService = FakeTransportService(timer, false)
+
+  @get:Rule val grpcServerRule = FakeGrpcServer.createFakeGrpcServer("ForegroundProcessDetectionTest", transportService)
+
+  @get:Rule val ruleChain: RuleChain = RuleChain.outerRule(TestScopeRule()).around(projectRule).around(adbRule)!!
+
+  private lateinit var layoutInspector: LayoutInspector
+  private lateinit var deviceModel: DeviceModel
+  private lateinit var processModel: ProcessesModel
+  private lateinit var mockForegroundProcessDetection: ForegroundProcessDetection
+  private lateinit var inspectorModel: InspectorModel
+  private lateinit var scope: CoroutineScope
+
+  @Before
+  fun setUp() {
+    scope = AndroidCoroutineScope(disposableRule.disposable)
+
+    val (deviceModel, processModel) = createDeviceModel(fakeDevice())
+    this.deviceModel = deviceModel
+    this.processModel = processModel
+    mockForegroundProcessDetection = mock<ForegroundProcessDetection>()
+    val mockClientSettings = mock<InspectorClientSettings>()
+    val mockLauncher = mock<InspectorClientLauncher>()
+    inspectorModel = model(disposableRule.disposable) { view(ROOT, qualifiedName = "root") }
+
+    val mockTreeSettings = mock<TreeSettings>()
+    layoutInspector =
+      LayoutInspector(
+        scope,
+        processModel,
+        deviceModel,
+        mockForegroundProcessDetection,
+        mockClientSettings,
+        mockLauncher,
+        inspectorModel,
+        NotificationModel(projectRule.project),
+        mockTreeSettings,
+      )
+  }
+
+  @Test
+  fun testDoNotShowErrorMessagesInDialog() {
+    // Make sure that we don't accidentally have this on in a stable build
+    assertThat(SHOW_ERROR_MESSAGES_IN_DIALOG).isFalse()
+  }
+
+  @Test
+  fun testStopInspectorListenersAreCalled() = runBlocking {
+    var called = false
+    layoutInspector.stopInspectorListeners.add { called = true }
+
+    layoutInspector.stopInspector()
+
+    scope.coroutineContext.job.children.forEach { it.join() }
+
+    assertThat(called).isTrue()
+  }
+
+  @Test
+  fun testStopInspector() = runBlocking {
+    // test has device, no process
+    deviceModel.setSelectedDevice(fakeDevice().toDeviceDescriptor())
+    processModel.selectedProcess = null
+
+    layoutInspector.stopInspector()
+
+    scope.coroutineContext.job.children.forEach { it.join() }
+
+    verify(mockForegroundProcessDetection).stopPollingSelectedDevice()
+    assertThat(processModel.selectedProcess).isNull()
+
+    // test no device, has process
+    deviceModel.setSelectedDevice(null)
+    processModel.selectedProcess = fakeDevice().toDeviceDescriptor().createProcess("fake_process")
+
+    layoutInspector.stopInspector()
+
+    scope.coroutineContext.job.children.forEach { it.join() }
+
+    verifyNoMoreInteractions(mockForegroundProcessDetection)
+    assertThat(processModel.selectedProcess).isNull()
+  }
+
+  @Test
+  fun testDoesNotConnectToUnsupportedProcess() {
+    val unsupportedDevice =
+      Common.Device.newBuilder()
+        .setDeviceId(1)
+        .setManufacturer("man1")
+        .setModel("mod1")
+        .setSerial("serial1")
+        .setIsEmulator(false)
+        .setApiLevel(1)
+        .setVersion("version1")
+        .setCodename("codename1")
+        .setState(Common.Device.State.ONLINE)
+        .build()
+
+    val supportedDevice =
+      Common.Device.newBuilder()
+        .setDeviceId(1)
+        .setManufacturer("man1")
+        .setModel("mod1")
+        .setSerial("serial1")
+        .setIsEmulator(false)
+        .setApiLevel(MIN_SUPPORTED_VERSION)
+        .setVersion("version1")
+        .setCodename("codename1")
+        .setState(Common.Device.State.ONLINE)
+        .build()
+
+    val unsupportedProcess = unsupportedDevice.toDeviceDescriptor().createProcess("fake_process")
+    val supportedProcess = supportedDevice.toDeviceDescriptor().createProcess("fake_process")
+    processModel.setLayoutInspectorSelectedProcess(unsupportedProcess)
+    assertThat(processModel.selectedProcess).isNull()
+
+    processModel.setLayoutInspectorSelectedProcess(supportedProcess)
+    assertThat(processModel.selectedProcess).isNotNull()
+  }
+
+  private fun createDeviceModel(vararg devices: Common.Device): Pair<DeviceModel, ProcessesModel> {
+    val testProcessDiscovery = TestProcessDiscovery()
+    devices.forEach { testProcessDiscovery.addDevice(it.toDeviceDescriptor()) }
+    val processModel = ProcessesModel(testProcessDiscovery)
+    return DeviceModel(disposableRule.disposable, processModel) to processModel
+  }
+
+  private fun createFakeStream(streamId: Long, device: Common.Device): Common.Stream {
+    return Common.Stream.newBuilder().setStreamId(streamId).setDevice(device).build()
+  }
+}

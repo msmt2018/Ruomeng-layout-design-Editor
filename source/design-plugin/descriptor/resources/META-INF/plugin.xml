@@ -1,0 +1,84 @@
+<!--
+  ~ Copyright (C) 2021 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+  <id>com.android.tools.design</id>
+  <name>Android Design Tools</name>
+  <version>1.0</version>
+  <category>Android</category>
+  <vendor>Google</vendor>
+
+  <description>Provides a suite of design tools for Android Studio</description>
+  <resource-bundle>messages.AndroidDesignerActionsBundle</resource-bundle>
+
+  <depends>com.intellij.platform.images</depends>
+  <depends>org.jetbrains.android</depends>
+  <depends>org.jetbrains.kotlin</depends>
+  <depends>com.intellij.java</depends>
+  <!--
+    We declare this plugin in the jetbrains namespace because it depends on v2 modules of the Kotlin plugin
+    that are marked internal (intellij.libraries.kotlinc.analysis.api.platform.interface for Kotlin
+    modification events, intellij.kotlin.highlighting.minimal for Kotlin highlighting colors).
+  -->
+  <content namespace="jetbrains"/>
+
+  <dependencies>
+    <module name="intellij.spellchecker"/>
+    <module name="intellij.java.indexing"/>
+    <module name="intellij.uiDesigner"/>
+    <module name="intellij.java.execution"/>
+    <module name="intellij.java.analysis"/>
+    <module name="intellij.java.impl"/>
+    <module name="intellij.java.execution.impl"/>
+    <module name="intellij.java.analysis.impl"/>
+    <module name="intellij.java.indexing.impl"/>
+    <module name="intellij.java"/>
+    <module name="intellij.platform.uast"/>
+    <module name="intellij.platform.problemView.ui"/>
+    <module name="intellij.xml.psi"/>
+    <module name="intellij.xml.dom"/>
+    <module name="intellij.xml.parser"/>
+    <module name="intellij.xml.psi.impl"/>
+    <module name="intellij.kotlin.base.analysis"/>
+    <module name="intellij.kotlin.base.analysis.utils"/>
+    <module name="intellij.kotlin.base.codeInsight"/>
+    <module name="intellij.kotlin.base.indices"/>
+    <module name="intellij.kotlin.base.plugin"/>
+    <module name="intellij.kotlin.base.projectStructure"/>
+    <module name="intellij.kotlin.base.psi"/>
+    <module name="intellij.kotlin.base.util"/>
+    <module name="intellij.kotlin.codeInsight.api"/>
+    <module name="intellij.kotlin.completion.impl"/>
+    <module name="intellij.kotlin.highlighting.minimal"/>
+    <module name="intellij.kotlin.jvm.debugger.core"/>
+    <module name="intellij.libraries.kotlinc.analysis.api"/>
+    <module name="intellij.libraries.kotlinc.analysis.api.platform.interface"/>
+    <module name="intellij.libraries.kotlinc.symbol.light.classes"/>
+    <module name="intellij.platform.ide.colorPicker"/>
+    <module name="intellij.platform.ide.designer"/>
+    <module name="kotlin.fir.frontend-independent"/>
+  </dependencies>
+
+  <xi:include href="/META-INF/designer.xml"/>
+  <xi:include href="/META-INF/designer-gradle.xml"/>
+  <xi:include href="/META-INF/naveditor.xml"/>
+  <xi:include href="/META-INF/naveditor-gradle.xml"/>
+  <xi:include href="/META-INF/compose-designer.xml"/>
+  <xi:include href="/META-INF/preview-designer.xml"/>
+  <xi:include href="/META-INF/layoutlib.xml"/>
+  <xi:include href="/META-INF/glance-designer.xml"/>
+  <xi:include href="/META-INF/wear-designer.xml"/>
+
+</idea-plugin>

@@ -1,0 +1,177 @@
+/*
+ * Copyright (C) 2022 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/*
+ * MAKE SURE TO PRESERVE CUSTOM LOGIC IN _DeviceSpecLexer.flex WHEN DOING ANY CHANGES.
+ *
+ * Defines the tokens in the device spec for the `device` parameter within the @Preview annotation.
+ * The language allows to use existing devices via the 'id' or to define a new spec to be re-used in the preview. The spec
+ * allows to only define a very limited set of values for the configuration.
+ */
+{
+  parserClass='com.android.tools.idea.preview.util.device.parser.DeviceSpecParser'
+  parserUtilClass="com.android.tools.idea.preview.util.device.parser.DeviceSpecParserUtil"
+
+  extends='com.intellij.extapi.psi.ASTWrapperPsiElement'
+
+  psiClassPrefix='DeviceSpec'
+  psiImplClassSuffix='Impl'
+  psiPackage='com.android.tools.idea.preview.util.device.parser'
+  psiImplPackage='com.android.tools.idea.preview.util.device.parser.impl'
+  elementTypeHolderClass='com.android.tools.idea.preview.util.device.parser.DeviceSpecTypes'
+  elementTypeClass='com.android.tools.idea.preview.util.device.parser.DeviceSpecElementType'
+  tokenTypeClass='com.android.tools.idea.preview.util.device.parser.DeviceSpecTokenType'
+
+  extends(".*_param")=param
+
+  tokens=[
+    // literals
+    TRUE = 'true'
+    FALSE = 'false'
+    PX = 'px'
+    DP = 'dp'
+    COMMA = ','
+    EQUALS = '='
+    COLON = ':'
+
+    SPEC_KEYWORD = 'spec'
+    ID_KEYWORD = 'id'
+    NAME_KEYWORD = 'name'
+    LANDSCAPE_KEYWORD = 'landscape'
+    PORTRAIT_KEYWORD = 'portrait'
+    SQUARE_KEYWORD = 'square'
+
+    WIDTH_KEYWORD = 'width'
+    HEIGHT_KEYWORD = 'height'
+    PARENT_KEYWORD = 'parent'
+    ORIENTATION_KEYWORD = 'orientation'
+    IS_ROUND_KEYWORD = 'isRound'
+    CHIN_SIZE_KEYWORD = 'chinSize'
+    DPI_KEYWORD = 'dpi'
+    CUTOUT_KEYWORD = 'cutout'
+    NAVIGATION_KEYWORD = 'navigation'
+
+    NAV_BUTTONS_KEYWORD = 'buttons'
+    NAV_GESTURE_KEYWORD = 'gesture'
+
+    CUTOUT_NONE_KEYWORD = 'none'
+    CUTOUT_CORNER_KEYWORD = 'corner'
+    CUTOUT_DOUBLE_KEYWORD = 'double'
+    CUTOUT_HOLE_KEYWORD = 'punch_hole'
+    CUTOUT_TALL_KEYWORD = 'tall'
+
+    WINDOW_POSTURE_KEYWORD = 'windowPosture'
+    POINTER_PRECISION_KEYWORD = 'pointerPrecision'
+    KEYBOARD_KIND_KEYWORD = 'keyboardKind'
+    HAS_CAMERA_KEYWORD = 'hasCamera'
+    HAS_MICROPHONE_KEYWORD = 'hasMicrophone'
+    VIEWING_DISTANCE_KEYWORD = 'viewingDistance'
+
+    POSTURE_FLAT_KEYWORD = 'flat'
+    POSTURE_TABLETOP_KEYWORD = 'tabletop'
+    POSTURE_BOOK_KEYWORD = 'book'
+
+    POINTER_COARSE_KEYWORD = 'coarse'
+    POINTER_FINE_KEYWORD = 'fine'
+    POINTER_BLUNT_KEYWORD = 'blunt'
+
+    KEYBOARD_VIRTUAL_KEYWORD = 'virtual'
+    KEYBOARD_PHYSICAL_KEYWORD = 'physical'
+
+    DISTANCE_NEAR_KEYWORD = 'near'
+    DISTANCE_MEDIUM_KEYWORD = 'medium'
+    DISTANCE_FAR_KEYWORD = 'far'
+
+    EXPAND_KEYWORD = 'expand'
+    MAX_HEIGHT_KEYWORD = 'maxHeight'
+    MAX_WIDTH_KEYWORD = 'maxWidth'
+
+    EXPAND_VERTICAL_KEYWORD = 'vertical'
+    EXPAND_HORIZONTAL_KEYWORD = 'horizontal'
+
+    SCROLL_TO_KEYWORD = 'scrollTo'
+    SCROLL_TO_END_KEYWORD = 'end'
+
+    NUMERIC_T = 'regexp:\d+(\.\d)?'
+    STRING_T = 'regexp:\p{Alnum}{1}([^:,="\\]|\\.)*'
+  ]
+
+  classHeader='generatedFilesHeader.txt'
+}
+
+root ::= SPEC_KEYWORD COLON spec | ID_KEYWORD COLON STRING_T | NAME_KEYWORD COLON STRING_T
+
+/* Type definition */
+unit ::= (PX | DP)
+size_t ::= NUMERIC_T (unit)?
+orientation_t ::= LANDSCAPE_KEYWORD | PORTRAIT_KEYWORD | SQUARE_KEYWORD
+boolean_t ::= TRUE | FALSE
+cutout_t ::= CUTOUT_NONE_KEYWORD | CUTOUT_CORNER_KEYWORD | CUTOUT_DOUBLE_KEYWORD
+   | CUTOUT_HOLE_KEYWORD | CUTOUT_TALL_KEYWORD
+navigation_t ::= NAV_BUTTONS_KEYWORD | NAV_GESTURE_KEYWORD
+window_posture_t ::= POSTURE_FLAT_KEYWORD | POSTURE_TABLETOP_KEYWORD | POSTURE_BOOK_KEYWORD
+pointer_precision_t ::= POINTER_COARSE_KEYWORD | POINTER_FINE_KEYWORD | POINTER_BLUNT_KEYWORD | CUTOUT_NONE_KEYWORD
+keyboard_kind_t ::= KEYBOARD_VIRTUAL_KEYWORD | KEYBOARD_PHYSICAL_KEYWORD | CUTOUT_NONE_KEYWORD
+viewing_distance_t ::= DISTANCE_NEAR_KEYWORD | DISTANCE_MEDIUM_KEYWORD | DISTANCE_FAR_KEYWORD
+expand_t ::= EXPAND_VERTICAL_KEYWORD | EXPAND_HORIZONTAL_KEYWORD
+scroll_to_t ::= SCROLL_TO_END_KEYWORD
+
+/* Parameter definitions */
+name_param ::= NAME_KEYWORD EQUALS STRING_T
+id_param ::= ID_KEYWORD EQUALS STRING_T
+width_param::= WIDTH_KEYWORD EQUALS size_t
+height_param ::= HEIGHT_KEYWORD EQUALS size_t
+parent_param::= PARENT_KEYWORD EQUALS STRING_T
+orientation_param ::= ORIENTATION_KEYWORD EQUALS orientation_t
+is_round_param ::= IS_ROUND_KEYWORD EQUALS boolean_t
+chin_size_param ::= CHIN_SIZE_KEYWORD EQUALS size_t
+dpi_param ::= DPI_KEYWORD EQUALS NUMERIC_T
+cutout_param ::= CUTOUT_KEYWORD EQUALS cutout_t
+navigation_param ::= NAVIGATION_KEYWORD EQUALS navigation_t
+window_posture_param ::= WINDOW_POSTURE_KEYWORD EQUALS window_posture_t
+pointer_precision_param ::= POINTER_PRECISION_KEYWORD EQUALS pointer_precision_t
+keyboard_kind_param ::= KEYBOARD_KIND_KEYWORD EQUALS keyboard_kind_t
+has_camera_param ::= HAS_CAMERA_KEYWORD EQUALS boolean_t
+has_microphone_param ::= HAS_MICROPHONE_KEYWORD EQUALS boolean_t
+viewing_distance_param ::= VIEWING_DISTANCE_KEYWORD EQUALS viewing_distance_t
+expand_param ::= EXPAND_KEYWORD EQUALS expand_t
+max_height_param ::= MAX_HEIGHT_KEYWORD EQUALS size_t
+max_width_param ::= MAX_WIDTH_KEYWORD EQUALS size_t
+scroll_to_param ::= SCROLL_TO_KEYWORD EQUALS scroll_to_t
+
+/* Top level definitions */
+param ::= parent_param
+   | id_param
+   | name_param
+   | width_param
+   | height_param
+   | orientation_param
+   | is_round_param
+   | chin_size_param
+   | cutout_param
+   | navigation_param
+   | window_posture_param
+   | pointer_precision_param
+   | keyboard_kind_param
+   | has_camera_param
+   | has_microphone_param
+   | viewing_distance_param
+   | expand_param
+   | max_height_param
+   | max_width_param
+   | scroll_to_param
+   | dpi_param { name="param" }
+spec ::= param (COMMA param)*

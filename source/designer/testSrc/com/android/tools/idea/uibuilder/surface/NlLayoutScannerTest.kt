@@ -1,0 +1,294 @@
+/*
+ * Copyright (C) 2020 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.tools.idea.uibuilder.surface
+
+import com.android.tools.idea.common.error.IssueModel
+import com.android.tools.idea.common.surface.LayoutScannerEnabled
+import com.android.tools.idea.testing.AndroidProjectRule
+import com.android.tools.idea.uibuilder.scene.LayoutlibSceneManager
+import com.android.tools.idea.uibuilder.scene.LayoutlibSceneRenderConfiguration
+import com.android.tools.idea.validator.LayoutValidator
+import com.android.tools.idea.validator.ValidatorData
+import com.android.tools.idea.validator.ValidatorHierarchy
+import com.android.tools.idea.validator.ValidatorResult
+import com.android.tools.rendering.RenderResult
+import com.google.common.truth.Truth.assertThat
+import com.intellij.openapi.vfs.VirtualFile
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
+import org.mockito.Mock
+import org.mockito.Mockito
+import org.mockito.MockitoAnnotations
+import org.mockito.kotlin.whenever
+
+@RunWith(JUnit4::class)
+class NlLayoutScannerTest {
+  @get:Rule val projectRule = AndroidProjectRule.withSdk()
+
+  @Mock lateinit var mockSurface: NlDesignSurface
+
+  @Before
+  fun setUp() {
+    MockitoAnnotations.openMocks(this)
+  }
+
+  private fun createScanner(): NlLayoutScanner {
+    val issueModel: IssueModel = Mockito.mock(IssueModel::class.java)
+    whenever(mockSurface.issueModel).thenReturn(issueModel)
+    return NlLayoutScanner(mockSurface, projectRule.fixture.testRootDisposable)
+  }
+
+  @Test
+  fun pauseAndResume() {
+    val scanner = createScanner()
+    try {
+      scanner.pause()
+      assertTrue(LayoutValidator.isPaused())
+
+      scanner.resume()
+      assertFalse(LayoutValidator.isPaused())
+    } finally {
+      scanner.resume()
+    }
+  }
+
+  @Test
+  fun addListener() {
+    val scanner = createScanner()
+    val listener =
+      object : NlLayoutScanner.Listener {
+        override fun lintUpdated(result: ValidatorResult?) {}
+      }
+
+    scanner.addListener(listener)
+
+    assertTrue(scanner.listeners.contains(listener))
+  }
+
+  @Test
+  fun removeListener() {
+    val scanner = createScanner()
+    val listener =
+      object : NlLayoutScanner.Listener {
+        override fun lintUpdated(result: ValidatorResult?) {}
+      }
+    scanner.addListener(listener)
+    assertTrue(scanner.listeners.contains(listener))
+
+    scanner.removeListener(listener)
+    assertFalse(scanner.listeners.contains(listener))
+  }
+
+  @Test
+  fun removeListenerInCallback() {
+    val scanner = createScanner()
+    val model = ScannerTestHelper().buildModel(0)
+    val scannerConfig = LayoutScannerEnabled()
+    val renderConfig =
+      Mockito.mock(LayoutlibSceneRenderConfiguration::class.java).also { Mockito.`when`(it.layoutScannerConfig).thenReturn(scannerConfig) }
+    val manager =
+      Mockito.mock(LayoutlibSceneManager::class.java).also {
+        Mockito.`when`(it.sceneRenderConfiguration).thenReturn(renderConfig)
+        Mockito.`when`(it.model).thenReturn(model)
+      }
+    val renderResult = Mockito.mock(RenderResult::class.java)
+    val listener =
+      object : NlLayoutScanner.Listener {
+        override fun lintUpdated(result: ValidatorResult?) {
+          scanner.removeListener(this)
+        }
+      }
+    scanner.addListener(listener)
+
+    scanner.validateAndUpdateLint(mapOf(manager to renderResult))
+
+    assertFalse(scanner.listeners.contains(listener))
+  }
+
+  @Test
+  fun validateNoResult() {
+    val scanner = createScanner()
+    val helper = ScannerTestHelper()
+    val componentSize = 0
+    val model = helper.buildModel(componentSize)
+    val scannerConfig = LayoutScannerEnabled()
+    val renderConfig =
+      Mockito.mock(LayoutlibSceneRenderConfiguration::class.java).also { Mockito.`when`(it.layoutScannerConfig).thenReturn(scannerConfig) }
+    val manager =
+      Mockito.mock(LayoutlibSceneManager::class.java).also {
+        Mockito.`when`(it.sceneRenderConfiguration).thenReturn(renderConfig)
+        Mockito.`when`(it.model).thenReturn(model)
+      }
+    val renderResult = Mockito.mock(RenderResult::class.java)
+
+    var listenerTriggered = false
+    val listener =
+      object : NlLayoutScanner.Listener {
+        override fun lintUpdated(result: ValidatorResult?) {
+          listenerTriggered = true
+        }
+      }
+    scanner.addListener(listener)
+
+    scanner.validateAndUpdateLint(mapOf(manager to renderResult))
+
+    assertTrue(listenerTriggered)
+    assertEquals(0, scanner.issues.size)
+    assertTrue(scanner.isParserCleaned())
+  }
+
+  @Test
+  fun validateEmpty() {
+    val scanner = createScanner()
+    val helper = ScannerTestHelper()
+    val componentSize = 0
+    val model = helper.buildModel(componentSize)
+    val scannerConfig = LayoutScannerEnabled()
+    val renderConfig =
+      Mockito.mock(LayoutlibSceneRenderConfiguration::class.java).also { Mockito.`when`(it.layoutScannerConfig).thenReturn(scannerConfig) }
+    val manager =
+      Mockito.mock(LayoutlibSceneManager::class.java).also {
+        Mockito.`when`(it.sceneRenderConfiguration).thenReturn(renderConfig)
+        Mockito.`when`(it.model).thenReturn(model)
+      }
+    val renderResult = helper.mockRenderResult(model)
+
+    var listenerTriggered = false
+    val listener =
+      object : NlLayoutScanner.Listener {
+        override fun lintUpdated(result: ValidatorResult?) {
+          listenerTriggered = true
+        }
+      }
+    scanner.addListener(listener)
+
+    scanner.validateAndUpdateLint(mapOf(manager to renderResult))
+
+    assertTrue(listenerTriggered)
+    assertEquals(0, scanner.issues.size)
+    assertTrue(scanner.isParserCleaned())
+  }
+
+  @Test
+  fun validateMultipleIssues() {
+    val scanner = createScanner()
+    val helper = ScannerTestHelper()
+    val componentSize = 5
+    val model = helper.buildModel(componentSize)
+    val renderResult = helper.mockRenderResult(model)
+    Mockito.mock(VirtualFile::class.java).also { Mockito.`when`(model.virtualFile).thenReturn(it) }
+
+    var validatorResult: ValidatorResult? = null
+    val listener =
+      object : NlLayoutScanner.Listener {
+        override fun lintUpdated(result: ValidatorResult?) {
+          validatorResult = result
+        }
+      }
+    scanner.addListener(listener)
+
+    scanner.updateLint(renderResult.validatorResult as ValidatorResult, model)
+
+    assertNotNull(validatorResult)
+    assertEquals(componentSize, validatorResult!!.issues.size)
+    assertEquals(componentSize, scanner.issues.size)
+    assertTrue(scanner.isParserCleaned())
+  }
+
+  @Test
+  fun validateFiltersInternalIssues() {
+    val scanner = createScanner()
+    val helper = ScannerTestHelper()
+    val model = helper.buildModel(1)
+    val resultToInject = ValidatorResult.Builder()
+
+    // Add 3 types of issues that will be filtered: Internal, verbose or info.
+    resultToInject.mIssues.add(
+      ScannerTestHelper.createTestIssueBuilder().setLevel(ValidatorData.Level.ERROR).setType(ValidatorData.Type.INTERNAL_ERROR).build()
+    )
+    resultToInject.mIssues.add(
+      ScannerTestHelper.createTestIssueBuilder().setLevel(ValidatorData.Level.VERBOSE).setType(ValidatorData.Type.ACCESSIBILITY).build()
+    )
+    resultToInject.mIssues.add(
+      ScannerTestHelper.createTestIssueBuilder().setLevel(ValidatorData.Level.INFO).setType(ValidatorData.Type.ACCESSIBILITY).build()
+    )
+
+    // Run the scanner core code.
+    val validatorResult = resultToInject.build()
+
+    var validatorResultReceived: ValidatorResult? = null
+    val listener =
+      object : NlLayoutScanner.Listener {
+        override fun lintUpdated(result: ValidatorResult?) {
+          validatorResultReceived = result
+        }
+      }
+    scanner.addListener(listener)
+    scanner.updateLint(validatorResult, model)
+
+    // Expect the results to be filtered.
+    assertNotNull(validatorResult)
+    assertEquals(3, validatorResultReceived!!.issues.size)
+    assertTrue("Issue from Validator Result must be filtered.", scanner.issues.isEmpty())
+    assertTrue("Maps must be cleaned after the scan.", scanner.isParserCleaned())
+  }
+
+  @Test
+  fun validateSubsequentRenderWithoutValidatorHierarchyPreservesIssues() {
+    val scanner = createScanner()
+    val helper = ScannerTestHelper()
+    val componentSize = 3
+    val model = helper.buildModel(componentSize)
+    val initialRenderResult = helper.mockRenderResult(model)
+    Mockito.mock(VirtualFile::class.java).also { Mockito.`when`(model.virtualFile).thenReturn(it) }
+
+    scanner.updateLint(initialRenderResult.validatorResult as ValidatorResult, model)
+    assertThat(scanner.issues).hasSize(componentSize)
+
+    val scannerConfig = LayoutScannerEnabled()
+    val renderConfig =
+      Mockito.mock(LayoutlibSceneRenderConfiguration::class.java).also { Mockito.`when`(it.layoutScannerConfig).thenReturn(scannerConfig) }
+    val manager =
+      Mockito.mock(LayoutlibSceneManager::class.java).also {
+        Mockito.`when`(it.sceneRenderConfiguration).thenReturn(renderConfig)
+        Mockito.`when`(it.model).thenReturn(model)
+      }
+    // Simulate a subsequent non-inflating render where enableLayoutScanner was disabled after the first render.
+    val subsequentRenderResult = Mockito.mock(RenderResult::class.java)
+
+    scanner.validateAndUpdateLint(mapOf(manager to subsequentRenderResult))
+
+    assertThat(scanner.issues).hasSize(componentSize)
+    assertThat(scanner.isParserCleaned()).isTrue()
+
+    // Simulate a subsequent non-inflating render that still carries the already-consumed ValidatorHierarchy.
+    val consumedHierarchy = ValidatorHierarchy()
+    val subsequentResultWithConsumedHierarchy =
+      Mockito.mock(RenderResult::class.java).also { Mockito.`when`(it.validatorResult).thenReturn(consumedHierarchy) }
+
+    scanner.validateAndUpdateLint(mapOf(manager to subsequentResultWithConsumedHierarchy))
+
+    assertThat(scanner.issues).hasSize(componentSize)
+    assertThat(scanner.isParserCleaned()).isTrue()
+  }
+}

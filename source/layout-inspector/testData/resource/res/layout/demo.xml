@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:framework="http://schemas.android.com/apk/res/android"
+    framework:layout_width="match_parent"
+    framework:layout_height="match_parent"
+    framework:id="@+id/relativeLayout">
+
+  <TextView
+      framework:id="@+id/title"
+      framework:layout_width="wrap_content"
+      framework:layout_height="wrap_content"
+      framework:text="@string/hello"
+      framework:background="@drawable/battery"
+      framework:drawableLeft="@drawable/background_choice"
+      framework:drawableRight="@drawable/my_image"
+      framework:backgroundTint="?android:attr/colorBackgroundFloating"
+      app:backgroundTint="#330088"
+      framework:textAppearance="@style/MyTextStyle.Extra"
+      framework:textColor="@color/textRedIndirect"/>
+
+  <Button
+      framework:id="@+id/button"
+      framework:layout_width="wrap_content"
+      framework:layout_height="wrap_content"
+      framework:text="@string/hello"
+      framework:background="@color/textBlue"/>
+
+  <TextView
+      framework:layout_width="wrap_content"
+      framework:layout_height="wrap_content"
+      framework:text="TextView without an ID"/>
+
+  <FrameLayout
+      framework:id="@+id/frameLayout"
+      framework:layout_width="wrap_content"
+      framework:layout_height="wrap_content">
+
+    <TextView
+        framework:layout_width="wrap_content"
+        framework:layout_height="wrap_content"
+        framework:text="TextView without an ID"/>
+
+  </FrameLayout>
+
+  <LinearLayout
+      framework:layout_width="wrap_content"
+      framework:layout_height="wrap_content"/>
+
+</RelativeLayout>

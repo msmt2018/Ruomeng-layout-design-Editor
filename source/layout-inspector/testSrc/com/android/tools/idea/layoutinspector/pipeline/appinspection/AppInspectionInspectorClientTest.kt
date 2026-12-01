@@ -1,0 +1,1240 @@
+/*
+ * Copyright (C) 2020 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.tools.idea.layoutinspector.pipeline.appinspection
+
+import com.android.adblib.DeviceSelector
+import com.android.resources.Density
+import com.android.testutils.waitForCondition
+import com.android.tools.adtui.swing.FakeUi
+import com.android.tools.adtui.workbench.ToolWindowCallback
+import com.android.tools.app.inspection.AppInspection
+import com.android.tools.componenttree.treetable.TreeTableHeader
+import com.android.tools.idea.appinspection.api.AppInspectionApiServices
+import com.android.tools.idea.appinspection.inspector.api.AppInspectionAppProguardedException
+import com.android.tools.idea.appinspection.inspector.api.AppInspectionArtifactNotFoundException
+import com.android.tools.idea.appinspection.inspector.api.AppInspectionCannotFindAdbDeviceException
+import com.android.tools.idea.appinspection.inspector.api.AppInspectionCrashException
+import com.android.tools.idea.appinspection.inspector.api.AppInspectionLibraryMissingException
+import com.android.tools.idea.appinspection.inspector.api.AppInspectionProcessNoLongerExistsException
+import com.android.tools.idea.appinspection.inspector.api.AppInspectionServiceException
+import com.android.tools.idea.appinspection.inspector.api.AppInspectionVersionIncompatibleException
+import com.android.tools.idea.appinspection.inspector.api.launch.LaunchParameters
+import com.android.tools.idea.appinspection.inspector.api.launch.RunningArtifactCoordinate
+import com.android.tools.idea.appinspection.inspector.api.process.ProcessDescriptor
+import com.android.tools.idea.appinspection.test.DEFAULT_TEST_INSPECTION_STREAM
+import com.android.tools.idea.appinspection.test.mockMinimumArtifactCoordinate
+import com.android.tools.idea.flags.StudioFlags
+import com.android.tools.idea.layoutinspector.DEVICE_1
+import com.android.tools.idea.layoutinspector.LayoutInspectorBundle
+import com.android.tools.idea.layoutinspector.LayoutInspectorRule
+import com.android.tools.idea.layoutinspector.TestScopeRule
+import com.android.tools.idea.layoutinspector.createProcess
+import com.android.tools.idea.layoutinspector.model.AndroidWindow
+import com.android.tools.idea.layoutinspector.model.COMPOSE1
+import com.android.tools.idea.layoutinspector.model.COMPOSE2
+import com.android.tools.idea.layoutinspector.model.ComposeViewNode
+import com.android.tools.idea.layoutinspector.model.NotificationModel
+import com.android.tools.idea.layoutinspector.model.ViewNode
+import com.android.tools.idea.layoutinspector.pipeline.AbstractInspectorClient
+import com.android.tools.idea.layoutinspector.pipeline.InspectorClient.Capability
+import com.android.tools.idea.layoutinspector.pipeline.InspectorClientLaunchMonitor
+import com.android.tools.idea.layoutinspector.pipeline.InspectorClientSettings
+import com.android.tools.idea.layoutinspector.pipeline.appinspection.compose.INCOMPATIBLE_LIBRARY_MESSAGE_KEY
+import com.android.tools.idea.layoutinspector.pipeline.appinspection.compose.PROGUARDED_LIBRARY_MESSAGE_KEY
+import com.android.tools.idea.layoutinspector.pipeline.appinspection.compose.VERSION_MISSING_MESSAGE_KEY
+import com.android.tools.idea.layoutinspector.pipeline.appinspection.inspectors.sendEvent
+import com.android.tools.idea.layoutinspector.pipeline.appinspection.view.ViewLayoutInspectorClient
+import com.android.tools.idea.layoutinspector.runningdevices.withEmbeddedLayoutInspector
+import com.android.tools.idea.layoutinspector.tree.LayoutInspectorTreePanel
+import com.android.tools.idea.layoutinspector.tree.RootPanel
+import com.android.tools.idea.layoutinspector.ui.InspectorBanner
+import com.android.tools.idea.layoutinspector.util.ReportingCountDownLatch
+import com.android.tools.idea.layoutinspector.view.inspection.LayoutInspectorViewProtocol
+import com.android.tools.idea.metrics.MetricsTrackerRule
+import com.android.tools.idea.protobuf.ByteString
+import com.android.tools.idea.testing.AndroidProjectRule
+import com.android.tools.idea.testing.flags.overrideForTest
+import com.android.tools.idea.testing.ui.flatten
+import com.android.tools.idea.util.ListenerCollection
+import com.google.common.truth.Truth.assertThat
+import com.google.wireless.android.sdk.stats.AndroidStudioEvent
+import com.google.wireless.android.sdk.stats.DynamicLayoutInspectorErrorInfo.AttachErrorCode
+import com.google.wireless.android.sdk.stats.DynamicLayoutInspectorErrorInfo.AttachErrorState
+import com.google.wireless.android.sdk.stats.DynamicLayoutInspectorEvent.DynamicLayoutInspectorEventType
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.application.invokeAndWaitIfNeeded
+import com.intellij.testFramework.runInEdtAndGet
+import com.intellij.testFramework.runInEdtAndWait
+import com.intellij.util.ui.UIUtil
+import java.net.UnknownHostException
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import javax.swing.JTable
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import layoutinspector.compose.inspection.LayoutInspectorComposeProtocol
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.mockito.Mockito.doAnswer
+import org.mockito.Mockito.inOrder
+import org.mockito.Mockito.spy
+import org.mockito.Mockito.`when`
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
+
+private val MODERN_PROCESS = DEVICE_1.createProcess(streamId = DEFAULT_TEST_INSPECTION_STREAM.streamId)
+private val OTHER_MODERN_PROCESS = DEVICE_1.createProcess(name = "com.other", streamId = DEFAULT_TEST_INSPECTION_STREAM.streamId)
+
+/** Timeout used in this test. While debugging, you may want to extend the timeout */
+private const val TIMEOUT = 10L
+private val TIMEOUT_UNIT = TimeUnit.SECONDS
+
+class AppInspectionInspectorClientTest {
+  private var preferredProcess: ProcessDescriptor? = MODERN_PROCESS
+
+  private lateinit var inspectorClientSettings: InspectorClientSettings
+
+  /** When true makes the client fail during attach */
+  private var shouldFailDuringAttach = false
+
+  private val projectRule: AndroidProjectRule = AndroidProjectRule.onDisk()
+  private val inspectionRule = AppInspectionInspectorRule(projectRule)
+  private val clientProviders =
+    listOf(
+      inspectionRule.createInspectorClientProvider(
+        getMonitor = { spy(inspectionRule.defaultMonitor(it)) },
+        getClientSettings = { inspectorClientSettings },
+        apiServicesProvider = { if (shouldFailDuringAttach) failingApiServices else inspectionRule.inspectionService.apiServices },
+      )
+    )
+
+  private val inspectorRule = LayoutInspectorRule(clientProviders, projectRule) { it == preferredProcess }
+
+  private val usageRule = MetricsTrackerRule()
+
+  @get:Rule
+  val ruleChain = RuleChain.outerRule(TestScopeRule()).around(projectRule).around(inspectionRule).around(inspectorRule).around(usageRule)!!
+
+  @Before
+  fun before() {
+    shouldFailDuringAttach = false
+    inspectorClientSettings = InspectorClientSettings(projectRule.project)
+    inspectorRule.attachDevice(DEVICE_1)
+    setUpAdbForDebugViewAttributes(DEVICE_1.serial, debugViewAttributesPreviouslyEnabled = true)
+  }
+
+  @Test
+  fun clientCanConnectDisconnectAndReconnect() {
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    assertThat(inspectorRule.inspectorClient.isConnected).isTrue()
+
+    inspectorRule.processNotifier.fireDisconnected(MODERN_PROCESS)
+    assertThat(inspectorRule.inspectorClient.isConnected).isFalse()
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    assertThat(inspectorRule.inspectorClient.isConnected).isTrue()
+  }
+
+  @Test
+  fun failingClientLogsAttachErrorToMetrics() {
+    shouldFailDuringAttach = true
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+
+    assertThat(inspectorRule.inspectorClient.isConnected).isFalse()
+
+    val usages = usageRule.testTracker.usages.filter { it.studioEvent.kind == AndroidStudioEvent.EventKind.DYNAMIC_LAYOUT_INSPECTOR_EVENT }
+
+    assertThat(usages).hasSize(3)
+    assertThat(usages[0].studioEvent.dynamicLayoutInspectorEvent.type).isEqualTo(DynamicLayoutInspectorEventType.ATTACH_REQUEST)
+    assertThat(usages[1].studioEvent.dynamicLayoutInspectorEvent.type).isEqualTo(DynamicLayoutInspectorEventType.ATTACH_ERROR)
+    assertThat(usages[2].studioEvent.dynamicLayoutInspectorEvent.type).isEqualTo(DynamicLayoutInspectorEventType.SESSION_DATA)
+  }
+
+  @Test
+  fun crashedInspectorShowsNotification() {
+    shouldFailDuringAttach = true
+    failingApiServices.exception = CancellationException("", cause = CancellationException("", cause = AppInspectionCrashException("")))
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+
+    assertThat(inspectorRule.inspectorClient.isConnected).isFalse()
+
+    val usages = usageRule.testTracker.usages.filter { it.studioEvent.kind == AndroidStudioEvent.EventKind.DYNAMIC_LAYOUT_INSPECTOR_EVENT }
+
+    val notification1 = inspectorRule.notificationModel.notifications.single()
+    assertThat(notification1.message).isEqualTo("Layout Inspector crashed on the device.")
+  }
+
+  @Test
+  fun clientCanConnectTolockedDevice() {
+    inspectionRule.viewInspector.interceptWhen({ it.hasStartFetchCommand() }) {
+      sendProgress(LayoutInspectorViewProtocol.ProgressEvent.ProgressCheckpoint.START_RECEIVED)
+      sendProgress(LayoutInspectorViewProtocol.ProgressEvent.ProgressCheckpoint.STARTED)
+      sendProgress(LayoutInspectorViewProtocol.ProgressEvent.ProgressCheckpoint.RESPONSE_SENT)
+      inspectionRule.viewInspector.connection.sendEvent {
+        // A locked device sends an empty LayoutEvent:
+        layoutEvent = LayoutInspectorViewProtocol.LayoutEvent.getDefaultInstance()
+      }
+      LayoutInspectorViewProtocol.Response.newBuilder()
+        .setStartFetchResponse(LayoutInspectorViewProtocol.StartFetchResponse.getDefaultInstance())
+        .build()
+    }
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    assertThat(inspectorRule.inspectorClient.isConnected).isTrue()
+  }
+
+  private fun sendProgress(progress: LayoutInspectorViewProtocol.ProgressEvent.ProgressCheckpoint) {
+    inspectionRule.viewInspector.connection.sendEvent {
+      progressEvent = LayoutInspectorViewProtocol.ProgressEvent.newBuilder().apply { checkpoint = progress }.build()
+    }
+  }
+
+  @Test
+  fun treeRecompositionVisibilitySetAtConnectTime() {
+    inspectorRule.processes.selectedProcess = null
+    val inspectorState = FakeInspectorState(inspectionRule.viewInspector, inspectionRule.composeInspector)
+    inspectorState.createAllResponses()
+
+    val panel = runInEdtAndGet { LayoutInspectorTreePanel(projectRule.testRootDisposable) }
+    var updateActionsCalled = 0
+    var enabledActions = 0
+    panel.registerCallbacks(
+      object : ToolWindowCallback {
+        override fun updateActions() {
+          enabledActions = 0
+          panel.additionalActions.forEach {
+            val event: AnActionEvent = mock()
+            val presentation = it.templatePresentation.clone()
+            `when`(event.presentation).thenReturn(presentation)
+            it.update(event)
+            if (event.presentation.isEnabled) {
+              enabledActions++
+            }
+          }
+          updateActionsCalled++
+        }
+      }
+    )
+    val rootPanel = panel.component as RootPanel
+    runInEdtAndWait {
+      rootPanel.size = java.awt.Dimension(800, 1000)
+      panel.setToolContext(inspectorRule.inspector)
+    }
+    inspectorRule.inspector.treeSettings.showRecompositions = true
+    inspectorRule.inspector.treeSettings.hideSystemNodes = false
+
+    val modelUpdates = AtomicInteger()
+    inspectorRule.inspectorModel.addModificationListener { _, _, _ -> modelUpdates.incrementAndGet() }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+
+    // Wait for client to be connected and tree to be shown
+    waitForCondition(TIMEOUT, TIMEOUT_UNIT) { inspectorRule.inspectorClient.isConnected }
+    waitForCondition(TIMEOUT, TIMEOUT_UNIT) { modelUpdates.get() >= 2 }
+    waitForCondition(TIMEOUT, TIMEOUT_UNIT) { inspectorRule.inspectorModel.windows.isNotEmpty() }
+    waitForCondition(TIMEOUT, TIMEOUT_UNIT) { rootPanel.uiState == RootPanel.UiState.SHOW_TREE }
+
+    // Make sure all UI events are done and update actions
+    runInEdtAndWait {
+      FakeUi(rootPanel, parentDisposable = projectRule.testRootDisposable)
+      UIUtil.dispatchAllInvocationEvents()
+      enabledActions = 0
+      panel.additionalActions.forEach {
+        val event: AnActionEvent = mock()
+        val presentation = it.templatePresentation.clone()
+        `when`(event.presentation).thenReturn(presentation)
+        it.update(event)
+        if (event.presentation.isEnabled) {
+          enabledActions++
+        }
+      }
+
+      // Check that the table header for showing recompositions are shown initially:
+      val header = panel.component.flatten(false).filterIsInstance<TreeTableHeader>().single()
+      val table = panel.focusComponent as JTable
+      assertThat(header.isVisible).isTrue()
+      assertThat(table.columnCount).isEqualTo(4)
+      assertThat(table.getColumn(table.getColumnName(1)).maxWidth).isGreaterThan(0)
+      assertThat(table.getColumn(table.getColumnName(2)).maxWidth).isGreaterThan(0)
+      assertThat(table.getColumn(table.getColumnName(3)).maxWidth).isGreaterThan(0)
+
+      // Check that actions were enabled:
+      assertThat(updateActionsCalled).isGreaterThan(0)
+      assertThat(enabledActions).isEqualTo(3)
+    }
+  }
+
+  @Test
+  fun allStatesReachedDuringConnect() {
+    // Validate all the progress events happen in order. Note that those generated on the device
+    // side are synthetic, since we're not
+    // using the real agent in this test.
+    // TODO(b/203712328): Because of a problem with the test framework, this test will pass even
+    // without the fix included in the same commit
+
+    val modelUpdatedLatch = ReportingCountDownLatch(1)
+    inspectorRule.inspectorModel.addModificationListener { _, _, _ -> modelUpdatedLatch.countDown() }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    modelUpdatedLatch.await(TIMEOUT, TIMEOUT_UNIT)
+
+    assertThat(inspectorRule.inspectorClient.isConnected).isTrue()
+    val monitor = (inspectorRule.inspectorClient as AppInspectionInspectorClient).launchMonitor
+    val inOrder = inOrder(monitor)
+    inOrder.verify(monitor).updateProgress(AttachErrorState.ADB_PING)
+    inOrder.verify(monitor).updateProgress(AttachErrorState.ATTACH_SUCCESS)
+    inOrder.verify(monitor).updateProgress(AttachErrorState.START_REQUEST_SENT)
+    inOrder.verify(monitor).updateProgress(AttachErrorState.START_RECEIVED)
+    inOrder.verify(monitor).updateProgress(AttachErrorState.ROOTS_EVENT_SENT)
+    inOrder.verify(monitor).updateProgress(AttachErrorState.ROOTS_EVENT_RECEIVED)
+    inOrder.verify(monitor).updateProgress(AttachErrorState.VIEW_INVALIDATION_CALLBACK)
+    inOrder.verify(monitor).updateProgress(AttachErrorState.SCREENSHOT_CAPTURED)
+    inOrder.verify(monitor).updateProgress(AttachErrorState.VIEW_HIERARCHY_CAPTURED)
+    inOrder.verify(monitor).updateProgress(AttachErrorState.RESPONSE_SENT)
+    inOrder.verify(monitor).updateProgress(AttachErrorState.LAYOUT_EVENT_RECEIVED)
+    inOrder.verify(monitor).updateProgress(AttachErrorState.COMPOSE_REQUEST_SENT)
+    inOrder.verify(monitor).updateProgress(AttachErrorState.COMPOSE_RESPONSE_RECEIVED)
+    inOrder.verify(monitor).updateProgress(AttachErrorState.PARSED_COMPONENT_TREE)
+    inOrder.verify(monitor).updateProgress(AttachErrorState.MODEL_UPDATED)
+  }
+
+  @Test
+  fun inspectorStartsFetchingContinuouslyOnConnectIfLiveMode() = runBlocking {
+    inspectorClientSettings.inLiveMode = true
+
+    val startFetchReceived = ReportingCountDownLatch(1)
+    inspectionRule.viewInspector.listenWhen({ it.hasStartFetchCommand() }) { command ->
+      assertThat(command.startFetchCommand.continuous).isTrue()
+      startFetchReceived.countDown()
+    }
+
+    // Initial fetch additionally triggers requests for composables
+    val composeCommands = ArrayBlockingQueue<LayoutInspectorComposeProtocol.Command>(2)
+    inspectionRule.composeInspector.listenWhen({ true }) { command -> composeCommands.add(command) }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    startFetchReceived.await(TIMEOUT, TIMEOUT_UNIT) // If here, we already successfully connected (and sent an initial command)
+    assertThat(inspectorRule.inspectorClient).isInstanceOf(AppInspectionInspectorClient::class.java)
+    assertThat(inspectorRule.inspectorClient.capabilities).contains(Capability.SUPPORTS_COMPOSE_RECOMPOSITION_COUNTS)
+
+    // View Inspector layout event -> Compose Inspector update settings command
+    composeCommands.take().let { command ->
+      assertThat(command.specializedCase).isEqualTo(LayoutInspectorComposeProtocol.Command.SpecializedCase.UPDATE_SETTINGS_COMMAND)
+      assertThat(command.updateSettingsCommand.delayParameterExtractions).isTrue()
+    }
+    // View Inspector layout event -> Compose Inspector get composables commands
+    composeCommands.take().let { command ->
+      assertThat(command.specializedCase).isEqualTo(LayoutInspectorComposeProtocol.Command.SpecializedCase.GET_COMPOSABLES_COMMAND)
+    }
+
+    (inspectorRule.inspectorClient as AppInspectionInspectorClient).updateRecompositionCountSettings()
+
+    composeCommands.take().let { command ->
+      assertThat(command.specializedCase).isEqualTo(LayoutInspectorComposeProtocol.Command.SpecializedCase.UPDATE_SETTINGS_COMMAND)
+      assertThat(command.updateSettingsCommand.delayParameterExtractions).isTrue()
+    }
+  }
+
+  @Test
+  fun enableBitmapCapturingTrueWhenInStandalone() =
+    withEmbeddedLayoutInspector(false) {
+      runBlocking {
+        val enableBitmapScreenshotReceived = ReportingCountDownLatch(1)
+        inspectionRule.viewInspector.listenWhen({ it.hasEnableBitmapScreenshotCommand() }) { command ->
+          assertThat(command.enableBitmapScreenshotCommand.enable).isTrue()
+          enableBitmapScreenshotReceived.countDown()
+        }
+
+        inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+        enableBitmapScreenshotReceived.await(TIMEOUT, TIMEOUT_UNIT)
+      }
+    }
+
+  @Test
+  fun enableXrInspectionTrueWhenFlagEnabled() {
+    val prev = StudioFlags.DYNAMIC_LAYOUT_INSPECTOR_XR_INSPECTION.get()
+    StudioFlags.DYNAMIC_LAYOUT_INSPECTOR_XR_INSPECTION.override(true)
+
+    runBlocking {
+      val latch = ReportingCountDownLatch(1)
+      inspectionRule.viewInspector.listenWhen({ it.hasEnableXrInspectionCommand() }) { command ->
+        assertThat(command.enableXrInspectionCommand.enable).isTrue()
+        latch.countDown()
+      }
+
+      inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+      latch.await(TIMEOUT, TIMEOUT_UNIT)
+    }
+
+    StudioFlags.DYNAMIC_LAYOUT_INSPECTOR_XR_INSPECTION.override(prev)
+  }
+
+  @Test
+  fun enableXrInspectionFalseWhenFlagDisabled() {
+    val prev = StudioFlags.DYNAMIC_LAYOUT_INSPECTOR_XR_INSPECTION.get()
+    StudioFlags.DYNAMIC_LAYOUT_INSPECTOR_XR_INSPECTION.override(false)
+
+    runBlocking {
+      val latch = ReportingCountDownLatch(1)
+      inspectionRule.viewInspector.listenWhen({ it.hasEnableXrInspectionCommand() }) { command ->
+        throw IllegalStateException("EnableXrInspection command should not be sent.")
+      }
+      inspectionRule.viewInspector.listenWhen({ it.hasStartFetchCommand() }) { latch.countDown() }
+
+      inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+      latch.await(TIMEOUT, TIMEOUT_UNIT)
+    }
+
+    StudioFlags.DYNAMIC_LAYOUT_INSPECTOR_XR_INSPECTION.override(prev)
+  }
+
+  @Test
+  fun statsInitializedWhenConnectedA() {
+    inspectorRule.inspector.treeSettings.hideSystemNodes = true
+    inspectorRule.inspector.treeSettings.showRecompositions = false
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    waitForCondition(TIMEOUT, TIMEOUT_UNIT) { inspectorRule.inspectorClient.stats.hideSystemNodes }
+
+    inspectorRule.inspectorClient.stats.selectionMadeFromImage(null)
+    inspectorRule.inspectorClient.stats.frameReceived()
+    inspectorRule.launcher.disconnectActiveClient()
+
+    val session1 =
+      usageRule.testTracker.usages
+        .single { it.studioEvent.dynamicLayoutInspectorEvent.type == DynamicLayoutInspectorEventType.SESSION_DATA }
+        .studioEvent
+        .dynamicLayoutInspectorEvent
+        .session
+    assertThat(session1.system.clicksWithVisibleSystemViews).isEqualTo(0)
+    assertThat(session1.system.clicksWithHiddenSystemViews).isEqualTo(1)
+    assertThat(session1.compose.framesWithRecompositionCountsOn).isEqualTo(0)
+  }
+
+  @Test
+  fun statsInitializedWhenConnectedB() {
+    // Make the start settings opposite from statsInitializedWhenConnectedA:
+    inspectorRule.inspector.treeSettings.hideSystemNodes = false
+    inspectorRule.inspector.treeSettings.showRecompositions = true
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    waitForCondition(TIMEOUT, TIMEOUT_UNIT) { inspectorRule.inspectorClient.stats.showRecompositions }
+
+    inspectorRule.inspectorClient.stats.selectionMadeFromImage(null)
+    inspectorRule.inspectorClient.stats.frameReceived()
+    inspectorRule.launcher.disconnectActiveClient()
+
+    val session2 =
+      usageRule.testTracker.usages
+        .single { it.studioEvent.dynamicLayoutInspectorEvent.type == DynamicLayoutInspectorEventType.SESSION_DATA }
+        .studioEvent
+        .dynamicLayoutInspectorEvent
+        .session
+    assertThat(session2.system.clicksWithVisibleSystemViews).isEqualTo(1)
+    assertThat(session2.system.clicksWithHiddenSystemViews).isEqualTo(0)
+    assertThat(session2.compose.framesWithRecompositionCountsOn).isEqualTo(1)
+  }
+
+  @Test
+  fun recomposingNotSupported() = runBlocking {
+    val inspectorState = FakeInspectorState(inspectionRule.viewInspector, inspectionRule.composeInspector)
+    inspectorState.simulateComposeVersionWithoutUpdateSettingsCommand()
+
+    inspectorClientSettings.inLiveMode = true
+    inspectorRule.inspector.treeSettings.showRecompositions = true
+
+    val startFetchReceived = ReportingCountDownLatch(1)
+    inspectionRule.viewInspector.listenWhen({ it.hasStartFetchCommand() }) { command ->
+      assertThat(command.startFetchCommand.continuous).isTrue()
+      startFetchReceived.countDown()
+    }
+
+    // Initial fetch additionally triggers requests for composables
+    val composeCommands = ArrayBlockingQueue<LayoutInspectorComposeProtocol.Command>(2)
+    inspectionRule.composeInspector.listenWhen({ true }) { command -> composeCommands.add(command) }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    startFetchReceived.await(TIMEOUT, TIMEOUT_UNIT) // If here, we already successfully connected (and sent an initial command)
+    assertThat(inspectorRule.inspectorClient).isInstanceOf(AppInspectionInspectorClient::class.java)
+    assertThat(inspectorRule.inspectorClient.capabilities).doesNotContain(Capability.SUPPORTS_COMPOSE_RECOMPOSITION_COUNTS)
+
+    // View Inspector layout event -> Compose Inspector update settings command
+    composeCommands.take().let { command ->
+      assertThat(command.specializedCase).isEqualTo(LayoutInspectorComposeProtocol.Command.SpecializedCase.UPDATE_SETTINGS_COMMAND)
+      assertThat(command.updateSettingsCommand.includeRecomposeCounts).isTrue()
+      assertThat(command.updateSettingsCommand.delayParameterExtractions).isTrue()
+    }
+    // View Inspector layout event -> Compose Inspector get composables commands
+    composeCommands.take().let { command ->
+      assertThat(command.specializedCase).isEqualTo(LayoutInspectorComposeProtocol.Command.SpecializedCase.GET_COMPOSABLES_COMMAND)
+    }
+  }
+
+  @Test
+  fun inspectorRequestsSingleFetchIfSnapshotMode() = runBlocking {
+    inspectorClientSettings.inLiveMode = false
+
+    val startFetchReceived = ReportingCountDownLatch(1)
+    inspectionRule.viewInspector.listenWhen({ it.hasStartFetchCommand() }) { command ->
+      assertThat(command.startFetchCommand.continuous).isFalse()
+      startFetchReceived.countDown()
+    }
+
+    // Initial fetch additionally triggers requests for composables
+    val composeCommands = ArrayBlockingQueue<LayoutInspectorComposeProtocol.Command>(3)
+    inspectionRule.composeInspector.listenWhen({ true }) { command -> composeCommands.add(command) }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    startFetchReceived.await(TIMEOUT, TIMEOUT_UNIT) // If here, we already successfully connected (and sent an initial command)
+    assertThat(inspectorRule.inspectorClient).isInstanceOf(AppInspectionInspectorClient::class.java)
+
+    // View Inspector layout event -> Compose Inspector get update settings command
+    composeCommands.take().let { command ->
+      assertThat(command.specializedCase).isEqualTo(LayoutInspectorComposeProtocol.Command.SpecializedCase.UPDATE_SETTINGS_COMMAND)
+    }
+    // View Inspector layout event -> Compose Inspector get composables command
+    composeCommands.take().let { command ->
+      assertThat(command.specializedCase).isEqualTo(LayoutInspectorComposeProtocol.Command.SpecializedCase.GET_COMPOSABLES_COMMAND)
+    }
+    // View Inspector properties event -> Compose Inspector get all parameters
+    composeCommands.take().let { command ->
+      assertThat(command.specializedCase).isEqualTo(LayoutInspectorComposeProtocol.Command.SpecializedCase.GET_ALL_PARAMETERS_COMMAND)
+    }
+  }
+
+  @Test
+  fun testPerDeviceViewDebugAttributesUntouchedIfAlreadySet() {
+    setUpAdbForDebugViewAttributes(MODERN_PROCESS.device.serial, debugViewAttributesPreviouslyEnabled = true)
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    assertThat(inspectionRule.adbSession.deviceServices.shellV2Requests.size).isEqualTo(1)
+    assertThat(inspectionRule.adbSession.deviceServices.shellV2Requests.poll().command)
+      .isEqualTo("settings get global debug_view_attributes")
+  }
+
+  @Test
+  fun inspectorSendsStopFetchCommand() = runBlocking {
+    val stopFetchReceived = CompletableDeferred<Unit>()
+    inspectionRule.viewInspector.listenWhen({ it.hasStopFetchCommand() }) { stopFetchReceived.complete(Unit) }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    inspectorRule.inspectorClient.stopFetching()
+    stopFetchReceived.await()
+  }
+
+  @Test
+  fun inspectorFiresErrorOnErrorEvent() = runBlocking {
+    setUpAdbForDebugViewAttributes(MODERN_PROCESS.device.serial)
+
+    val startFetchError = "Failed to start fetching or whatever"
+
+    inspectionRule.viewInspector.listenWhen({ it.hasStartFetchCommand() }) {
+      inspectionRule.viewInspector.connection.sendEvent { errorEventBuilder.apply { message = startFetchError } }
+
+      LayoutInspectorViewProtocol.Response.newBuilder()
+        .setStartFetchResponse(LayoutInspectorViewProtocol.StartFetchResponse.getDefaultInstance())
+        .build()
+    }
+
+    val error = CompletableDeferred<String>()
+    inspectorRule.launcher.addClientChangedListener { client -> client.registerErrorCallback({ message -> error.complete(message) }) }
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    assertThat(error.await()).isEqualTo(startFetchError)
+    val notification1 = inspectorRule.notificationModel.notifications[1]
+    assertThat(notification1.message).isEqualTo("Failed to start fetching or whatever")
+  }
+
+  @Test
+  fun composeClientShowsMessageIfOlderComposeUiLibrary() {
+    setUpAdbForDebugViewAttributes(MODERN_PROCESS.device.serial)
+
+    inspectionRule.composeInspector.createResponseStatus = AppInspection.CreateInspectorResponse.Status.VERSION_INCOMPATIBLE
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    invokeAndWaitIfNeeded { UIUtil.dispatchAllInvocationEvents() }
+
+    val notification1 = inspectorRule.notificationModel.notifications.first()
+    assertThat(notification1.message)
+      .isEqualTo(LayoutInspectorBundle.message(INCOMPATIBLE_LIBRARY_MESSAGE_KEY, "androidx.compose.ui:ui:1.0.0-beta02"))
+  }
+
+  @Test
+  fun composeClientShowsMessageIfProguardedComposeUiLibrary() {
+    setUpAdbForDebugViewAttributes(MODERN_PROCESS.device.serial)
+
+    inspectionRule.composeInspector.createResponseStatus = AppInspection.CreateInspectorResponse.Status.APP_PROGUARDED
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    invokeAndWaitIfNeeded { UIUtil.dispatchAllInvocationEvents() }
+
+    val notification1 = inspectorRule.notificationModel.notifications.first()
+    assertThat(notification1.message).isEqualTo(LayoutInspectorBundle.message(PROGUARDED_LIBRARY_MESSAGE_KEY))
+  }
+
+  @Test
+  fun composeClientShowsMessageIfLibraryVersionNotFound() {
+    setUpAdbForDebugViewAttributes(MODERN_PROCESS.device.serial)
+
+    inspectionRule.composeInspector.createResponseStatus = AppInspection.CreateInspectorResponse.Status.VERSION_MISSING
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    invokeAndWaitIfNeeded { UIUtil.dispatchAllInvocationEvents() }
+
+    val notification1 = inspectorRule.notificationModel.notifications.first()
+    assertThat(notification1.message).isEqualTo(LayoutInspectorBundle.message(VERSION_MISSING_MESSAGE_KEY))
+
+    inspectorRule.launcher.disconnectActiveClient()
+
+    val session =
+      usageRule.testTracker.usages
+        .single { it.studioEvent.dynamicLayoutInspectorEvent.type == DynamicLayoutInspectorEventType.SESSION_DATA }
+        .studioEvent
+        .dynamicLayoutInspectorEvent
+        .session
+    assertThat(session.attach.composeErrorCode).isEqualTo(AttachErrorCode.APP_INSPECTION_VERSION_FILE_NOT_FOUND)
+  }
+
+  @Test
+  fun inspectorTreeEventIncludesUpdateScreenshotTypeCallback() {
+    val screenshotTypeUpdated = ReportingCountDownLatch(1)
+    inspectionRule.viewInspector.listenWhen({ it.hasUpdateScreenshotTypeCommand() }) { command ->
+      assertThat(command.updateScreenshotTypeCommand.type).isEqualTo(LayoutInspectorViewProtocol.Screenshot.Type.BITMAP)
+      assertThat(command.updateScreenshotTypeCommand.scale).isEqualTo(1.0f)
+      screenshotTypeUpdated.countDown()
+    }
+
+    inspectorRule.launcher.addClientChangedListener { client ->
+      client.registerTreeEventCallback {
+        (client as AppInspectionInspectorClient).updateScreenshotType(AndroidWindow.ImageType.BITMAP_AS_REQUESTED)
+      }
+    }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    screenshotTypeUpdated.await(TIMEOUT, TIMEOUT_UNIT)
+  }
+
+  @Test
+  fun viewClientOnlyHandlesMostRecentLayoutEvent() {
+    // This test will send two batches of layout events, to verify that we not only process the last
+    // event of a
+    // batch, but that once processed, new events can be handled afterwards.
+    var handlingFirstBatch = true
+
+    inspectionRule.viewInspector.interceptWhen({ it.hasStartFetchCommand() }) {
+      inspectionRule.viewInspector.connection.sendEvent {
+        // We must always send roots at least once before the very first layout event
+        rootsEventBuilder.apply { addIds(1) }
+      }
+
+      for (i in 0..10) {
+        inspectionRule.viewInspector.connection.sendEvent {
+          layoutEventBuilder.apply {
+            rootViewBuilder.apply { nodeBuilder.id = 1 }
+            screenshotBuilder.apply { bytes = ByteString.copyFrom(byteArrayOf(i.toByte())) }
+          }
+        }
+      }
+
+      LayoutInspectorViewProtocol.Response.newBuilder()
+        .setStartFetchResponse(LayoutInspectorViewProtocol.StartFetchResponse.getDefaultInstance())
+        .build()
+    }
+
+    inspectionRule.viewInspector.interceptWhen({ it.hasStopFetchCommand() }) {
+      // Note: We don't normally spam a bunch of layout events when you stop fetching, but we do it
+      // here for convenience, as stopFetching is easy to trigger in the test.
+      for (i in 11..20) {
+        inspectionRule.viewInspector.connection.sendEvent {
+          layoutEventBuilder.apply {
+            rootViewBuilder.apply { nodeBuilder.id = 1 }
+            screenshotBuilder.apply { bytes = ByteString.copyFrom(byteArrayOf(i.toByte())) }
+          }
+        }
+      }
+
+      LayoutInspectorViewProtocol.Response.newBuilder()
+        .setStopFetchResponse(LayoutInspectorViewProtocol.StopFetchResponse.getDefaultInstance())
+        .build()
+    }
+
+    var sawInitialFirstBatchEvent = false
+    var sawInitialSecondBatchEvent = false
+    val treeEventsHandled = ReportingCountDownLatch(1)
+    inspectorRule.launcher.addClientChangedListener { client ->
+      client.registerTreeEventCallback { data ->
+        (data as ViewLayoutInspectorClient.Data).viewEvent.let { viewEvent ->
+          assertThat(viewEvent.rootView.node.id).isEqualTo(1)
+
+          if (handlingFirstBatch) {
+            if (!sawInitialFirstBatchEvent && viewEvent.screenshot.bytes.byteAt(0) < 10) {
+              // This will get called at some point between when we start generating events and
+              // after we get to event 10.
+              // If we haven't gotten to event 10 yet, wait a little until the rest can be ready for
+              // us. After this we should expect the
+              // next available event to be 10.
+              sawInitialFirstBatchEvent = true
+              Thread.sleep(100)
+            } else {
+              handlingFirstBatch = false
+              assertThat(viewEvent.screenshot.bytes.byteAt(0)).isEqualTo(10.toByte())
+              runBlocking { client.stopFetching() } // Triggers second batch of layout events
+            }
+          } else {
+            if (!sawInitialSecondBatchEvent && viewEvent.screenshot.bytes.byteAt(0) < 20) {
+              // Same as above with the second batch of events, up to event 20.
+              sawInitialSecondBatchEvent = true
+              Thread.sleep(100)
+            } else {
+              assertThat(viewEvent.screenshot.bytes.byteAt(0)).isEqualTo(20.toByte())
+              treeEventsHandled.countDown()
+            }
+          }
+        }
+      }
+    }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS) // Triggers first batch of layout events
+    treeEventsHandled.await(TIMEOUT, TIMEOUT_UNIT)
+  }
+
+  @Test
+  fun testCapabilitiesUpdateWithoutComposeNodes() {
+    val inspectorState = FakeInspectorState(inspectionRule.viewInspector, inspectionRule.composeInspector)
+    inspectorState.createFakeViewTree()
+
+    val modelUpdatedLatch = ReportingCountDownLatch(2) // We'll get two tree layout events on start fetch
+    inspectorRule.inspectorModel.addModificationListener { _, _, _ -> modelUpdatedLatch.countDown() }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    modelUpdatedLatch.await(TIMEOUT, TIMEOUT_UNIT)
+    assertThat(inspectorRule.inspectorClient.capabilities).containsNoneOf(Capability.SUPPORTS_COMPOSE, Capability.SUPPORTS_SEMANTICS)
+  }
+
+  @Test
+  fun testCapabilitiesUpdateWithComposeNodes() {
+    val inspectorState = FakeInspectorState(inspectionRule.viewInspector, inspectionRule.composeInspector)
+    inspectorState.createFakeViewTree()
+    inspectorState.createFakeComposeTree(withSemantics = false)
+
+    val modelUpdatedLatch = ReportingCountDownLatch(2) // We'll get two tree layout events on start fetch
+    inspectorRule.inspectorModel.addModificationListener { _, _, _ -> modelUpdatedLatch.countDown() }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    modelUpdatedLatch.await(TIMEOUT, TIMEOUT_UNIT)
+    assertThat(inspectorRule.inspectorClient.capabilities).contains(Capability.SUPPORTS_COMPOSE)
+    assertThat(inspectorRule.inspectorClient.capabilities).doesNotContain(Capability.SUPPORTS_SEMANTICS)
+  }
+
+  @Test
+  fun testCapabilitiesUpdateWithComposeNodesWithSemantics() {
+    val inspectorState = FakeInspectorState(inspectionRule.viewInspector, inspectionRule.composeInspector)
+    inspectorState.createFakeViewTree()
+    inspectorState.createFakeComposeTree(withSemantics = true)
+
+    val modelUpdatedLatch = ReportingCountDownLatch(2) // We'll get two tree layout events on start fetch
+    inspectorRule.inspectorModel.addModificationListener { _, _, _ -> modelUpdatedLatch.countDown() }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    modelUpdatedLatch.await(TIMEOUT, TIMEOUT_UNIT)
+    assertThat(inspectorRule.inspectorClient.capabilities).containsAllOf(Capability.SUPPORTS_COMPOSE, Capability.SUPPORTS_SEMANTICS)
+  }
+
+  @Test
+  fun testTextViewUnderComposeNode() {
+    val inspectorState = FakeInspectorState(inspectionRule.viewInspector, inspectionRule.composeInspector)
+    inspectorState.createFakeViewTree()
+    inspectorState.createFakeComposeTree()
+    val modelUpdatedLatch = ReportingCountDownLatch(2) // We'll get two tree layout events on start fetch
+    inspectorRule.inspectorModel.addModificationListener { _, _, _ -> modelUpdatedLatch.countDown() }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    modelUpdatedLatch.await(TIMEOUT, TIMEOUT_UNIT)
+
+    // Verify that missing source code warning is not given
+    assertThat(inspectorRule.notificationModel.notifications).isEmpty()
+
+    // Verify that the MaterialTextView from the views were placed under the ComposeViewNode:
+    // "ComposeNode" with id of -7
+    val composeNode = inspectorRule.inspectorModel[-7]!!
+    ViewNode.readAccess {
+      assertThat(composeNode.parent?.qualifiedName).isEqualTo("AndroidView")
+      assertThat(composeNode.qualifiedName).isEqualTo("ComposeNode")
+      assertThat(composeNode.children.single().qualifiedName).isEqualTo("com.google.android.material.textview.MaterialTextView")
+
+      // Also verify that the ComposeView do not contain the MaterialTextView nor the
+      // RippleContainer in its children:
+      val composeView = inspectorRule.inspectorModel[6]!!
+      assertThat(composeView.qualifiedName).isEqualTo("androidx.compose.ui.platform.ComposeView")
+      val surface = composeView.children.single() as ComposeViewNode
+      assertThat(surface.qualifiedName).isEqualTo("Surface")
+      assertThat(surface.recompositions.count).isEqualTo(7)
+      assertThat(surface.recompositions.skips).isEqualTo(14)
+    }
+  }
+
+  @Test
+  fun testComposeNoSourceInformationWarningGivenOnce() {
+    val inspectorState = FakeInspectorState(inspectionRule.viewInspector, inspectionRule.composeInspector)
+    inspectorState.createFakeViewTree()
+    inspectorState.createFakeComposeTree(withSourceInformation = false)
+    var modelUpdatedLatch = ReportingCountDownLatch(2) // We'll get two tree layout events on start fetch
+    inspectorRule.inspectorModel.addModificationListener { _, _, _ -> modelUpdatedLatch.countDown() }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    modelUpdatedLatch.await(TIMEOUT, TIMEOUT_UNIT)
+
+    // Verify missing source code notification given
+    val notification = inspectorRule.notificationModel.notifications.single()
+    assertThat(notification.message)
+      .isEqualTo(
+        "No compose source information found. For full inspector functionality: Make sure that sourceInformation is turned on for the Kotlin compiler plugin and the app code is not obfuscated."
+      )
+    inspectorRule.notificationModel.clear()
+
+    // Trigger a GetComposables command to be sent.
+    modelUpdatedLatch = ReportingCountDownLatch(1)
+    inspectorState.triggerLayoutCapture(rootId = 1)
+
+    // Check that the notification is not sent again:
+    assertThat(inspectorRule.notificationModel.notifications).isEmpty()
+  }
+
+  @Test
+  fun testDeepNestedComposeNodes() {
+    val inspectorState = FakeInspectorState(inspectionRule.viewInspector, inspectionRule.composeInspector)
+    inspectorState.createFakeViewTree()
+    inspectorState.createFakeLargeComposeTree()
+    val modelUpdatedLatch = ReportingCountDownLatch(2) // We'll get two tree layout events on start fetch
+    inspectorRule.inspectorModel.addModificationListener { _, _, _ -> modelUpdatedLatch.countDown() }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    modelUpdatedLatch.await(TIMEOUT, TIMEOUT_UNIT)
+
+    // Verify we have all 126 composables
+    for (id in -300L downTo -425L) {
+      assertThat(inspectorRule.inspectorModel[id]).isNotNull()
+    }
+  }
+
+  @Test
+  fun errorShownOnConnectException() {
+    setUpAdbForDebugViewAttributes(MODERN_PROCESS.device.serial)
+
+    inspectorClientSettings.inLiveMode = true
+    inspectionRule.viewInspector.interceptWhen({ it.hasStartFetchCommand() }) {
+      com.android.tools.idea.layoutinspector.view.inspection.LayoutInspectorViewProtocol.Response.newBuilder()
+        .apply { startFetchResponseBuilder.error = "here's my error" }
+        .build()
+    }
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    invokeAndWaitIfNeeded { UIUtil.dispatchAllInvocationEvents() }
+    val notification1 = inspectorRule.notificationModel.notifications[1]
+    assertThat(notification1.message).isEqualTo("here's my error")
+    assertThat(inspectorRule.inspectorClient.isConnected).isFalse()
+  }
+
+  @Test
+  fun errorShownOnRefreshException() {
+    setUpAdbForDebugViewAttributes(MODERN_PROCESS.device.serial)
+
+    inspectorClientSettings.inLiveMode = false
+    inspectionRule.viewInspector.interceptWhen({ it.hasStartFetchCommand() }) {
+      com.android.tools.idea.layoutinspector.view.inspection.LayoutInspectorViewProtocol.Response.newBuilder()
+        .apply { startFetchResponseBuilder.error = "here's my error" }
+        .build()
+    }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    invokeAndWaitIfNeeded { UIUtil.dispatchAllInvocationEvents() }
+    val notification1 = inspectorRule.notificationModel.notifications[1]
+    assertThat(notification1.message).isEqualTo("here's my error")
+    assertThat(inspectorRule.inspectorClient.isConnected).isFalse()
+  }
+
+  @Test
+  fun testActivityRestartBannerShown() {
+    setUpAdbForDebugViewAttributes(MODERN_PROCESS.device.serial)
+
+    preferredProcess = null
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    inspectorRule.processes.selectedProcess = MODERN_PROCESS
+    verifyActivityRestartBanner()
+  }
+
+  @Test
+  fun testNoActivityRestartBannerShownWhenDebugAttributesAreAlreadySet() {
+    setUpAdbForDebugViewAttributes(MODERN_PROCESS.device.serial, debugViewAttributesPreviouslyEnabled = true)
+
+    preferredProcess = null
+    val banner = InspectorBanner(projectRule.testRootDisposable, inspectorRule.notificationModel)
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    inspectorRule.processes.selectedProcess = MODERN_PROCESS
+    invokeAndWaitIfNeeded { UIUtil.dispatchAllInvocationEvents() }
+
+    assertThat(banner.isVisible).isFalse()
+  }
+
+  @Test
+  fun testFailureToSetDebugViewAttributesShowsBanner() {
+    setUpAdbForDebugViewAttributes(MODERN_PROCESS.device.serial, shouldFail = true)
+
+    preferredProcess = null
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    inspectorRule.processes.selectedProcess = MODERN_PROCESS
+    verifyFailToEnableDebugViewAttributesBanner()
+  }
+
+  @Test
+  fun testConfigurationUpdates() {
+    assertThat(inspectorRule.inspectorModel.resourceLookup.dpi).isNull()
+    assertThat(inspectorRule.inspectorModel.resourceLookup.fontScale).isNull()
+
+    val inspectorState = FakeInspectorState(inspectionRule.viewInspector, inspectionRule.composeInspector)
+    inspectorState.createFakeViewTree()
+
+    var modelUpdatedLatch = ReportingCountDownLatch(2) // We'll get two tree layout events on start fetch
+    inspectorRule.inspectorModel.addModificationListener() { _, _, _ -> modelUpdatedLatch.countDown() }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    modelUpdatedLatch.await(TIMEOUT, TIMEOUT_UNIT)
+
+    assertThat(inspectorRule.inspectorModel.resourceLookup.dpi).isEqualTo(Density.HIGH.dpiValue)
+    assertThat(inspectorRule.inspectorModel.resourceLookup.fontScale).isEqualTo(1.5f)
+
+    modelUpdatedLatch = ReportingCountDownLatch(1)
+    inspectorState.triggerLayoutCapture(rootId = 1L, excludeConfiguration = false)
+    modelUpdatedLatch.await(TIMEOUT, TIMEOUT_UNIT)
+
+    assertThat(inspectorRule.inspectorModel.resourceLookup.dpi).isEqualTo(Density.HIGH.dpiValue)
+    assertThat(inspectorRule.inspectorModel.resourceLookup.fontScale).isEqualTo(1.5f)
+  }
+
+  @Test
+  fun testResetOnPendingCommand() {
+    val commandLatch = CommandLatch(TIMEOUT, TIMEOUT_UNIT)
+    val inspectorState = FakeInspectorState(inspectionRule.viewInspector, inspectionRule.composeInspector)
+    inspectorState.createFakeViewTree()
+    inspectorState.createFakeComposeTree(withSemantics = true, latch = commandLatch)
+
+    var modelUpdatedLatch = ReportingCountDownLatch(2) // We'll get two tree layout events on start fetch
+    inspectorRule.inspectorModel.addModificationListener { _, _, _ -> modelUpdatedLatch.countDown() }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    modelUpdatedLatch.await(TIMEOUT, TIMEOUT_UNIT)
+
+    var node = inspectorRule.inspectorModel[-2] as ComposeViewNode
+    assertThat(node.recompositions.count).isEqualTo(7)
+    assertThat(node.recompositions.skips).isEqualTo(14)
+
+    // Enable the latch such that the GetComposables response is delayed below.
+    commandLatch.enabled = true
+
+    // Trigger a GetComposables command to be sent.
+    inspectorState.incrementRecompositionCounts(COMPOSE2)
+    modelUpdatedLatch = ReportingCountDownLatch(1)
+    inspectorState.triggerLayoutCapture(rootId = 1)
+
+    // While waiting for the GetComposables response: send a reset recompose counts command
+    commandLatch.waitForCommand {
+      val client = inspectorRule.inspectorClient as AppInspectionInspectorClient
+      client.updateRecompositionCountSettings()
+    }
+
+    // Wait to receive the composables from the command sent before the reset
+    modelUpdatedLatch.await(TIMEOUT, TIMEOUT_UNIT)
+
+    // The recomposition counts should be 0 even if the counts were read as non-zero.
+    node = inspectorRule.inspectorModel[COMPOSE1] as ComposeViewNode
+    assertThat(node.recompositions.count).isEqualTo(0)
+    assertThat(node.recompositions.skips).isEqualTo(0)
+  }
+
+  @Test
+  fun noModelUpdatesIfDataUnchanged() {
+    StudioFlags.DYNAMIC_LAYOUT_INSPECTOR_ENABLE_COMPOSE_UPDATE_OPTIMIZATION.overrideForTest(true, inspectorRule.disposable)
+    val commandLatch = CommandLatch(TIMEOUT, TIMEOUT_UNIT)
+    val inspectorState = FakeInspectorState(inspectionRule.viewInspector, inspectionRule.composeInspector)
+    inspectorState.createFakeViewTree()
+    inspectorState.createFakeComposeTree(withSemantics = true, latch = commandLatch)
+
+    var modelUpdates = 0
+    inspectorRule.inspectorModel.addModificationListener { _, _, _ -> modelUpdates++ }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    waitForCondition(10.seconds) { modelUpdates == 2 }
+
+    // Imitate a recomposition in compose
+    inspectorState.incrementRecompositionCounts(COMPOSE2)
+
+    // Trigger a Layout update and wait for the model update
+    inspectorState.triggerLayoutCapture(rootId = 1L)
+    waitForCondition(10.seconds) { modelUpdates == 3 }
+    val model = inspectorRule.inspectorModel
+    assertThat(model[COMPOSE2]?.recompositions?.count).isEqualTo(1)
+
+    // Trigger another update, this time we do not expect any model updates.
+    inspectorState.triggerLayoutCapture(rootId = 1L)
+    // No model update is expected: Wait a little to be sure this doesn't happen:
+    Thread.sleep(500)
+    assertThat(modelUpdates).isEqualTo(3)
+    assertThat(model[COMPOSE2]?.recompositions?.count).isEqualTo(1)
+
+    // Imitate a recomposition in compose
+    inspectorState.incrementRecompositionCounts(COMPOSE2)
+
+    // Trigger a Layout update and wait for the model update
+    inspectorState.triggerLayoutCapture(rootId = 1L)
+    waitForCondition(10.seconds) { modelUpdates == 4 }
+    assertThat(model[COMPOSE2]?.recompositions?.count).isEqualTo(2)
+  }
+
+  private fun verifyActivityRestartBanner() {
+    invokeAndWaitIfNeeded { UIUtil.dispatchAllInvocationEvents() }
+    val notification = inspectorRule.notificationModel.notifications.single()
+    assertThat(notification.message)
+      .isEqualTo(
+        "The Activity was restarted in order to enable view attributes inspection. This won't happen again until the setting is disabled from Developer Options."
+      )
+  }
+
+  private fun verifyFailToEnableDebugViewAttributesBanner() {
+    invokeAndWaitIfNeeded { UIUtil.dispatchAllInvocationEvents() }
+    val notification = inspectorRule.notificationModel.notifications.single()
+    assertThat(notification.message)
+      .isEqualTo("Failed to enable view attribute inspection. Compose inspection capabilities will be restricted until enabled.")
+  }
+
+  private fun setUpAdbForDebugViewAttributes(
+    deviceSerialNumber: String,
+    debugViewAttributesPreviouslyEnabled: Boolean = false,
+    shouldFail: Boolean = false,
+  ) {
+    val deviceSelector = DeviceSelector.fromSerialNumber(deviceSerialNumber)
+    inspectionRule.adbSession.deviceServices.configureShellCommand(
+      deviceSelector,
+      "settings get global debug_view_attributes",
+      stdout = if (debugViewAttributesPreviouslyEnabled) "1" else "0",
+    )
+    inspectionRule.adbSession.deviceServices.configureShellCommand(
+      deviceSelector,
+      "settings put global debug_view_attributes 1",
+      stdout = "",
+      stderr = if (shouldFail) "error" else "",
+    )
+  }
+}
+
+// TODO: Move to separate file or integrate with main test class
+class AppInspectionInspectorClientWithFailingClientTest {
+  private val usageTrackerRule = MetricsTrackerRule()
+  private val projectRule: AndroidProjectRule = AndroidProjectRule.onDisk()
+  private val inspectionRule = AppInspectionInspectorRule(projectRule)
+  private var throwOnState: AttachErrorState = AttachErrorState.UNKNOWN_ATTACH_ERROR_STATE
+  private var exceptionToThrow: Exception = ConnectionFailedException("expected", AttachErrorCode.CONNECT_TIMEOUT)
+  private val getMonitor: (AbstractInspectorClient) -> InspectorClientLaunchMonitor = { client ->
+    spy(InspectorClientLaunchMonitor(notificationModel, ListenerCollection.createWithDirectExecutor(), client.stats, client.coroutineScope))
+      .also {
+        doAnswer { invocation ->
+            val state = invocation.arguments[0] as AttachErrorState
+            if (state == throwOnState) {
+              throw exceptionToThrow
+            }
+            null
+          }
+          .whenever(it)
+          .updateProgress(any())
+      }
+  }
+
+  private lateinit var inspectorClientSettings: InspectorClientSettings
+  private lateinit var notificationModel: NotificationModel
+
+  private val inspectorRule =
+    LayoutInspectorRule(listOf(inspectionRule.createInspectorClientProvider(getMonitor, { inspectorClientSettings })), projectRule) {
+      it.name == MODERN_PROCESS.name
+    }
+
+  @get:Rule
+  val ruleChain =
+    RuleChain.outerRule(TestScopeRule()).around(projectRule).around(inspectionRule).around(inspectorRule).around(usageTrackerRule)!!
+
+  @Before
+  fun setUp() {
+    inspectorClientSettings = InspectorClientSettings(projectRule.project)
+    notificationModel = NotificationModel(projectRule.project)
+    inspectorRule.attachDevice(DEVICE_1)
+  }
+
+  @Test
+  fun errorShownOnStartRequest() {
+    setUpAdbForDebugViewAttributes(MODERN_PROCESS.device.serial)
+
+    throwOnState = AttachErrorState.START_REQUEST_SENT
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    invokeAndWaitIfNeeded { UIUtil.dispatchAllInvocationEvents() }
+    val notifications = inspectorRule.notificationModel.notifications
+    assertThat(notifications[1].message).isEqualTo("expected")
+    assertThat(inspectorRule.inspectorClient.isConnected).isFalse()
+    val usages =
+      usageTrackerRule.testTracker.usages.filter { it.studioEvent.kind == AndroidStudioEvent.EventKind.DYNAMIC_LAYOUT_INSPECTOR_EVENT }
+    assertThat(usages).hasSize(4)
+    assertThat(usages.map { it.studioEvent.dynamicLayoutInspectorEvent.type })
+      .containsExactly(
+        DynamicLayoutInspectorEventType.ATTACH_REQUEST,
+        DynamicLayoutInspectorEventType.ATTACH_SUCCESS,
+        DynamicLayoutInspectorEventType.ATTACH_ERROR,
+        DynamicLayoutInspectorEventType.SESSION_DATA,
+      )
+      .inOrder()
+  }
+
+  @Test
+  fun errorThrownOnAttachSuccess() {
+    throwOnState = AttachErrorState.ATTACH_SUCCESS
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    invokeAndWaitIfNeeded { UIUtil.dispatchAllInvocationEvents() }
+    val notifications = inspectorRule.notificationModel.notifications
+    assertThat(notifications).hasSize(1)
+    assertThat(notifications[0].message).isEqualTo("expected")
+    assertThat(inspectorRule.inspectorClient.isConnected).isFalse()
+    val usages =
+      usageTrackerRule.testTracker.usages.filter { it.studioEvent.kind == AndroidStudioEvent.EventKind.DYNAMIC_LAYOUT_INSPECTOR_EVENT }
+    assertThat(usages).hasSize(3)
+    assertThat(usages.map { it.studioEvent.dynamicLayoutInspectorEvent.type })
+      .containsExactly(
+        DynamicLayoutInspectorEventType.ATTACH_REQUEST,
+        DynamicLayoutInspectorEventType.ATTACH_ERROR,
+        DynamicLayoutInspectorEventType.SESSION_DATA,
+      )
+      .inOrder()
+  }
+
+  @Test
+  fun noHardwareAcceleration() = runBlocking {
+    throwOnState = AttachErrorState.UNKNOWN_ATTACH_ERROR_STATE // do not throw !!!
+
+    val inspectorState = FakeInspectorState(inspectionRule.viewInspector, inspectionRule.composeInspector)
+    inspectorState.simulateNoHardwareAccelerationErrorFromStartCapturing()
+
+    val startFetchReceived = ReportingCountDownLatch(1)
+    inspectionRule.viewInspector.listenWhen({ it.hasStartFetchCommand() }) { command ->
+      assertThat(command.startFetchCommand.continuous).isTrue()
+      startFetchReceived.countDown()
+    }
+
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    startFetchReceived.await(TIMEOUT, TIMEOUT_UNIT) // If here, we already successfully connected (and sent an initial command)
+
+    val usages =
+      usageTrackerRule.testTracker.usages.filter { it.studioEvent.kind == AndroidStudioEvent.EventKind.DYNAMIC_LAYOUT_INSPECTOR_EVENT }
+    assertThat(usages).hasSize(4)
+    val event2 = usages[2].studioEvent.dynamicLayoutInspectorEvent
+    assertThat(event2.type).isEqualTo(DynamicLayoutInspectorEventType.ATTACH_ERROR)
+    assertThat(event2.errorInfo.attachErrorCode).isEqualTo(AttachErrorCode.NO_HARDWARE_ACCELERATION)
+  }
+
+  @Test
+  fun testErrorsFromAppInspection() {
+    checkException(AppInspectionCannotFindAdbDeviceException("expected"), AttachErrorCode.APP_INSPECTION_CANNOT_FIND_DEVICE)
+    checkException(AppInspectionProcessNoLongerExistsException("expected"), AttachErrorCode.APP_INSPECTION_PROCESS_NO_LONGER_EXISTS)
+    checkException(AppInspectionVersionIncompatibleException("expected"), AttachErrorCode.APP_INSPECTION_INCOMPATIBLE_VERSION)
+    checkException(AppInspectionLibraryMissingException("expected"), AttachErrorCode.APP_INSPECTION_MISSING_LIBRARY)
+    checkException(AppInspectionAppProguardedException("expected"), AttachErrorCode.APP_INSPECTION_PROGUARDED_APP)
+    checkException(
+      AppInspectionArtifactNotFoundException(
+        "expected",
+        RunningArtifactCoordinate(mockMinimumArtifactCoordinate("group", "id", "1.1.0"), "1.1.0"),
+      ),
+      AttachErrorCode.APP_INSPECTION_ARTIFACT_NOT_FOUND,
+    )
+    checkException(
+      AppInspectionArtifactNotFoundException(
+        "expected",
+        RunningArtifactCoordinate(mockMinimumArtifactCoordinate("androidx.compose.ui", "ui", "1.3.0"), "1.3.0"),
+      ),
+      AttachErrorCode.APP_INSPECTION_COMPOSE_INSPECTOR_NOT_FOUND,
+    )
+    checkException(
+      AppInspectionArtifactNotFoundException(
+        "Artifact androidx.compose.ui:ui:1.3.0 could not be resolved on $GMAVEN_HOSTNAME.",
+        RunningArtifactCoordinate(mockMinimumArtifactCoordinate("androidx.compose.ui", "ui", "1.3.0"), "1.3.0"),
+        UnknownHostException(GMAVEN_HOSTNAME),
+      ),
+      AttachErrorCode.APP_INSPECTION_FAILED_MAVEN_DOWNLOAD,
+    )
+    checkException(object : AppInspectionServiceException("expected") {}, AttachErrorCode.UNKNOWN_APP_INSPECTION_ERROR)
+  }
+
+  private fun checkException(exception: Exception, expected: AttachErrorCode) {
+    throwOnState = AttachErrorState.ATTACH_SUCCESS
+    exceptionToThrow = exception
+    inspectorRule.processNotifier.fireConnected(MODERN_PROCESS)
+    invokeAndWaitIfNeeded { UIUtil.dispatchAllInvocationEvents() }
+    assertThat(inspectorRule.inspectorClient.isConnected).isFalse()
+    val usages =
+      usageTrackerRule.testTracker.usages.filter { it.studioEvent.kind == AndroidStudioEvent.EventKind.DYNAMIC_LAYOUT_INSPECTOR_EVENT }
+    assertThat(usages).hasSize(3)
+    assertThat(usages.map { it.studioEvent.dynamicLayoutInspectorEvent.type })
+      .containsExactly(
+        DynamicLayoutInspectorEventType.ATTACH_REQUEST,
+        DynamicLayoutInspectorEventType.ATTACH_ERROR,
+        DynamicLayoutInspectorEventType.SESSION_DATA,
+      )
+      .inOrder()
+    assertThat(usages[1].studioEvent.dynamicLayoutInspectorEvent.errorInfo.attachErrorCode).isEqualTo(expected)
+    inspectorRule.disconnect()
+    usageTrackerRule.testTracker.usages.clear()
+  }
+
+  private fun setUpAdbForDebugViewAttributes(
+    deviceSerialNumber: String,
+    debugViewAttributesPreviouslyEnabled: Boolean = false,
+    shouldFail: Boolean = false,
+  ) {
+    val deviceSelector = DeviceSelector.fromSerialNumber(deviceSerialNumber)
+    inspectionRule.adbSession.deviceServices.configureShellCommand(
+      deviceSelector,
+      "settings get global debug_view_attributes",
+      stdout = if (debugViewAttributesPreviouslyEnabled) "1" else "0",
+    )
+    inspectionRule.adbSession.deviceServices.configureShellCommand(
+      deviceSelector,
+      "settings put global debug_view_attributes 1",
+      stdout = "",
+      stderr = if (shouldFail) "error" else "",
+    )
+  }
+}
+
+private val failingApiServices =
+  object : AppInspectionApiServices {
+    var exception: Throwable = ConnectionFailedException("expected", AttachErrorCode.CONNECT_TIMEOUT)
+
+    override val processDiscovery
+      get() = throw RuntimeException()
+
+    override suspend fun disposeClients(project: String) = throw RuntimeException()
+
+    override suspend fun attachToProcess(process: ProcessDescriptor, projectName: String) = throw exception
+
+    override suspend fun launchInspector(params: LaunchParameters) = throw RuntimeException()
+
+    override suspend fun stopInspectors(process: ProcessDescriptor) = throw RuntimeException()
+  }
