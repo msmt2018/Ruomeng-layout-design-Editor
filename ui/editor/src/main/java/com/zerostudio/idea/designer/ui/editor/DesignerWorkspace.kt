@@ -16,11 +16,20 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.zerostudio.idea.designer.designer.interaction.InteractionAction
+import com.zerostudio.idea.designer.designer.interaction.InteractionHandler
+import com.zerostudio.idea.designer.designer.scene.DesignerScene
 import com.zerostudio.idea.designer.designer.surface.DesignerSurface
+import com.zerostudio.idea.designer.layoutlib.api.RenderFrame
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DesignerWorkspace() {
+fun DesignerWorkspace(
+    frame: RenderFrame? = null,
+    scene: DesignerScene? = null,
+    interactionHandler: InteractionHandler? = null,
+    onInteractionAction: (InteractionAction) -> Unit = {}
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -43,7 +52,13 @@ fun DesignerWorkspace() {
                     modifier = Modifier.weight(1f).fillMaxSize(),
                     color = MaterialTheme.colorScheme.surface
                 ) {
-                    DesignerSurface(frame = null, modifier = Modifier.fillMaxSize())
+                    DesignerSurface(
+                        frame = frame,
+                        scene = scene,
+                        interactionHandler = interactionHandler,
+                        onInteractionAction = onInteractionAction,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
             }
             Divider()
@@ -51,9 +66,15 @@ fun DesignerWorkspace() {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text("渲染状态：等待 Layoutlib Android Runtime 适配")
                 Text(
-                    "当前不会显示静态截图或模拟 View；接入真实 RenderResult 后才显示布局预览。",
+                    if (frame == null) {
+                        "渲染状态：等待 Layoutlib Runtime"
+                    } else {
+                        "渲染状态：revision ${frame.documentRevision.value}"
+                    }
+                )
+                Text(
+                    "预览只显示真实 RenderFrame；选择、拖动、平移和缩放通过交互状态机处理。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
