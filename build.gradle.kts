@@ -38,8 +38,9 @@ val apiModuleDependencies = mapOf(
     ":core:transaction" to listOf(":core:common", ":core:xml:document"),
     ":layoutlib:api" to listOf(":core:common"),
     ":designer:scene" to listOf(":core:geometry", ":layoutlib:api"),
-    ":designer:interaction" to listOf(":core:geometry"),
-    ":designer:surface" to listOf(":layoutlib:api"),
+    ":designer:interaction" to listOf(":core:geometry", ":designer:scene"),
+    ":designer:surface" to listOf(":layoutlib:api", ":designer:scene", ":designer:interaction"),
+    ":ui:editor" to listOf(":designer:surface"),
     ":editor:xml" to listOf(
         ":core:common",
         ":core:xml:document",
@@ -59,11 +60,11 @@ val moduleDependencies = mapOf(
     ":layoutlib:runtime" to listOf(":layoutlib:api", ":platform:android", ":platform:graphics"),
     ":platform:android" to listOf(":core:common", ":core:xml:document"),
     ":platform:graphics" to listOf(":core:geometry", ":layoutlib:api"),
-    ":designer:scene" to listOf(":core:geometry", ":core:xml:model", ":layoutlib:api"),
-    ":designer:interaction" to listOf(":core:geometry", ":core:xml:model", ":core:transaction", ":designer:scene"),
-    ":designer:surface" to listOf(":designer:scene", ":designer:interaction", ":layoutlib:api", ":platform:graphics"),
+    ":designer:scene" to listOf(":core:xml:model"),
+    ":designer:interaction" to listOf(":core:xml:model", ":core:transaction"),
+    ":designer:surface" to listOf(":platform:graphics"),
     ":editor:xml" to listOf(":platform:android"),
-    ":ui:editor" to listOf(":designer:surface", ":editor:xml", ":ui:theme", ":core:xml:model"),
+    ":ui:editor" to listOf(":editor:xml", ":ui:theme", ":core:xml:model"),
     ":app" to listOf(":ui:editor", ":ui:theme")
 )
 
@@ -147,8 +148,14 @@ subprojects {
             dependencies.add("testImplementation", catalog.findLibrary("junit").get())
         }
         if (path in composeModules) {
-            dependencies.add("implementation", dependencies.platform(catalog.findLibrary("androidx-compose-bom").get()))
-            dependencies.add("implementation", catalog.findLibrary("androidx-compose-ui").get())
+            val composeBom = dependencies.platform(catalog.findLibrary("androidx-compose-bom").get())
+            if (path == ":designer:surface") {
+                dependencies.add("api", composeBom)
+                dependencies.add("api", catalog.findLibrary("androidx-compose-ui").get())
+            } else {
+                dependencies.add("implementation", composeBom)
+                dependencies.add("implementation", catalog.findLibrary("androidx-compose-ui").get())
+            }
             dependencies.add("implementation", catalog.findLibrary("androidx-compose-ui-graphics").get())
             dependencies.add("implementation", catalog.findLibrary("androidx-compose-foundation").get())
             dependencies.add("implementation", catalog.findLibrary("androidx-compose-material3").get())
