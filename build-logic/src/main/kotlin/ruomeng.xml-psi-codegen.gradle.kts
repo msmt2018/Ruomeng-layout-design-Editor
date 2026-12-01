@@ -14,6 +14,7 @@ dependencies {
 
 val xmlSourceRoot = rootProject.layout.projectDirectory.dir("source/xml")
 val generatedLexerRoot = layout.buildDirectory.dir("generated/sources/xml-psi-lexer")
+val generatedKotlinLexerRoot = layout.buildDirectory.dir("generated/sources/xml-psi-kotlin")
 
 fun registerXmlLexer(
     taskName: String,
@@ -84,13 +85,13 @@ val xmlSyntaxLexer = tasks.register<JavaExec>("generateXmlSyntaxLexer") {
         "-skel",
         kotlinFlexSkeleton.asFile.absolutePath,
         "-d",
-        generatedLexerRoot.get().asFile.absolutePath,
+        generatedKotlinLexerRoot.get().asFile.absolutePath,
         "--output-mode",
         "kotlin",
         "--nobak",
     )
     inputs.files(xmlSyntaxFlex, kotlinFlexSkeleton)
-    outputs.dir(generatedLexerRoot)
+    outputs.dir(generatedKotlinLexerRoot)
 }
 
 val xmlKotlinLexers = listOf(xmlSyntaxLexer)
@@ -131,11 +132,11 @@ tasks.register("verifyXmlLexerSources") {
             }
         }
 
-        val kotlinLexer = generatedLexerRoot.get().asFile
+        val kotlinLexer = generatedKotlinLexerRoot.get().asFile
             .walkTopDown()
             .firstOrNull { it.isFile && it.name == "__XmlLexer.kt" }
         check(kotlinLexer != null && kotlinLexer.length() > 0L) {
-            "Missing generated Kotlin XML syntax lexer under: ${generatedLexerRoot.get().asFile}"
+            "Missing generated Kotlin XML syntax lexer under: ${generatedKotlinLexerRoot.get().asFile}"
         }
         val kotlinSource = kotlinLexer!!.readText()
         check("class __XmlLexer : FlexLexer" in kotlinSource) {
