@@ -102,6 +102,27 @@ jobs:
           fi
           printf 'APK files generated:\n%s\n' "${apks[@]}"
 
+      - name: Run Android Emulator instrumentation and launch smoke test
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            ./gradlew --no-daemon --stacktrace :app:connectedDebugAndroidTest
+            adb shell am force-stop com.zerostudio.idea.designer
+            adb shell monkey -p com.zerostudio.idea.designer 1
+            sleep 5
+            adb shell pidof com.zerostudio.idea.designer
+            if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
+              adb logcat -d -s AndroidRuntime:E
+              exit 1
+            fi
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

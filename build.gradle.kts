@@ -94,8 +94,11 @@ subprojects {
         dependencies.add("implementation", catalog.findLibrary("androidx-compose-ui").get())
         dependencies.add("implementation", catalog.findLibrary("androidx-compose-material3").get())
         dependencies.add("testImplementation", catalog.findLibrary("junit").get())
+        dependencies.add("androidTestImplementation", dependencies.platform(catalog.findLibrary("androidx-compose-bom").get()))
         dependencies.add("androidTestImplementation", catalog.findLibrary("androidx-test-ext-junit").get())
         dependencies.add("androidTestImplementation", catalog.findLibrary("androidx-test-espresso-core").get())
+        dependencies.add("androidTestImplementation", catalog.findLibrary("androidx-compose-ui-test-junit4").get())
+        dependencies.add("debugImplementation", catalog.findLibrary("androidx-compose-ui-test-manifest").get())
     } else if (path in jvmOnlyModules) {
         pluginManager.apply("java-library")
         pluginManager.apply("org.jetbrains.kotlin.jvm")
