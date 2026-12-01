@@ -74,6 +74,8 @@ fun DesignerSurface(
         )
     }
     val currentActionCallback by rememberUpdatedState(onInteractionAction)
+    val selectedColor = MaterialTheme.colorScheme.primary
+    val hoverColor = MaterialTheme.colorScheme.tertiary
 
     LaunchedEffect(interactionHandler, scene) {
         if (interactionHandler != null && scene != null) {
@@ -226,8 +228,8 @@ fun DesignerSurface(
                             components = it.components,
                             selectedIds = it.selection,
                             hoveredId = it.hover,
-                            selectedColor = MaterialTheme.colorScheme.primary,
-                            hoverColor = MaterialTheme.colorScheme.tertiary,
+                            selectedColor = selectedColor,
+                            hoverColor = hoverColor,
                             zoom = zoom
                         )
                     }
