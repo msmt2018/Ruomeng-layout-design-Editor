@@ -75,7 +75,7 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --version
-          ./gradlew :xml-psi-codegen:generateXmlLexerSources :app:assembleDebug --stacktrace
+          ./gradlew :xml-psi-codegen:verifyXmlLexerSources :app:assembleDebug --stacktrace
 
       - name: Upload generated XML lexer sources
         uses: actions/upload-artifact@v4
