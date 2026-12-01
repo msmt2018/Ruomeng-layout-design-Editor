@@ -34,7 +34,8 @@ val apiModuleDependencies = mapOf(
     ":core:transaction" to listOf(":core:common", ":core:xml:document"),
     ":layoutlib:api" to listOf(":core:common"),
     ":designer:scene" to listOf(":core:geometry", ":layoutlib:api"),
-    ":designer:interaction" to listOf(":core:geometry")
+    ":designer:interaction" to listOf(":core:geometry"),
+    ":designer:surface" to listOf(":layoutlib:api")
 )
 
 val moduleDependencies = mapOf(
