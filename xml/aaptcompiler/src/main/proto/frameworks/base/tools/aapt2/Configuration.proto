@@ -205,6 +205,10 @@ message Configuration {
   // The minimum SDK version of the device.
   uint32 sdk_version = 24;
 
+  // The minor version of the minimum SDK version of the device.
+  // Field number 27 matches the AAPT2 proto contract used by AGP 8.12+ and 9.x.
+  uint32 sdk_version_minor = 27;
+
   // Grammatical gender.
   GrammaticalGender grammatical_gender = 26;
 
