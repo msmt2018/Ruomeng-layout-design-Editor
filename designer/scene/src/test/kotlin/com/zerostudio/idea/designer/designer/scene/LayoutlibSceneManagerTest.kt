@@ -15,10 +15,11 @@ class LayoutlibSceneManagerTest {
     private val parser = TolerantXmlParser()
     private val manager = LayoutlibSceneManager()
 
-    private fun model(revision: Int, source: String): com.zerostudio.idea.designer.core.xml.model.XmlModelTree {
-        val snapshot = XmlDocumentSnapshot(DocumentRevision(revision), source)
-        return XmlModelBuilder.build(snapshot, parser.parse(snapshot))
-    }
+    private fun model(revision: Int, source: String) =
+        XmlModelBuilder.build(
+            XmlDocumentSnapshot(DocumentRevision(revision), source),
+            parser.parse(XmlDocumentSnapshot(DocumentRevision(revision), source))
+        )
 
     private fun frame(
         revision: Int,

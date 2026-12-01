@@ -25,7 +25,7 @@ class LayoutlibSceneManager {
         }
 
         val usedIds = mutableSetOf<String>()
-        val components = frame.viewInfo.mapIndexed { index, view ->
+        val components = frame.viewInfo.mapIndexedNotNull { index, view ->
             buildComponent(
                 view = view,
                 modelCandidates = model.roots,
@@ -56,7 +56,7 @@ class LayoutlibSceneManager {
         modelCandidates: List<XmlModelNode>,
         path: String,
         usedIds: MutableSet<String>
-    ): SceneComponent {
+    ): SceneComponent? {
         if (!view.bounds.isValid()) {
             throw IllegalArgumentException(
                 "Layoutlib returned invalid bounds for ${view.qualifiedClassName} at $path: ${view.bounds}."
@@ -76,7 +76,7 @@ class LayoutlibSceneManager {
         }
 
         val childCandidates = modelNode?.elementChildren.orEmpty()
-        val children = view.children.mapIndexed { index, child ->
+        val children = view.children.mapIndexedNotNull { index, child ->
             buildComponent(
                 view = child,
                 modelCandidates = childCandidates,

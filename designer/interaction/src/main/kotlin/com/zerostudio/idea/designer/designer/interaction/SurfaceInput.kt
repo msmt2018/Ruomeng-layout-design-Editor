@@ -9,5 +9,10 @@ sealed interface SurfaceInput {
     data class Move(override val position: PointD, val pointerId: Int) : SurfaceInput
     data class Up(override val position: PointD, val pointerId: Int) : SurfaceInput
     data class Cancel(override val position: PointD, val pointerId: Int) : SurfaceInput
-    data class Scroll(override val position: PointD, val deltaX: Double, val deltaY: Double) : SurfaceInput
+    data class Scroll(
+        override val position: PointD,
+        val deltaX: Double,
+        val deltaY: Double
+    ) : SurfaceInput
+    data class Zoom(override val position: PointD, val factor: Double) : SurfaceInput
 }
