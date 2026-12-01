@@ -28,6 +28,14 @@ val jvmOnlyModules = setOf(
     ":layoutlib:api", ":designer:scene", ":designer:interaction"
 )
 val composeModules = setOf(":designer:surface", ":platform:graphics", ":ui:theme", ":ui:editor")
+val apiModuleDependencies = mapOf(
+    ":core:xml:document" to listOf(":core:common"),
+    ":core:xml:parser" to listOf(":core:xml:document"),
+    ":core:transaction" to listOf(":core:common", ":core:xml:document"),
+    ":layoutlib:api" to listOf(":core:common"),
+    ":designer:scene" to listOf(":core:geometry", ":layoutlib:api"),
+    ":designer:interaction" to listOf(":core:geometry")
+)
 
 val moduleDependencies = mapOf(
     ":core:geometry" to listOf(":core:common"),
@@ -84,6 +92,7 @@ subprojects {
         dependencies.add("androidTestImplementation", catalog.findLibrary("androidx-test-ext-junit").get())
         dependencies.add("androidTestImplementation", catalog.findLibrary("androidx-test-espresso-core").get())
     } else if (path in jvmOnlyModules) {
+        pluginManager.apply("java-library")
         pluginManager.apply("org.jetbrains.kotlin.jvm")
         extensions.configure<KotlinJvmProjectExtension> {
             jvmToolchain(21)
@@ -122,6 +131,9 @@ subprojects {
         }
     }
 
+    apiModuleDependencies[path].orEmpty().forEach { dependencyPath ->
+        dependencies.add("api", rootProject.project(dependencyPath))
+    }
     moduleDependencies[path].orEmpty().forEach { dependencyPath ->
         dependencies.add("implementation", rootProject.project(dependencyPath))
     }
