@@ -15,7 +15,7 @@
 3. 硬件形态自适应与多模态输入（Adaptive & Multi-Modal）
 
 同一套 Compose 状态引擎无缝驱动手机竖屏单手流、折叠屏双栏流与平板横屏桌面工作台；同时兼容纯手指触控、手写笔（Stylus）悬停提示，以及外接键鼠的框选与快捷键操作。
-
+https://developer.android.com/studio/views/layout-editor?hl=zh-cn
 二、 视觉风格与基础设计系统
 
 
