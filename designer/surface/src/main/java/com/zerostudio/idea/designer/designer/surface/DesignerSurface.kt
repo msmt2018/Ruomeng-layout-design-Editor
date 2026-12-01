@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.onSizeChanged
 import com.zerostudio.idea.designer.core.geometry.PointD
@@ -180,7 +181,7 @@ fun DesignerSurface(
                                 if (deltaX != 0f || deltaY != 0f) {
                                     currentDispatch(
                                         SurfaceInput.Scroll(
-                                            position = currentCentroid.toPointD(),
+                                            position = currentCentroid.toHandlerPointD(),
                                             deltaX = -(deltaX / fitScale).toDouble(),
                                             deltaY = -(deltaY / fitScale).toDouble()
                                         )
