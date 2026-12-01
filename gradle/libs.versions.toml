@@ -40,6 +40,7 @@ intellij-platform-util = { group = "com.jetbrains.intellij.platform", name = "ut
 intellij-platform-util-base = { group = "com.jetbrains.intellij.platform", name = "util-base", version.ref = "intellij-platform" }
 intellij-platform-editor-ui = { group = "com.jetbrains.intellij.platform", name = "editor-ui", version.ref = "intellij-platform" }
 intellij-platform-analysis = { group = "com.jetbrains.intellij.platform", name = "analysis", version.ref = "intellij-platform" }
+intellij-platform-extensions = { group = "com.jetbrains.intellij.platform", name = "extensions", version.ref = "intellij-platform" }
 intellij-platform-project-model = { group = "com.jetbrains.intellij.platform", name = "project-model", version.ref = "intellij-platform" }
 kotlinx-collections-immutable = { group = "org.jetbrains.kotlinx", name = "kotlinx-collections-immutable", version.ref = "kotlinx-collections-immutable" }
 intellij-platform-syntax-psi = { group = "com.jetbrains.intellij.platform", name = "syntax-psi", version.ref = "intellij-platform" }
