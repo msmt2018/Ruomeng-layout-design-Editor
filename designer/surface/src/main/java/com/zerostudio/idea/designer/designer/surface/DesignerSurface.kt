@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import com.zerostudio.idea.designer.layoutlib.api.RenderFrame
@@ -28,7 +29,7 @@ fun DesignerSurface(
     frame: RenderFrame?,
     modifier: Modifier = Modifier
 ) {
-    val image by produceState(
+    val image by produceState<ImageBitmap?>(
         initialValue = null,
         key1 = frame?.documentRevision,
         key2 = frame?.widthPx,
