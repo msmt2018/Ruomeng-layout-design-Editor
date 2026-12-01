@@ -125,6 +125,11 @@ subprojects {
             }
             if (path in composeModules) buildFeatures.compose = true
         }
+        if (path == ":layoutlib:runtime") {
+            dependencies.add("implementation", catalog.findLibrary("kotlinx-coroutines-core").get())
+            dependencies.add("testImplementation", catalog.findLibrary("kotlinx-coroutines-test").get())
+            dependencies.add("testImplementation", catalog.findLibrary("junit").get())
+        }
         if (path in composeModules) {
             dependencies.add("implementation", dependencies.platform(catalog.findLibrary("androidx-compose-bom").get()))
             dependencies.add("implementation", catalog.findLibrary("androidx-compose-ui").get())
