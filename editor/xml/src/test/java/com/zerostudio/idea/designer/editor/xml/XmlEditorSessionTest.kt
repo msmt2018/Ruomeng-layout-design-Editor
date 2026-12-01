@@ -4,7 +4,7 @@ import com.zerostudio.idea.designer.core.common.DocumentRevision
 import com.zerostudio.idea.designer.core.transaction.EditResult
 import com.zerostudio.idea.designer.core.transaction.HistoryResult
 import com.zerostudio.idea.designer.core.xml.document.XmlDocumentSnapshot
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -15,6 +15,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class XmlEditorSessionTest {
     @Test
     fun parsesInitialDocumentAndTracksReplaceUndoRedo() = runTest {
