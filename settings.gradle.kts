@@ -25,6 +25,7 @@ include(
     ":aaptcompiler",
     ":xml-syntax",
     ":xml-parser",
+    ":xml-psi-api",
     ":syntax-i18n",
 )
 
@@ -33,3 +34,4 @@ project(":xml-syntax").projectDir = file("xml/xml-syntax")
 project(":syntax-i18n").projectDir = file("core/syntax-i18n")
 
 project(":xml-parser").projectDir = file("xml/xml-parser")
+project(":xml-psi-api").projectDir = file("xml/xml-psi-api")

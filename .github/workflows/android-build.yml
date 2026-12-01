@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   assemble:
-    name: Build AAPT Compiler and XML Parser Android Libraries
+    name: Build AAPT Compiler and XML Parser/PSI Android Libraries
     runs-on: ubuntu-latest
     steps:
       - name: Configure Git SHA-256 object format
@@ -39,6 +39,7 @@ jobs:
             xml/aaptcompiler
             xml/xml-syntax
             xml/xml-parser
+            xml/xml-psi-api
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -81,7 +82,7 @@ jobs:
           # Maven Central occasionally rate-limits parallel artifact downloads (HTTP 429).
           # Retry only that transient failure; fail immediately for source/configuration errors.
           for attempt in 1 2 3; do
-            if ./gradlew --max-workers=2 --configure-on-demand :aaptcompiler:assembleDebug :xml-parser:assembleDebug --stacktrace > gradle-build.log 2>&1; then
+            if ./gradlew --max-workers=2 --configure-on-demand :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug --stacktrace > gradle-build.log 2>&1; then
               cat gradle-build.log
               exit 0
             else
@@ -97,11 +98,12 @@ jobs:
             sleep $((attempt * 20))
           done
 
-      - name: Upload AAPT Compiler and XML Parser AARs
+      - name: Upload AAPT Compiler and XML Parser/PSI AARs
         uses: actions/upload-artifact@v4
         with:
           name: ruomeng-aaptcompiler-debug-aar
           path: |
             xml/aaptcompiler/build/outputs/aar/aaptcompiler-debug.aar
             xml/xml-parser/build/outputs/aar/xml-parser-debug.aar
+            xml/xml-psi-api/build/outputs/aar/xml-psi-api-debug.aar
           if-no-files-found: error
