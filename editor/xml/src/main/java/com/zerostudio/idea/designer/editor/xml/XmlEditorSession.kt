@@ -125,6 +125,7 @@ class XmlEditorSession(
 
     fun reset(snapshot: XmlDocumentSnapshot): XmlDocumentSnapshot = synchronized(lock) {
         check(!closed) { "XML editor session is closed." }
+        lastModel = null
         history.reset(snapshot).also(::scheduleParseLocked)
     }
 
@@ -176,6 +177,7 @@ class XmlEditorSession(
                         requestSequence == parseSequence &&
                         history.snapshot.revision == snapshot.revision
                     ) {
+                        lastModel = null
                         mutableState.value = mutableState.value.copy(
                             model = null,
                             diagnostics = emptyList(),

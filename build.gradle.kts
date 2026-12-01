@@ -143,6 +143,8 @@ subprojects {
         }
         if (path == ":editor:xml") {
             dependencies.add("api", catalog.findLibrary("kotlinx-coroutines-core").get())
+            dependencies.add("testImplementation", catalog.findLibrary("kotlinx-coroutines-test").get())
+            dependencies.add("testImplementation", catalog.findLibrary("junit").get())
         }
         if (path in composeModules) {
             dependencies.add("implementation", dependencies.platform(catalog.findLibrary("androidx-compose-bom").get()))
