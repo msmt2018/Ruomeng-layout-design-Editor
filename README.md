@@ -37,7 +37,7 @@ The generated APK is:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-GitHub Actions generates the XML lexer sources, assembles the debug APK, and publishes the APK as a workflow artifact.
+GitHub Actions verifies the generated Java/Kotlin lexer sources, assembles the debug APK, and publishes both the generated sources and APK as workflow artifacts.
 
 ## XML PSI lexer generation
 
@@ -47,6 +47,7 @@ Run all XML lexer generators:
 
 ```bash
 ./gradlew :xml-psi-codegen:generateXmlLexerSources
+./gradlew :xml-psi-codegen:verifyXmlLexerSources
 ```
 
 Run only Java or Kotlin lexer generation:
