@@ -87,6 +87,7 @@ class InteractionHandler(
     private fun onDown(input: SurfaceInput.Down): List<InteractionAction> {
         if (gesture != null || !input.position.isFinite()) return emptyList()
         val contentPoint = viewport.screenToContent(input.position)
+        if (!contentPoint.isFinite()) return emptyList()
         val hit = hitTest(scene.components, contentPoint)
         if (hit != null) {
             val previousSelection = scene.selection
@@ -117,10 +118,12 @@ class InteractionHandler(
         val active = gesture ?: return emptyList()
         if (active.pointerId != input.pointerId) return emptyList()
         val contentPoint = viewport.screenToContent(input.position)
+        if (!contentPoint.isFinite()) return emptyList()
 
         return when (active) {
             is Gesture.Component -> {
                 val totalDelta = subtract(contentPoint, active.startContent)
+                if (!totalDelta.isFinite()) return emptyList()
                 val screenDistance = hypot(
                     input.position.x - active.startScreen.x,
                     input.position.y - active.startScreen.y
@@ -142,11 +145,16 @@ class InteractionHandler(
     }
 
     private fun onUp(input: SurfaceInput.Up): List<InteractionAction> {
-        if (!input.position.isFinite()) return emptyList()
         val active = gesture ?: return emptyList()
         if (active.pointerId != input.pointerId) return emptyList()
-        gesture = null
+        if (!input.position.isFinite()) {
+            return onCancel(SurfaceInput.Cancel(input.position, input.pointerId))
+        }
         val contentPoint = viewport.screenToContent(input.position)
+        if (!contentPoint.isFinite()) {
+            return onCancel(SurfaceInput.Cancel(input.position, input.pointerId))
+        }
+        gesture = null
 
         return when (active) {
             is Gesture.Component -> {
@@ -156,7 +164,8 @@ class InteractionHandler(
                     listOf(
                         InteractionAction.ComponentDragFinished(
                             active.componentId,
-                            subtract(contentPoint, active.startContent)
+                            subtract(contentPoint, active.startContent).takeIf { it.isFinite() }
+                                ?: return emptyList()
                         )
                     )
                 }
@@ -174,7 +183,6 @@ class InteractionHandler(
     }
 
     private fun onCancel(input: SurfaceInput.Cancel): List<InteractionAction> {
-        if (!input.position.isFinite()) return emptyList()
         val active = gesture ?: return emptyList()
         if (active.pointerId != input.pointerId) return emptyList()
         gesture = null
