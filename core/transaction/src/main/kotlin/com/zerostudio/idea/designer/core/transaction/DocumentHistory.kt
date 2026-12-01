@@ -17,8 +17,7 @@ sealed interface HistoryResult {
  * Undo and redo restore document text but always advance the revision. Revisions therefore remain
  * monotonic and stale parser/render results cannot become current again after an undo.
  *
- * Each entry stores one restore point rather than both sides of a command. The current snapshot
- * supplies the opposite side when an entry moves between the undo and redo stacks.
+ * Each entry stores before/after text. Keep [maxEntries] bounded for large documents.
  */
 class DocumentHistory(
     initialSnapshot: XmlDocumentSnapshot,
@@ -26,7 +25,8 @@ class DocumentHistory(
 ) {
     private data class Entry(
         val label: String,
-        val restoreText: String
+        val beforeText: String,
+        val afterText: String
     )
 
     private val lock = Any()
@@ -52,7 +52,13 @@ class DocumentHistory(
         val result = DocumentEditApplier.applyAll(current, edits)
         if (result is EditResult.Applied) {
             if (result.snapshot.text != current.text) {
-                undoEntries.addLast(Entry(label = label, restoreText = current.text))
+                undoEntries.addLast(
+                    Entry(
+                        label = label,
+                        beforeText = current.text,
+                        afterText = result.snapshot.text
+                    )
+                )
                 while (undoEntries.size > maxEntries) {
                     undoEntries.removeFirst()
                 }
@@ -65,21 +71,21 @@ class DocumentHistory(
 
     fun undo(): HistoryResult = synchronized(lock) {
         val entry = undoEntries.removeLastOrNull() ?: return@synchronized HistoryResult.Unavailable
-        redoEntries.addLast(Entry(label = entry.label, restoreText = current.text))
         current = current.copy(
             revision = current.revision.next(),
-            text = entry.restoreText
+            text = entry.beforeText
         )
+        redoEntries.addLast(entry)
         HistoryResult.Applied(current, entry.label)
     }
 
     fun redo(): HistoryResult = synchronized(lock) {
         val entry = redoEntries.removeLastOrNull() ?: return@synchronized HistoryResult.Unavailable
-        undoEntries.addLast(Entry(label = entry.label, restoreText = current.text))
         current = current.copy(
             revision = current.revision.next(),
-            text = entry.restoreText
+            text = entry.afterText
         )
+        undoEntries.addLast(entry)
         HistoryResult.Applied(current, entry.label)
     }
 
