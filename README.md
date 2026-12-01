@@ -60,7 +60,7 @@ Generated sources are written under `xml-psi-codegen/build/generated/sources/xml
 
 JFlex generates lexer implementations; it does not itself generate an AST. XML parser/PSI generation remains a separate stage. The upstream `source/xml` module currently contains these Flex specifications and checked-in generated lexer sources; this code-generation module regenerates the lexer outputs for the Android Gradle migration. Generated PSI must still be adapted to the Android-compatible PSI/runtime layer before it can be used in the APK.
 
-## Migration constraints
+Detailed XML source counts, Bazel dependency edges, and the staged PSI migration order are recorded in [XML PSI migration dependency map](docs/migration/xml-psi-dependency-map.md).\n\n## Migration constraints
 
 - Original Android Studio source trees are kept read-only; migrated modules are copied into the repository root before Android Gradle conversion.
 - Preserve upstream packages, class names, resource names, and core implementations.
