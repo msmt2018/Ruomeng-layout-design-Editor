@@ -35,6 +35,7 @@ jobs:
             build-logic
             gradle
             layoutlib-api
+            xml-syntax
             xml/xml-parser/src/com/intellij/lexer
             xml/xml-syntax/src/com/intellij/xml/syntax/lexer
             xml-psi-codegen
@@ -73,11 +74,12 @@ jobs:
         with:
           gradle-version: '9.7.0'
 
-      - name: Generate and verify XML lexer sources, then build debug APK
+      - name: Verify Android modules, JVM API, XML lexer and APK packaging
         run: |
           chmod +x ./gradlew
           ./gradlew --version
-          ./gradlew :xml-psi-codegen:verifyXmlLexerSources :layoutlib-api:assembleDebug :app:assembleDebug --stacktrace
+          ./gradlew :androidfw:tasks --all
+          ./gradlew :xml-psi-codegen:verifyXmlLexerSources :layoutlib-api:jar :xml-syntax:assembleDebug :xml-syntax:testDebugUnitTest :app:assembleDebug --stacktrace
 
       - name: Upload generated XML lexer sources
         uses: actions/upload-artifact@v4
@@ -86,11 +88,18 @@ jobs:
           path: xml-psi-codegen/build/generated/sources/
           if-no-files-found: error
 
-      - name: Upload layoutlib-api AAR
+      - name: Upload layoutlib-api JVM JAR
         uses: actions/upload-artifact@v4
         with:
-          name: ruomeng-layoutlib-api-aar
-          path: layoutlib-api/build/outputs/aar/layoutlib-api-debug.aar
+          name: ruomeng-layoutlib-api-jvm
+          path: layoutlib-api/build/libs/layoutlib-api.jar
+          if-no-files-found: error
+
+      - name: Upload XML syntax AAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruomeng-xml-syntax-aar
+          path: xml-syntax/build/outputs/aar/xml-syntax-debug.aar
           if-no-files-found: error
 
       - name: Upload debug APK

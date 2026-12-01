@@ -1,24 +1,16 @@
 plugins {
-    id("ruomeng.android.library")
+    `java-library`
 }
 
-android {
-    namespace = "com.android.ide.common.rendering.api"
-
-    defaultConfig {
-        minSdk = 26
-    }
-
-    // The upstream tools.layoutlib-api target is Java 17 bytecode.
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
 }
 
 dependencies {
-    // These are the public production dependencies of the upstream portable
-    // tools.layoutlib-api target. Keep IntelliJ SDK dependencies out.
+    // This is the upstream desktop/JVM API surface. It intentionally remains
+    // a JVM artifact because the original public contracts expose java.awt.
+    // Android consumers must use the separately adapted Android API module.
     api(libs.android.tools.annotations)
     api(libs.android.tools.common)
     api(libs.kxml2)
