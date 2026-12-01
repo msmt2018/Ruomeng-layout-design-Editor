@@ -4,7 +4,7 @@ The migrated module is located at `xml/aaptcompiler` and is included in Gradle a
 
 ## Source and generated code
 
-The module contains five upstream AAPT2 protobuf schemas under `src/main/proto`:
+The module retains five upstream AAPT2 protobuf schema snapshots under `src/main/proto-schemas`:
 
 - `ApkInfo.proto`
 - `Configuration.proto`
@@ -12,26 +12,26 @@ The module contains five upstream AAPT2 protobuf schemas under `src/main/proto`:
 - `Resources.proto`
 - `ResourcesInternal.proto`
 
-The Gradle Protobuf plugin generates the corresponding Java messages from these checked-in schemas. This avoids a separate Bazel-only `:aapt2-proto` project and does not replace generated message types with placeholders.
+These snapshots are not compiled directly. The source BUILD target depends on the generated AAPT2 protobuf library, so the Android module uses that same published artifact rather than generating messages from a potentially mismatched copy of the framework schemas.
 
 ## Compile and runtime dependencies
 
 | Dependency | Artifact | Purpose |
 | --- | --- | --- |
-| Android tools common | `com.android.tools:common:32.3.1` | `FileUtils`, resource types, visibility and `ILogger` |
-| Layoutlib API | `com.android.tools.layoutlib:layoutlib-api:32.3.1` | Upstream AAPT compiler API dependency |
-| Protobuf runtime | `com.google.protobuf:protobuf-java:4.31.1` | Generated AAPT2 message classes and serialization |
-| Protobuf compiler | `com.google.protobuf:protoc:4.31.1` | Reproducible proto source generation |
+| Android tools common | `com.android.tools:common:32.5.0` | Resource types, pseudolocalizer, XML hardening and common utilities |
+| Layoutlib API | `com.android.tools.layoutlib:layoutlib-api:32.5.0` | Upstream AAPT compiler API dependency |
+| AAPT2 protobuf | `com.android.tools.build:aapt2-proto:9.5.0-16666295` | Generated `com.android.aapt` message classes, including current SDK minor-version fields |
+| Protobuf runtime | `com.google.protobuf:protobuf-java:4.31.1` | Generated AAPT2 message serialization |
 | Guava | `com.google.guava:guava:33.4.0-android` | Upstream collection/util APIs |
 | StAX API | `javax.xml.stream:stax-api:1.0-2` | Compile-time `javax.xml.stream` contracts |
 | StAX implementation | `com.fasterxml.woodstox:woodstox-core:7.1.0` | Runtime XML stream reader implementation on Android |
 
-The protobuf Gradle plugin is pinned to 0.10.0 because its release notes explicitly add compatibility for Android Gradle Plugin 9. The Android tools artifacts use the same 32.3.1 release line already declared in the root version catalog.
+Android tools artifacts use the 32.5.0 release line, which includes the common APIs required by the current AAPT compiler sources. The AAPT2 protobuf artifact is pinned to the corresponding 9.5.0 build.
 
 ## Android constraints
 
 - `minSdk = 26` is set because the source uses `java.nio.file`.
-- Android does not expose `javax.xml.stream` in its platform API surface. StAX is therefore supplied as a packaged runtime dependency rather than relying on the host JDK.
+- Android does not expose `javax.xml.stream` in its platform API surface. StAX is supplied as a packaged runtime dependency rather than relying on the host JDK.
 - The module is a standard `com.android.library` project and builds an AAR. It is not yet added to the application dependency graph; APK integration and Android runtime smoke testing follow once the library build is green and the next XML module migration is coordinated.
 
 ## Verification
@@ -43,4 +43,4 @@ Run:
 ./gradlew --configure-on-demand :aaptcompiler:testDebugUnitTest
 ```
 
-The first command compiles all production Kotlin/Java sources and generated protobuf sources. The second verifies the preserved tests and their test-only Android tools dependencies. Do not remove source or tests to make either task pass.
+Do not remove source or tests to make either task pass.

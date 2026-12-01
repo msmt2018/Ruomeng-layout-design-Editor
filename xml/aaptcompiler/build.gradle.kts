@@ -1,8 +1,5 @@
-import com.google.protobuf.gradle.*
-
 plugins {
     id("ruomeng.android.library")
-    alias(libs.plugins.protobuf)
 }
 
 android {
@@ -14,35 +11,18 @@ android {
     }
 }
 
-protobuf {
-    // The five upstream AAPT2 schemas are already preserved in src/main/proto.
-    // Generate their Java message classes here instead of depending on an absent
-    // Bazel-only :aapt2-proto project.
-    protoc {
-        artifact = "com.google.protobuf:protoc:4.31.1"
-    }
-
-    generateProtoTasks {
-        all().forEach { task ->
-            task.builtins {
-                id("java") {}
-            }
-        }
-    }
-}
-
 dependencies {
-    // Android tools APIs consumed by the original AAPT compiler implementation.
+    // Match the current Android Studio source APIs, including Pseudolocalizer and XML hardening.
     api(libs.android.tools.common)
     api(libs.android.tools.layoutlib.api)
 
-    // Proto messages generated from src/main/proto.
+    // Same generated AAPT2 protobuf library used by the upstream Bazel target.
+    api(libs.android.tools.aapt2.proto)
     api(libs.protobuf.java)
 
     implementation(libs.guava)
 
-    // Android does not provide javax.xml.stream. Keep the StAX API on the
-    // compile classpath and package Woodstox as the runtime implementation.
+    // Android does not provide javax.xml.stream. Package a StAX implementation for Android.
     implementation(libs.stax.api)
     runtimeOnly(libs.woodstox.core)
 

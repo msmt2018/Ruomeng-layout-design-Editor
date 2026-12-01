@@ -136,7 +136,7 @@ class TableExtractor(
   fun extract(inputFile: InputStream) {
     var eventReader: XMLEventReader? = null
     try {
-      eventReader = xmlInputFactory.createXMLEventReader(inputFile)
+      eventReader = checkNotNull(xmlInputFactory.createXMLEventReader(inputFile))
 
       val documentStart = eventReader.nextEvent()
       if (!documentStart.isStartDocument) {

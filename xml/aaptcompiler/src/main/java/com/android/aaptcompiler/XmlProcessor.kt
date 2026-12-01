@@ -66,7 +66,7 @@ class XmlProcessor(val source: Source, val logger: BlameLogger?) {
 
     var eventReader: XMLEventReader? = null
     try {
-      eventReader = xmlInputFactory.createXMLEventReader(inputFile)
+      eventReader = checkNotNull(xmlInputFactory.createXMLEventReader(inputFile))
       val collectedIds = mutableMapOf<ResourceName, SourcedResourceName>()
       val protoBuilders = mutableMapOf<ResourceFile, XmlResourceBuilder>()
 

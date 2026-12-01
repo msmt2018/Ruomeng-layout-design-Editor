@@ -9,10 +9,9 @@ import javax.xml.stream.events.StartElement
 // StAX enables DTD processing and external entity resolution by default, which would let
 // documents dereference file: and http: URIs during resource compilation. See b/557274823.
 //
-// newDefaultFactory() pins the JDK parser, which is what this line used before hardening;
-// newFactory() resolves via ServiceLoader and can select a different implementation depending
-// on the classpath.
-internal val xmlInputFactory = XmlUtils.harden(XMLInputFactory.newDefaultFactory())
+// The module packages Woodstox as its Android StAX provider. Resolve it through service loading,
+// then harden the factory to prevent DTD and external entity resolution.
+internal val xmlInputFactory = XmlUtils.harden(XMLInputFactory.newFactory())
 
 const val SCHEMA_PUBLIC_PREFIX = SdkConstants.URI_PREFIX
 const val SCHEMA_PRIVATE_PREFIX = "http://schemas.android.com/apk/prv/res/"
