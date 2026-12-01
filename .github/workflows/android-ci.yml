@@ -109,11 +109,16 @@ jobs:
           # Android Emulator requires this opt-in before it will use the TCG CPU backend.
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 36
-          target: google_apis
+          # API 30 keeps the smoke-test image lightweight on TCG-only hosted Linux runners.
+          api-level: 30
+          target: default
           arch: x86_64
-          profile: pixel_6
-          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none
+          profile: pixel_2
+          cores: 2
+          ram-size: 2048
+          heap-size: 512
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -camera-back none
           disable-animations: true
           script: |
             set -euo pipefail
