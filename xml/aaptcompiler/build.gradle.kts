@@ -1,5 +1,6 @@
 plugins {
     id("ruomeng.android.library")
+    id("com.google.protobuf")
 }
 
 android {
@@ -17,8 +18,8 @@ dependencies {
     api(libs.android.tools.layoutlib.api)
 
     // Same generated AAPT2 protobuf library used by the upstream Bazel target.
-    api(libs.android.tools.aapt2.proto)
     api(libs.protobuf.java)
+    api(libs.protobuf.kotlin)
 
     implementation(libs.guava)
 
@@ -30,4 +31,43 @@ dependencies {
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.truth)
     testImplementation(libs.android.tools.testutils)
+}
+
+/*
+ * Keep the checked-in AAPT2 schemas as the source of truth. The import root is
+ * src/main/proto-schemas, matching the framework-relative import statements.
+ */
+android.sourceSets.getByName("main").proto.srcDir("src/main/proto-schemas")
+
+protobuf {
+    protoc {
+        artifact = "com.google.protobuf:protoc:${libs.versions.protobuf.get()}"
+    }
+
+    generateProtoTasks {
+        all().configureEach {
+            // AAPT2 uses the full Java message API; Kotlin output provides the
+            // idiomatic DSL extensions from the same schema revision.
+            builtins {
+                create("java")
+                create("kotlin")
+            }
+        }
+    }
+}
+
+// The protobuf Gradle plugin wires Java generated output automatically. Register
+// Kotlin generated output on the matching Android variant as well.
+android.sourceSets.getByName("debug").java.srcDir(
+    layout.buildDirectory.dir("generated/sources/proto/debug/kotlin")
+)
+android.sourceSets.getByName("release").java.srcDir(
+    layout.buildDirectory.dir("generated/sources/proto/release/kotlin")
+)
+
+tasks.configureEach {
+    when (name) {
+        "compileDebugKotlin" -> dependsOn("generateDebugProto")
+        "compileReleaseKotlin" -> dependsOn("generateReleaseProto")
+    }
 }

@@ -15,6 +15,7 @@ intellij-platform = "262.10968.92"
 kxml2 = "2.3.0"
 jetbrains-annotations = "26.0.2"
 protobuf = "4.31.1"
+protobuf-gradle-plugin = "0.10.0"
 aapt2-proto = "9.6.0-alpha07-16953823"
 guava = "33.4.0-android"
 stax-api = "1.0-2"
@@ -49,6 +50,7 @@ kotlin-test-junit = { group = "org.jetbrains.kotlin", name = "kotlin-test-junit"
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidx-test-ext-junit" }
 androidx-test-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso" }
 protobuf-java = { group = "com.google.protobuf", name = "protobuf-java", version.ref = "protobuf" }
+protobuf-kotlin = { group = "com.google.protobuf", name = "protobuf-kotlin", version.ref = "protobuf" }
 guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
 stax-api = { group = "javax.xml.stream", name = "stax-api", version.ref = "stax-api" }
 woodstox-core = { group = "com.fasterxml.woodstox", name = "woodstox-core", version.ref = "woodstox" }
@@ -59,3 +61,4 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+protobuf = { id = "com.google.protobuf", version.ref = "protobuf-gradle-plugin" }
