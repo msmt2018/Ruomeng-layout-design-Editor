@@ -21,6 +21,8 @@ includeBuild("build-logic")
 rootProject.name = "Ruomeng-layout-design-Editor"
 
 include(
-":app"
-
+    ":app",
+    ":aaptcompiler",
 )
+
+project(":aaptcompiler").projectDir = file("xml/aaptcompiler")

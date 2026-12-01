@@ -14,10 +14,18 @@ android-ndk = "29.0.14206865"
 intellij-platform = "262.10968.92"
 kxml2 = "2.3.0"
 jetbrains-annotations = "26.0.2"
+protobuf = "4.31.1"
+protobuf-plugin = "0.9.5"
+guava = "33.4.0-android"
+stax-api = "1.0-2"
+woodstox = "7.1.0"
+truth = "1.4.4"
 
 [libraries]
 android-tools-annotations = { group = "com.android.tools", name = "annotations", version.ref = "android-tools" }
 android-tools-common = { group = "com.android.tools", name = "common", version.ref = "android-tools" }
+android-tools-layoutlib-api = { group = "com.android.tools.layoutlib", name = "layoutlib-api", version.ref = "android-tools" }
+android-tools-testutils = { group = "com.android.tools", name = "testutils", version.ref = "android-tools" }
 kxml2 = { group = "net.sf.kxml", name = "kxml2", version.ref = "kxml2" }
 jetbrains-annotations = { group = "org.jetbrains", name = "annotations", version.ref = "jetbrains-annotations" }
 intellij-platform-syntax = { group = "com.jetbrains.intellij.platform", name = "syntax", version.ref = "intellij-platform" }
@@ -38,9 +46,15 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlin-test-junit = { group = "org.jetbrains.kotlin", name = "kotlin-test-junit", version.ref = "kotlin" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidx-test-ext-junit" }
 androidx-test-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso" }
+protobuf-java = { group = "com.google.protobuf", name = "protobuf-java", version.ref = "protobuf" }
+guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
+stax-api = { group = "javax.xml.stream", name = "stax-api", version.ref = "stax-api" }
+woodstox-core = { group = "com.fasterxml.woodstox", name = "woodstox-core", version.ref = "woodstox" }
+truth = { group = "com.google.truth", name = "truth", version.ref = "truth" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+protobuf = { id = "com.google.protobuf", version.ref = "protobuf-plugin" }
