@@ -10,6 +10,7 @@ coroutines = "1.10.2"
 compile-sdk = "37"
 compile-sdk-minor = "1"
 android-tools = "32.3.1"
+android-ndk = "29.0.14206865"
 kxml2 = "2.3.0"
 jetbrains-annotations = "26.0.2"
 
