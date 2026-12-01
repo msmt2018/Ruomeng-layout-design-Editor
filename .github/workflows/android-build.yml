@@ -31,6 +31,7 @@ jobs:
           fetch-depth: 1
           sparse-checkout: |
             app
+            androidfw
             build-logic
             gradle
             layoutlib-api
@@ -60,7 +61,7 @@ jobs:
       - name: Install Android API 37.1 platform
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
+          sdkmanager "platforms;android-37.1" "build-tools;36.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
 
       - name: Materialize and verify official Gradle Wrapper JAR
         run: |
