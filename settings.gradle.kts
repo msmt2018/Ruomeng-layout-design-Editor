@@ -24,7 +24,9 @@ include(
     ":app",
     ":aaptcompiler",
     ":xml-syntax",
+    ":syntax-i18n",
 )
 
 project(":aaptcompiler").projectDir = file("xml/aaptcompiler")
 project(":xml-syntax").projectDir = file("xml/xml-syntax")
+project(":syntax-i18n").projectDir = file("core/syntax-i18n")

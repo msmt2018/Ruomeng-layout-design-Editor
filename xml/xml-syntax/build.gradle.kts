@@ -19,6 +19,7 @@ android {
 }
 
 dependencies {
+    api(project(":syntax-i18n"))
     // Syntax parser and lexer APIs are portable IntelliJ Platform modules published by JetBrains.
     api(libs.intellij.platform.syntax)
     api(libs.intellij.platform.syntax.util)
