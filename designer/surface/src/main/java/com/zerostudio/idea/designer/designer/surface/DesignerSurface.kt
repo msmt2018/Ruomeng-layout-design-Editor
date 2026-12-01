@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -51,6 +52,7 @@ private data class SurfaceInteractionSnapshot(
  * The surface owns no XML mutations. It translates pointer input into InteractionAction values
  * and delegates source edits to the caller's ViewHandler / DocumentHistory pipeline.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun DesignerSurface(
     frame: RenderFrame?,
@@ -133,8 +135,8 @@ fun DesignerSurface(
                                     currentDispatch(
                                         SurfaceInput.Scroll(
                                             position = change.position.toHandlerPointD(),
-                                            deltaX = (change.scrollDelta.x / fitScale).toDouble(),
-                                            deltaY = (change.scrollDelta.y / fitScale).toDouble()
+                                            deltaX = (change.scrollDelta.x * 48f / fitScale).toDouble(),
+                                            deltaY = (change.scrollDelta.y * 48f / fitScale).toDouble()
                                         )
                                     )
                                     change.consume()
