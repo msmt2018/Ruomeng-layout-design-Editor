@@ -9,8 +9,8 @@ The repository is being prepared as an Android Gradle project using Kotlin DSL a
 | Component | Version |
 | --- | --- |
 | JDK | 21 |
-| Gradle Wrapper | 9.9.2 |
-| Android Gradle Plugin | 9.4.0 |
+| Gradle Wrapper | 9.7.0 |
+| Android Gradle Plugin | 9.3.1 |
 | Kotlin | 2.4.21 |
 | Compile / Target SDK | 37 |
 
