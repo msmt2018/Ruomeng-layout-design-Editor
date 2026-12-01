@@ -1,0 +1,572 @@
+/*
+ * Copyright (C) 2018 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.resources.aar;
+
+import static com.android.SdkConstants.FN_ANDROID_MANIFEST_XML;
+import static com.android.SdkConstants.FN_PUBLIC_TXT;
+import static com.android.SdkConstants.FN_RESOURCE_TEXT;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+import com.android.ProgressManagerAdapter;
+import com.android.annotations.NonNull;
+import com.android.annotations.Nullable;
+import com.android.annotations.TestOnly;
+import com.android.ide.common.rendering.api.ResourceNamespace;
+import com.android.ide.common.resources.AbstractResourceRepository;
+import com.android.ide.common.resources.AndroidManifestPackageNameUtils;
+import com.android.ide.common.resources.ResourceItem;
+import com.android.ide.common.resources.ResourceItemWithVisibility;
+import com.android.ide.common.resources.ResourceVisitor;
+import com.android.ide.common.resources.configuration.FolderConfiguration;
+import com.android.ide.common.symbols.Symbol;
+import com.android.ide.common.symbols.SymbolIo;
+import com.android.ide.common.symbols.SymbolTable;
+import com.android.ide.common.util.PathString;
+import com.android.resources.ResourceType;
+import com.android.resources.ResourceVisibility;
+import com.android.resources.base.BasicFileResourceItem;
+import com.android.resources.base.BasicResourceItem;
+import com.android.resources.base.NamespaceResolver;
+import com.android.resources.base.RepositoryConfiguration;
+import com.android.resources.base.RepositoryLoader;
+import com.android.resources.base.ResourceSerializationUtil;
+import com.android.resources.base.ResourceSourceFile;
+import com.android.resources.base.ResourceSourceFileImpl;
+import com.android.tools.environment.Logger;
+import com.android.utils.Base128InputStream;
+import com.android.utils.Base128OutputStream;
+
+import com.google.common.base.Preconditions;
+import com.google.common.base.Suppliers;
+import com.google.common.collect.ArrayListMultimap;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableListMultimap;
+import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.ListMultimap;
+import com.google.common.collect.Maps;
+
+import java.io.BufferedReader;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Executor;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.zip.ZipEntry;
+
+/**
+ * A resource repository representing unpacked contents of a non-namespaced AAR.
+ *
+ * <p>For performance reasons ID resources defined using @+id syntax in layout XML files are
+ * obtained from R.txt instead, when it is available. This means that
+ * {@link ResourceItem#getOriginalSource()} method may return null for such ID resources.
+ */
+public class AarSourceResourceRepository extends AbstractResourceRepository implements AarResourceRepository {
+  /**
+   * Increment when making changes that may affect content of repository cache files.
+   * Used together with CachingData.codeVersion. Important for developer builds.
+   */
+  static final String CACHE_FILE_FORMAT_VERSION = "4";
+  private static final byte[] CACHE_FILE_HEADER = "Resource cache".getBytes(UTF_8);
+  private static final Logger LOG = Logger.getInstance(AarSourceResourceRepository.class);
+
+  @NonNull protected final ResourceNamespace myNamespace;
+  @NonNull protected final Map<ResourceType, ListMultimap<String, ResourceItem>> myResources = new EnumMap<>(ResourceType.class);
+  @NonNull private final Map<ResourceType, Set<ResourceItem>> myPublicResources = new EnumMap<>(ResourceType.class);
+  @Nullable protected final String myLibraryName;
+  @NonNull protected final Path myResourceDirectoryOrFile;
+  protected boolean myLoadedFromCache;
+  /**
+   * Protocol used for constructing {@link PathString}s returned by the {@link BasicFileResourceItem#getSource()} method.
+   */
+  @NonNull private final String mySourceFileProtocol;
+  /**
+   * Common prefix of paths of all file resources.  Used to compose resource paths returned by
+   * the {@link BasicFileResourceItem#getSource()} method.
+   */
+  @NonNull private final String myResourcePathPrefix;
+  /**
+   * Common prefix of URLs of all file resources. Used to compose resource URLs returned by
+   * the {@link BasicFileResourceItem#getValue()} method.
+   */
+  @NonNull private final String myResourceUrlPrefix;
+  /** The package name read on-demand from the manifest. */
+  @NonNull private final Supplier<String> myManifestPackageName;
+
+  protected AarSourceResourceRepository(@NonNull RepositoryLoader<? extends AarSourceResourceRepository> loader,
+                                        @Nullable String libraryName) {
+    myNamespace = loader.getNamespace();
+    myLibraryName = libraryName;
+    myResourceDirectoryOrFile = loader.getResourceDirectoryOrFile();
+    mySourceFileProtocol = loader.getSourceFileProtocol();
+    myResourcePathPrefix = loader.getResourcePathPrefix();
+    myResourceUrlPrefix = loader.getResourceUrlPrefix();
+
+    myManifestPackageName = Suppliers.memoize(() -> {
+      try {
+        PathString manifestPath = getSourceFile("../" + FN_ANDROID_MANIFEST_XML, true);
+        return AndroidManifestPackageNameUtils.getPackageNameFromManifestFile(manifestPath);
+      }
+      catch (FileNotFoundException e) {
+        return null;
+      }
+      catch (IOException e) {
+        LOG.error("Failed to read manifest " + FN_ANDROID_MANIFEST_XML + " for " + getDisplayName(), e);
+        return null;
+      }
+    });
+  }
+
+  /**
+   * Creates and loads a resource repository. Consider calling AarResourceRepositoryCache.getSourceRepository instead of this
+   * method.
+   *
+   * @param resourceDirectoryOrFile the res directory or an AAR file containing resources
+   * @param libraryName the name of the library
+   * @return the created resource repository
+   */
+  @NonNull
+  public static AarSourceResourceRepository create(@NonNull Path resourceDirectoryOrFile, @NonNull String libraryName) {
+    return create(resourceDirectoryOrFile, libraryName, null);
+  }
+
+  /**
+   * Creates and loads a resource repository. Consider calling AarResourceRepositoryCache.getSourceRepository instead of this
+   * method.
+   *
+   * @param resourceDirectoryOrFile the res directory or an AAR file containing resources
+   * @param libraryName the name of the library
+   * @param cachingData data used to validate and create a persistent cache file
+   * @return the created resource repository
+   */
+  @NonNull
+  public static AarSourceResourceRepository create(@NonNull Path resourceDirectoryOrFile, @NonNull String libraryName,
+                                                   @Nullable CachingData cachingData) {
+    return create(resourceDirectoryOrFile, null, libraryName, cachingData);
+  }
+
+  /**
+   * Creates and loads a resource repository without using a persistent cache. Consider calling
+   * AarResourceRepositoryCache.getSourceRepository instead of this method.
+   *
+   * @param resourceFolderRoot specifies the resource files to be loaded. The list of files to be loaded can be restricted by providing
+   *     a not null {@code resourceFolderResources} list of files and subdirectories that should be loaded.
+   * @param resourceFolderResources A null value indicates that all files and subdirectories in {@code resourceFolderRoot} should be loaded.
+   *     Otherwise files and subdirectories specified in {@code resourceFolderResources} are loaded.
+   * @param libraryName the name of the library
+   * @param cachingData data used to validate and create a persistent cache file
+   * @return the created resource repository
+   */
+  @NonNull
+  public static AarSourceResourceRepository create(@NonNull PathString resourceFolderRoot,
+                                                   @Nullable Collection<PathString> resourceFolderResources,
+                                                   @NonNull String libraryName,
+                                                   @Nullable CachingData cachingData) {
+    Path resDir = resourceFolderRoot.toPath();
+    Preconditions.checkArgument(resDir != null);
+    return create(resDir, resourceFolderResources, libraryName, cachingData);
+  }
+
+  @NonNull
+  private static AarSourceResourceRepository create(@NonNull Path resourceDirectoryOrFile,
+                                                    @Nullable Collection<PathString> resourceFilesAndFolders,
+                                                    @NonNull String libraryName,
+                                                    @Nullable CachingData cachingData) {
+    Loader loader = new Loader(resourceDirectoryOrFile, resourceFilesAndFolders);
+    AarSourceResourceRepository repository = new AarSourceResourceRepository(loader, libraryName);
+
+    // If loading from an AAR file, try to load from a cache file first.
+    if (cachingData != null && resourceFilesAndFolders == null && repository.loadFromPersistentCache(cachingData)) {
+      return repository;
+    }
+
+    loader.loadRepositoryContents(repository);
+
+    repository.populatePublicResourcesMap();
+    repository.freezeResources();
+
+    if (cachingData != null && resourceFilesAndFolders == null) {
+      Executor executor = cachingData.getCacheCreationExecutor();
+      if (executor != null) {
+        executor.execute(() -> repository.createPersistentCache(cachingData));
+      }
+    }
+    return repository;
+  }
+
+  @Override
+  @NonNull
+  public Path getOrigin() {
+    return myResourceDirectoryOrFile;
+  }
+
+  @Override
+  @Nullable
+  public String getPackageName() {
+    String packageName = myNamespace.getPackageName();
+    return packageName == null ? myManifestPackageName.get() : packageName;
+  }
+
+  @Override
+  @NonNull
+  public PathString getSourceFile(@NonNull String relativeResourcePath, boolean forFileResource) {
+    return new PathString(mySourceFileProtocol, myResourcePathPrefix + relativeResourcePath);
+  }
+
+  @Override
+  @NonNull
+  public String getResourceUrl(@NonNull String relativeResourcePath) {
+    return myResourceUrlPrefix + relativeResourcePath;
+  }
+
+  @Override
+  @NonNull
+  protected final ListMultimap<String, ResourceItem> getResourcesInternal(
+    @NonNull ResourceNamespace namespace, @NonNull ResourceType resourceType) {
+    if (!namespace.equals(myNamespace)) {
+      return ImmutableListMultimap.of();
+    }
+    return myResources.getOrDefault(resourceType, ImmutableListMultimap.of());
+  }
+
+  @NonNull
+  private ListMultimap<String, ResourceItem> getOrCreateMap(@NonNull ResourceType resourceType) {
+    return myResources.computeIfAbsent(resourceType, type -> ArrayListMultimap.create());
+  }
+
+  protected final void addResourceItem(@NonNull ResourceItem item) {
+    ListMultimap<String, ResourceItem> multimap = getOrCreateMap(item.getType());
+    multimap.put(item.getName(), item);
+  }
+
+  /**
+   * Populates the {@link #myPublicResources} map. Has to be called after {@link #myResources} has been populated.
+   */
+  protected final void populatePublicResourcesMap() {
+    for (Map.Entry<ResourceType, ListMultimap<String, ResourceItem>> entry : myResources.entrySet()) {
+      ResourceType resourceType = entry.getKey();
+      ImmutableSet.Builder<ResourceItem> setBuilder = null;
+      ListMultimap<String, ResourceItem> items = entry.getValue();
+      for (ResourceItem item : items.values()) {
+        if (((ResourceItemWithVisibility)item).getVisibility() == ResourceVisibility.PUBLIC) {
+          if (setBuilder == null) {
+            setBuilder = ImmutableSet.builder();
+          }
+          setBuilder.add(item);
+        }
+      }
+      myPublicResources.put(resourceType, setBuilder == null ? ImmutableSet.of() : setBuilder.build());
+    }
+  }
+
+  /**
+   * Makes resource maps immutable.
+   */
+  protected void freezeResources() {
+    for (Map.Entry<ResourceType, ListMultimap<String, ResourceItem>> entry : myResources.entrySet()) {
+      myResources.put(entry.getKey(), ImmutableListMultimap.copyOf(entry.getValue()));
+    }
+  }
+
+  @Override
+  @NonNull
+  public ResourceVisitor.VisitResult accept(@NonNull ResourceVisitor visitor) {
+    if (visitor.shouldVisitNamespace(myNamespace)) {
+      if (AbstractResourceRepository.acceptByResources(myResources, visitor) == ResourceVisitor.VisitResult.ABORT) {
+        return ResourceVisitor.VisitResult.ABORT;
+      }
+    }
+
+    return ResourceVisitor.VisitResult.CONTINUE;
+
+  }
+
+  @Override
+  @NonNull
+  public List<ResourceItem> getResources(@NonNull ResourceNamespace namespace, @NonNull ResourceType resourceType,
+                                         @NonNull String resourceName) {
+    ListMultimap<String, ResourceItem> map = getResourcesInternal(namespace, resourceType);
+    List<ResourceItem> items = map.get(resourceName);
+    return items == null ? ImmutableList.of() : items;
+  }
+
+  @Override
+  @NonNull
+  public ListMultimap<String, ResourceItem> getResources(@NonNull ResourceNamespace namespace, @NonNull ResourceType resourceType) {
+    return getResourcesInternal(namespace, resourceType);
+  }
+
+  @Override
+  @NonNull
+  public Collection<ResourceItem> getPublicResources(@NonNull ResourceNamespace namespace, @NonNull ResourceType type) {
+    if (!namespace.equals(myNamespace)) {
+      return Collections.emptySet();
+    }
+    Set<ResourceItem> resourceItems = myPublicResources.get(type);
+    return resourceItems == null ? Collections.emptySet() : resourceItems;
+  }
+
+  @Override
+  @NonNull
+  public final ResourceNamespace getNamespace() {
+    return myNamespace;
+  }
+
+  @Override
+  @Nullable
+  public final String getLibraryName() {
+    return myLibraryName;
+  }
+
+  @Override
+  @NonNull
+  public final String getDisplayName() {
+    return myLibraryName == null ? "Android Framework" : myLibraryName;
+  }
+
+  @Override
+  public final boolean containsUserDefinedResources() {
+    return false;
+  }
+
+  /**
+   * Loads the resource repository from a binary cache file on disk.
+   *
+   * @return true if the repository was loaded from the cache, or false if the cache does not
+   *     exist or is out of date
+   * @see #createPersistentCache(CachingData)
+   */
+  private boolean loadFromPersistentCache(@NonNull CachingData cachingData) {
+    byte[] header = ResourceSerializationUtil.getCacheFileHeader(stream -> writeCacheHeaderContent(cachingData, stream));
+    return loadFromPersistentCache(cachingData.getCacheFile(), header);
+  }
+
+  /**
+   * Creates persistent cache on disk for faster loading later.
+   */
+  private void createPersistentCache(@NonNull CachingData cachingData) {
+    byte[] header = ResourceSerializationUtil.getCacheFileHeader(stream -> writeCacheHeaderContent(cachingData, stream));
+    ResourceSerializationUtil.createPersistentCache(cachingData.getCacheFile(), header, stream -> writeToStream(stream, config -> true));
+  }
+
+  protected void writeCacheHeaderContent(@NonNull CachingData cachingData, @NonNull Base128OutputStream stream) throws IOException {
+    stream.write(CACHE_FILE_HEADER);
+    stream.writeString(CACHE_FILE_FORMAT_VERSION);
+    stream.writeString(myResourceDirectoryOrFile.toString());
+    stream.writeString(cachingData.getContentVersion());
+    stream.writeString(cachingData.getCodeVersion());
+  }
+
+  /**
+   * Loads contents the repository from a cache file on disk.
+   * @see ResourceSerializationUtil#createPersistentCache
+   */
+  private boolean loadFromPersistentCache(@NonNull Path cacheFile, byte[] fileHeader) {
+    try (Base128InputStream stream = new Base128InputStream(cacheFile)) {
+      if (!stream.validateContents(fileHeader)) {
+        return false; // Cache file header doesn't match.
+      }
+      loadFromStream(stream, Maps.newHashMapWithExpectedSize(1000), null);
+
+      populatePublicResourcesMap();
+      freezeResources();
+      myLoadedFromCache = true;
+      return true;
+    }
+    catch (NoSuchFileException e) {
+      return false; // Cache file does not exist.
+    }
+    catch (Throwable e) {
+      cleanupAfterFailedLoadingFromCache();
+      ProgressManagerAdapter.throwIfCancellation(e);
+      LOG.warn("Failed to load resources from cache file " + cacheFile, e);
+      return false;
+    }
+  }
+
+  /**
+   * Called when an attempt to load from persistent cache fails after some data may have already been loaded.
+   */
+  protected void cleanupAfterFailedLoadingFromCache() {
+    myResources.clear();  // Remove partially loaded data.
+  }
+
+  /**
+   * Writes contents of the repository to the given output stream.
+   *
+   * @param stream the stream to write to
+   * @param configFilter only resources belonging to configurations satisfying this filter are written to the stream
+   */
+  void writeToStream(@NonNull Base128OutputStream stream, @NonNull Predicate<FolderConfiguration> configFilter) throws IOException {
+    ResourceSerializationUtil.writeResourcesToStream(myResources, stream, configFilter);
+  }
+
+  /**
+   * Loads contents the repository from the given input stream.
+   * @see #writeToStream(Base128OutputStream, Predicate)
+   */
+  protected void loadFromStream(@NonNull Base128InputStream stream,
+                                @NonNull Map<String, String> stringCache,
+                                @Nullable Map<NamespaceResolver, NamespaceResolver> namespaceResolverCache) throws IOException {
+    ResourceSerializationUtil.readResourcesFromStream(stream, stringCache, namespaceResolverCache, this, this::addResourceItem);
+  }
+
+  @TestOnly
+  boolean isLoadedFromCache() {
+    return myLoadedFromCache;
+  }
+
+  // For debugging only.
+  @Override
+  @NonNull
+  public String toString() {
+    return getClass().getSimpleName() + '@' + Integer.toHexString(System.identityHashCode(this)) + " for " + myResourceDirectoryOrFile;
+  }
+
+  private static class Loader extends RepositoryLoader<AarSourceResourceRepository> {
+    @NonNull private Set<String> myRTxtIds = ImmutableSet.of();
+
+    Loader(@NonNull Path resourceDirectoryOrFile, @Nullable Collection<PathString> resourceFilesAndFolders) {
+      super(resourceDirectoryOrFile, resourceFilesAndFolders, ResourceNamespace.RES_AUTO);
+    }
+
+    @Override
+    protected boolean loadIdsFromRTxt() {
+      if (myZipFile == null) {
+        Path rDotTxt = myResourceDirectoryOrFile.resolveSibling(FN_RESOURCE_TEXT);
+        if (Files.exists(rDotTxt)) {
+          try {
+            SymbolTable symbolTable = SymbolIo.readFromAaptNoValues(rDotTxt.toFile(), null);
+            myRTxtIds = computeIds(symbolTable);
+            return true;
+          }
+          catch (Exception e) {
+            ProgressManagerAdapter.throwIfCancellation(e);
+            LOG.warn("Failed to load id resources from " + rDotTxt, e);
+          }
+        }
+      }
+      else {
+        ZipEntry zipEntry = myZipFile.getEntry(FN_RESOURCE_TEXT);
+        if (zipEntry != null) {
+          try (BufferedReader reader = new BufferedReader(new InputStreamReader(myZipFile.getInputStream(zipEntry), UTF_8))) {
+            SymbolTable symbolTable = SymbolIo.readFromAaptNoValues(reader, FN_RESOURCE_TEXT + " in " + myResourceDirectoryOrFile, null);
+            myRTxtIds = computeIds(symbolTable);
+            return true;
+          }
+          catch (Exception e) {
+            ProgressManagerAdapter.throwIfCancellation(e);
+            LOG.warn("Failed to load id resources from " + FN_RESOURCE_TEXT + " in " + myResourceDirectoryOrFile, e);
+          }
+        }
+        return false;
+      }
+      return false;
+    }
+
+    @Override
+    protected void finishLoading(@NonNull AarSourceResourceRepository repository) {
+      super.finishLoading(repository);
+      createResourcesForRTxtIds(repository);
+    }
+
+    /**
+     * Creates ID resources for the ID names in the R.txt file.
+     */
+    private void createResourcesForRTxtIds(@NonNull AarSourceResourceRepository repository) {
+      if (!myRTxtIds.isEmpty()) {
+        RepositoryConfiguration configuration = getConfiguration(repository, ResourceItem.DEFAULT_CONFIGURATION);
+        ResourceSourceFile sourceFile = new ResourceSourceFileImpl(null, configuration);
+        for (String name : myRTxtIds) {
+          addIdResourceItem(name, sourceFile);
+        }
+        addValueFileResources();
+      }
+    }
+
+    private static Set<String> computeIds(@NonNull SymbolTable symbolTable) {
+      return symbolTable.getSymbols()
+        .row(ResourceType.ID)
+        .values()
+        .stream()
+        .map(Symbol::getCanonicalName)
+        .collect(Collectors.toSet());
+    }
+
+    @Override
+    protected void loadPublicResourceNames() {
+      if (myZipFile == null) {
+        Path file = myResourceDirectoryOrFile.resolveSibling(FN_PUBLIC_TXT);
+        try (BufferedReader reader = Files.newBufferedReader(file)) {
+          readPublicResourceNames(reader);
+        }
+        catch (NoSuchFileException e) {
+          myDefaultVisibility = ResourceVisibility.PUBLIC; // The "public.txt" file does not exist - myDefaultVisibility will be PUBLIC.
+        }
+        catch (IOException e) {
+          // Failure to load public resource names is not considered fatal.
+          LOG.warn("Error reading " + file, e);
+        }
+      } else {
+        ZipEntry zipEntry = myZipFile.getEntry(FN_PUBLIC_TXT);
+        if (zipEntry == null) {
+          myDefaultVisibility = ResourceVisibility.PUBLIC; // The "public.txt" file does not exist - myDefaultVisibility will be PUBLIC.
+        }
+        else {
+          try (BufferedReader reader = new BufferedReader(new InputStreamReader(myZipFile.getInputStream(zipEntry), UTF_8))) {
+            readPublicResourceNames(reader);
+          }
+          catch (IOException e) {
+            // Failure to load public resource names is not considered fatal.
+            LOG.warn("Error reading " + FN_PUBLIC_TXT + " from " + myResourceDirectoryOrFile, e);
+          }
+        }
+      }
+    }
+
+    @Override
+    protected void addResourceItem(@NonNull BasicResourceItem item, @NonNull AarSourceResourceRepository repository) {
+      repository.addResourceItem(item);
+    }
+
+    private void readPublicResourceNames(@NonNull BufferedReader reader) throws IOException {
+      String line;
+      while ((line = reader.readLine()) != null) {
+        // Lines in public.txt have the following format: <resource_type> <resource_name>
+        line = line.trim();
+        int delimiterPos = line.indexOf(' ');
+        if (delimiterPos > 0 && delimiterPos + 1 < line.length()) {
+          ResourceType type = ResourceType.fromXmlTagName(line.substring(0, delimiterPos));
+          if (type != null) {
+            String name = line.substring(delimiterPos + 1);
+            addPublicResourceName(type, name);
+          }
+        }
+      }
+    }
+  }
+}
