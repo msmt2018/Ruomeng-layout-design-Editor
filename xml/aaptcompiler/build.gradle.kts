@@ -44,14 +44,13 @@ protobuf {
 
 androidComponents {
     onVariants(selector().all()) { variant ->
-        protobuf.generateProtoTasks.ofVariant(variant.name).configureEach {
-            val protoTaskProvider = tasks.named(
-                name,
-                com.google.protobuf.gradle.GenerateProtoTask::class.java
-            )
-            variant.sources.java?.addGeneratedSourceDirectory(protoTaskProvider) {
-                it.outputBaseDirProperty
-            }
+        val protoTask = protobuf.generateProtoTasks.ofVariant(variant.name).single()
+        val protoTaskProvider = tasks.named(
+            protoTask.name,
+            com.google.protobuf.gradle.GenerateProtoTask::class.java
+        )
+        variant.sources.java?.addGeneratedSourceDirectory(protoTaskProvider) {
+            it.outputBaseDirProperty
         }
     }
 }
