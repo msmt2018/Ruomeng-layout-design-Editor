@@ -4,12 +4,15 @@ on:
   push:
     branches:
       - main
-      - 'build/gradle-foundation'
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: android-build-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   assemble:
