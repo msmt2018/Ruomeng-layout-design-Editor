@@ -77,6 +77,13 @@ jobs:
           ./gradlew --version
           ./gradlew :xml-psi-codegen:generateXmlLexerSources :app:assembleDebug --stacktrace
 
+      - name: Upload generated XML lexer sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruomeng-xml-lexer-sources
+          path: xml-psi-codegen/build/generated/sources/xml-psi-lexer/
+          if-no-files-found: error
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
