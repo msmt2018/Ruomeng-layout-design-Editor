@@ -1,0 +1,142 @@
+/*
+ * Copyright (C) 2021 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.tools.idea.uibuilder.editor
+
+import com.android.resources.ResourceFolderType
+import com.android.tools.idea.common.error.IssuePanelService
+import com.android.tools.idea.common.error.IssueProviderListener
+import com.android.tools.idea.res.isInResourceSubdirectory
+import com.intellij.analysis.problemsView.toolWindow.ProblemsView
+import com.intellij.codeInsight.daemon.impl.ErrorStripeUpdateManager
+import com.intellij.codeInsight.daemon.impl.SeverityRegistrar
+import com.intellij.codeInsight.daemon.impl.TrafficLightRenderer
+import com.intellij.codeInsight.daemon.impl.TrafficLightRendererContributor
+import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.editor.ex.EditorMarkupModel
+import com.intellij.openapi.editor.markup.AnalyzerStatus
+import com.intellij.openapi.editor.markup.StatusItem
+import com.intellij.openapi.editor.markup.UIController
+import com.intellij.psi.PsiFile
+import com.intellij.spellchecker.SpellCheckerSeveritiesProvider
+import icons.StudioIcons
+
+private val SEVERITY_TO_ICON =
+  mapOf(
+    Pair(SpellCheckerSeveritiesProvider.TYPO, StudioIcons.Common.TYPO_STACK),
+    Pair(HighlightSeverity.WEAK_WARNING, StudioIcons.Common.WEAK_WARNING_STACK),
+    Pair(HighlightSeverity.WARNING, StudioIcons.Common.WARNING_STACK),
+    Pair(HighlightSeverity.ERROR, StudioIcons.Common.ERROR_STACK),
+  )
+
+/**
+ * Custom [TrafficLightRenderer] to be used by resource files. It shows the number of errors, warnings... displayed in the Design Tools tab
+ * of the error panel if there are Visual Lint issues.
+ */
+class ResourceFileTrafficLightRender(file: PsiFile, editor: Editor) : TrafficLightRenderer(file.project, editor) {
+  private val severities = SeverityRegistrar.getSeverityRegistrar(project).allSeverities
+  override val errorCounts = IntArray(severities.size)
+
+  init {
+    val messageBusConnection = project.messageBus.connect(this)
+    messageBusConnection.subscribe(
+      IssueProviderListener.TOPIC,
+      IssueProviderListener { _, _ ->
+        if (!project.isDisposed) {
+          ErrorStripeUpdateManager.getInstance(project).launchRepaintErrorStripePanel(editor, file)
+        }
+      },
+    )
+  }
+
+  override fun refresh(editorMarkupModel: EditorMarkupModel) {
+    super.refresh(editorMarkupModel)
+    errorCounts.fill(0)
+    val issues = IssuePanelService.getInstance(project).getSharedPanelIssues()
+    issues.forEach {
+      val index = severities.indexOf(it.severity)
+      if (index > -1) {
+        errorCounts[index]++
+      }
+    }
+  }
+
+  override fun getStatus(): AnalyzerStatus {
+    val status = super.getStatus()
+    val nonZeroSeverities =
+      errorCounts.indices
+        .reversed()
+        .filterNot { errorCounts[it] == 0 }
+        .map { SeverityRegistrar.getSeverityRegistrar(project).getSeverityByIndex(it) }
+    val items = mutableListOf<StatusItem>()
+    val currentItems = status.expandedStatus
+    if (currentItems.size != nonZeroSeverities.size) {
+      return status
+    }
+    for (index in currentItems.indices) {
+      val item = currentItems[index]
+      val icon = SEVERITY_TO_ICON[nonZeroSeverities[index]] ?: item.icon
+      items.add(StatusItem(item.text, icon, item.detailsText))
+    }
+    status.withExpandedStatus(items)
+    return status
+  }
+
+  override fun createUIController(): UIController {
+    return ResourceFileUIController()
+  }
+
+  private inner class ResourceFileUIController : DefaultUIController() {
+    override fun toggleProblemsView() {
+      val issuePanelService = IssuePanelService.getInstance(project)
+      if (issuePanelService.isIssuePanelVisible()) {
+        ProblemsView.getToolWindow(project)?.hide()
+      } else {
+        issuePanelService.showSharedIssuePanel()
+      }
+    }
+  }
+}
+
+class ResourceFileTrafficLightRendererContributor : TrafficLightRendererContributor {
+  override fun createRenderer(editor: Editor, file: PsiFile?): TrafficLightRenderer? {
+    // Use this customized renderer only for resource files, returning null means that the default
+    // renderer will be used.
+    if (editor.isDisposed || file == null) return null
+    val isResourceFile =
+      ReadAction.nonBlocking<Boolean> {
+          if (editor.isDisposed || !file.isValid) return@nonBlocking false
+          val project = file.project
+          if (project.isDisposed) return@nonBlocking false
+          val originalFile = file.originalFile
+          if (!originalFile.isValid) return@nonBlocking false
+          val virtualFile = originalFile.virtualFile
+          if (!generateSequence(virtualFile) { it.parent }.all { it.isValid }) {
+            return@nonBlocking false
+          }
+          val containingDirName = virtualFile?.parent?.name ?: originalFile.containingDirectory?.name ?: return@nonBlocking false
+          if (ResourceFolderType.getFolderType(containingDirName) == null) return@nonBlocking false
+          isInResourceSubdirectory(file)
+        }
+        .executeSynchronously()
+    if (!isResourceFile) return null
+    return ReadAction.compute<TrafficLightRenderer?, RuntimeException> {
+      if (editor.isDisposed || !file.isValid || file.project.isDisposed) return@compute null
+      ResourceFileTrafficLightRender(file, editor)
+    }
+  }
+}

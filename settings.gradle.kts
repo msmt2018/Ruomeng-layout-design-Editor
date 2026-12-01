@@ -19,4 +19,8 @@ dependencyResolutionManagement {
 includeBuild("build-logic")
 
 rootProject.name = "Ruomeng-layout-design-Editor"
-include(":app", ":xml-psi-codegen", ":layoutlib-api", ":androidfw", ":xml-syntax")
+
+include(
+":app"
+
+)
