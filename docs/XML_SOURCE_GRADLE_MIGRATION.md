@@ -10,7 +10,7 @@ build files are added alongside them.
 
 ## Gradle modules
 
-The following 21 source modules are included as independent JVM Gradle projects:
+The following 26 source modules are included as independent JVM Gradle projects:
 
 - `:source:xml:dom-impl`
 - `:source:xml:dom-openapi`
@@ -33,6 +33,11 @@ The following 21 source modules are included as independent JVM Gradle projects:
 - `:source:xml:xml-syntax`
 - `:source:xml:xml-ui-common`
 - `:source:xml:xmlbeans`
+- `:source:xml:emmet:backend`
+- `:source:xml:emmet:frontend`
+- `:source:xml:emmet:shared`
+- `:source:xml:langInjection:xpath`
+- `:source:xml:relaxng:lib`
 
 Each module uses its original `src/` and `gen/` source roots and its original
 `resources/` directory. Modules target Java 17 bytecode with a JDK 21 toolchain.

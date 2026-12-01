@@ -34,5 +34,10 @@ include(
     ":source:xml:xml-structure-view-impl",
     ":source:xml:xml-syntax",
     ":source:xml:xml-ui-common",
-    ":source:xml:xmlbeans"
+    ":source:xml:xmlbeans",
+    ":source:xml:emmet:backend",
+    ":source:xml:emmet:frontend",
+    ":source:xml:emmet:shared",
+    ":source:xml:langInjection:xpath",
+    ":source:xml:relaxng:lib"
 )

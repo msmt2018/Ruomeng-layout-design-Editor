@@ -47,6 +47,7 @@ dependencies {
     api(project(":source:xml:dom-impl"))
     api(project(":source:xml:xml-analysis-api"))
     api(project(":source:xml:xml-analysis-impl"))
+    api(project(":source:xml:relaxng:lib"))
 }
 
 tasks.withType<JavaCompile>().configureEach { options.release.set(17) }
