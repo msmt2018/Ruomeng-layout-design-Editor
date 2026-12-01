@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
 import com.zerostudio.idea.designer.core.geometry.PointD
 import com.zerostudio.idea.designer.core.geometry.ViewportTransform
 import com.zerostudio.idea.designer.designer.interaction.InteractionAction
@@ -76,6 +78,22 @@ fun DesignerSurface(
     val currentActionCallback by rememberUpdatedState(onInteractionAction)
     val selectedColor = MaterialTheme.colorScheme.primary
     val hoverColor = MaterialTheme.colorScheme.tertiary
+    var surfaceSize by remember { mutableStateOf(IntSize.Zero) }
+    val fitScale = if (frame != null && surfaceSize.width > 0 && surfaceSize.height > 0) {
+        minOf(
+            surfaceSize.width.toFloat() / frame.widthPx,
+            surfaceSize.height.toFloat() / frame.heightPx
+        ).coerceAtLeast(0.0001f)
+    } else {
+        1f
+    }
+    val fitLeft = if (frame != null) (surfaceSize.width - frame.widthPx * fitScale) / 2f else 0f
+    val fitTop = if (frame != null) (surfaceSize.height - frame.heightPx * fitScale) / 2f else 0f
+
+    fun Offset.toHandlerPointD() = PointD(
+        x = ((x - fitLeft) / fitScale).toDouble(),
+        y = ((y - fitTop) / fitScale).toDouble()
+    )
 
     LaunchedEffect(interactionHandler, scene) {
         if (interactionHandler != null && scene != null) {
@@ -98,8 +116,9 @@ fun DesignerSurface(
 
     Box(
         modifier = modifier
+            .onSizeChanged { surfaceSize = it }
             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-            .pointerInput(interactionHandler) {
+            .pointerInput(interactionHandler, fitScale, fitLeft, fitTop) {
                 val handler = interactionHandler ?: return@pointerInput
                 var activePointerId: Int? = null
                 var multiTouch = false
@@ -113,9 +132,9 @@ fun DesignerSurface(
                                 if (change != null) {
                                     currentDispatch(
                                         SurfaceInput.Scroll(
-                                            position = change.position.toPointD(),
-                                            deltaX = change.scrollDelta.x.toDouble(),
-                                            deltaY = change.scrollDelta.y.toDouble()
+                                            position = change.position.toHandlerPointD(),
+                                            deltaX = (change.scrollDelta.x / fitScale).toDouble(),
+                                            deltaY = (change.scrollDelta.y / fitScale).toDouble()
                                         )
                                     )
                                     change.consume()
@@ -132,7 +151,7 @@ fun DesignerSurface(
                                         }
                                         currentDispatch(
                                             SurfaceInput.Cancel(
-                                                position = activeChange?.position.toPointD() ?: PointD(0.0, 0.0),
+                                                position = activeChange?.position.toHandlerPointD() ?: PointD(0.0, 0.0),
                                                 pointerId = pointerId
                                             )
                                         )
@@ -149,7 +168,7 @@ fun DesignerSurface(
                                     val factor = currentSpan / previousSpan
                                     if (factor.isFinite() && factor > 0f) {
                                         currentDispatch(
-                                            SurfaceInput.Zoom(currentCentroid.toPointD(), factor.toDouble())
+                                            SurfaceInput.Zoom(currentCentroid.toHandlerPointD(), factor.toDouble())
                                         )
                                     }
                                 }
@@ -160,8 +179,8 @@ fun DesignerSurface(
                                     currentDispatch(
                                         SurfaceInput.Scroll(
                                             position = currentCentroid.toPointD(),
-                                            deltaX = -deltaX.toDouble(),
-                                            deltaY = -deltaY.toDouble()
+                                            deltaX = -(deltaX / fitScale).toDouble(),
+                                            deltaY = -(deltaY / fitScale).toDouble()
                                         )
                                     )
                                 }
@@ -184,17 +203,17 @@ fun DesignerSurface(
                                     change.pressed && !change.previousPressed -> {
                                         activePointerId = pointerId
                                         currentDispatch(
-                                            SurfaceInput.Down(change.position.toPointD(), pointerId)
+                                            SurfaceInput.Down(change.position.toHandlerPointD(), pointerId)
                                         )
                                     }
                                     change.pressed && change.positionChanged() -> {
                                         currentDispatch(
-                                            SurfaceInput.Move(change.position.toPointD(), pointerId)
+                                            SurfaceInput.Move(change.position.toHandlerPointD(), pointerId)
                                         )
                                     }
                                     !change.pressed && change.previousPressed -> {
                                         currentDispatch(
-                                            SurfaceInput.Up(change.position.toPointD(), pointerId)
+                                            SurfaceInput.Up(change.position.toHandlerPointD(), pointerId)
                                         )
                                         if (activePointerId == pointerId) activePointerId = null
                                     }
@@ -215,11 +234,11 @@ fun DesignerSurface(
             val snapshot = interaction
             val currentScene = snapshot?.scene ?: scene
             val transform = snapshot?.viewport ?: ViewportTransform()
-            val zoom = transform.scale.toFloat().coerceAtLeast(0.0001f)
+            val zoom = (fitScale * transform.scale.toFloat()).coerceAtLeast(0.0001f)
 
             translate(
-                left = transform.translateX.toFloat(),
-                top = transform.translateY.toFloat()
+                left = fitLeft + transform.translateX.toFloat() * fitScale,
+                top = fitTop + transform.translateY.toFloat() * fitScale
             ) {
                 drawScale(zoom, zoom, pivot = Offset.Zero) {
                     image?.let { drawImage(it) }
