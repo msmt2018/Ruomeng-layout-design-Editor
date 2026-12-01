@@ -21,7 +21,7 @@ jobs:
         with:
           # Do not rely on the synthetic pull/merge ref: it can disappear when the PR head advances.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
