@@ -22,8 +22,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # Do not rely on the synthetic pull/merge ref: it can disappear when the PR head advances.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Use the source branch, not the synthetic pull/merge ref or a 64-character SHA.
+          # checkout v4 interprets SHA-256 object IDs as ref names rather than commit IDs.
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           fetch-depth: 1
           sparse-checkout: |
             app
