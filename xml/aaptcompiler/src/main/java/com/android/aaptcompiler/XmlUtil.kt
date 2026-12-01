@@ -11,7 +11,7 @@ import javax.xml.stream.events.StartElement
 //
 // The module packages Woodstox as its Android StAX provider. Resolve it through service loading,
 // then harden the factory to prevent DTD and external entity resolution.
-internal val xmlInputFactory = XmlUtils.harden(XMLInputFactory.newFactory())
+internal val xmlInputFactory = XmlUtils.harden(XMLInputFactory.newInstance())
 
 const val SCHEMA_PUBLIC_PREFIX = SdkConstants.URI_PREFIX
 const val SCHEMA_PRIVATE_PREFIX = "http://schemas.android.com/apk/prv/res/"
