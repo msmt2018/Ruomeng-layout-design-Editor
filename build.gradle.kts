@@ -39,7 +39,14 @@ val apiModuleDependencies = mapOf(
     ":layoutlib:api" to listOf(":core:common"),
     ":designer:scene" to listOf(":core:geometry", ":layoutlib:api"),
     ":designer:interaction" to listOf(":core:geometry"),
-    ":designer:surface" to listOf(":layoutlib:api")
+    ":designer:surface" to listOf(":layoutlib:api"),
+    ":editor:xml" to listOf(
+        ":core:common",
+        ":core:xml:document",
+        ":core:xml:parser",
+        ":core:xml:model",
+        ":core:transaction"
+    )
 )
 
 val moduleDependencies = mapOf(
@@ -55,7 +62,7 @@ val moduleDependencies = mapOf(
     ":designer:scene" to listOf(":core:geometry", ":core:xml:model", ":layoutlib:api"),
     ":designer:interaction" to listOf(":core:geometry", ":core:xml:model", ":core:transaction", ":designer:scene"),
     ":designer:surface" to listOf(":designer:scene", ":designer:interaction", ":layoutlib:api", ":platform:graphics"),
-    ":editor:xml" to listOf(":core:xml:document", ":core:xml:parser", ":core:xml:model", ":core:transaction", ":platform:android"),
+    ":editor:xml" to listOf(":platform:android"),
     ":ui:editor" to listOf(":designer:surface", ":editor:xml", ":ui:theme", ":core:xml:model"),
     ":app" to listOf(":ui:editor", ":ui:theme")
 )
@@ -133,6 +140,9 @@ subprojects {
             dependencies.add("implementation", catalog.findLibrary("kotlinx-coroutines-core").get())
             dependencies.add("testImplementation", catalog.findLibrary("kotlinx-coroutines-test").get())
             dependencies.add("testImplementation", catalog.findLibrary("junit").get())
+        }
+        if (path == ":editor:xml") {
+            dependencies.add("api", catalog.findLibrary("kotlinx-coroutines-core").get())
         }
         if (path in composeModules) {
             dependencies.add("implementation", dependencies.platform(catalog.findLibrary("androidx-compose-bom").get()))
