@@ -63,6 +63,8 @@ JFlex generates lexer implementations; it does not itself generate an AST. XML p
 
 Detailed XML source counts, Bazel dependency edges, and the staged PSI migration order are recorded in [XML PSI migration dependency map](docs/migration/xml-psi-dependency-map.md).
 
+The AAPT compiler's non-obvious prerequisites (`aapt2-proto`, `common`, and `layoutlib-api`) are documented in [AAPT compiler dependency map](docs/migration/aaptcompiler-dependency-map.md).
+
 ## Migration constraints
 
 - Original Android Studio source trees are kept read-only; migrated modules are copied into the repository root before Android Gradle conversion.
