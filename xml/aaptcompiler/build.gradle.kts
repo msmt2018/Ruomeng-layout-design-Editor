@@ -37,11 +37,15 @@ dependencies {
  * Keep the checked-in AAPT2 schemas as the source of truth. The import root is
  * src/main/proto-schemas, matching the framework-relative import statements.
  */
-android.sourceSets.getByName("main").proto.srcDir("src/main/proto-schemas")
+android.sourceSets.getByName("main").extensions.configure<org.gradle.api.file.SourceDirectorySet>("proto") {
+    srcDir("src/main/proto-schemas")
+}
+
+val protobufRuntimeVersion = libs.versions.protobuf.get()
 
 protobuf {
     protoc {
-        artifact = "com.google.protobuf:protoc:${libs.versions.protobuf.get()}"
+        artifact = "com.google.protobuf:protoc:$protobufRuntimeVersion"
     }
 
     generateProtoTasks {
