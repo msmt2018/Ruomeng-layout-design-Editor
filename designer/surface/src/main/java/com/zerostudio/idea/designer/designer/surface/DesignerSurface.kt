@@ -121,7 +121,7 @@ fun DesignerSurface(
             .onSizeChanged { surfaceSize = it }
             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
             .pointerInput(interactionHandler, fitScale, fitLeft, fitTop) {
-                val handler = interactionHandler ?: return@pointerInput
+                if (interactionHandler == null) return@pointerInput
                 var activePointerId: Int? = null
                 var multiTouch = false
 
@@ -226,7 +226,7 @@ fun DesignerSurface(
                     }
                 } finally {
                     activePointerId?.let { pointerId ->
-                        handler.dispatch(SurfaceInput.Cancel(PointD(0.0, 0.0), pointerId))
+                        currentDispatch(SurfaceInput.Cancel(PointD(0.0, 0.0), pointerId))
                     }
                 }
             },
