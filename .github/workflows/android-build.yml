@@ -78,7 +78,23 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --version
-          ./gradlew --configure-on-demand :aaptcompiler:assembleDebug :xml-parser:assembleDebug --stacktrace
+          # Maven Central occasionally rate-limits parallel artifact downloads (HTTP 429).
+          # Retry only that transient failure; fail immediately for source/configuration errors.
+          for attempt in 1 2 3; do
+            if ./gradlew --max-workers=2 --configure-on-demand :aaptcompiler:assembleDebug :xml-parser:assembleDebug --stacktrace > gradle-build.log 2>&1; then
+              cat gradle-build.log
+              exit 0
+            fi
+
+            status=$?
+            cat gradle-build.log
+            if ! grep -q "status code 429" gradle-build.log || [ "$attempt" -eq 3 ]; then
+              exit "$status"
+            fi
+
+            echo "Maven Central returned HTTP 429; retrying Gradle build (attempt $((attempt + 1))/3)."
+            sleep $((attempt * 20))
+          done
 
       - name: Upload AAPT Compiler and XML Parser AARs
         uses: actions/upload-artifact@v4
