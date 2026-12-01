@@ -23,6 +23,8 @@ rootProject.name = "Ruomeng-layout-design-Editor"
 include(
     ":app",
     ":aaptcompiler",
+    ":xml-syntax",
 )
 
 project(":aaptcompiler").projectDir = file("xml/aaptcompiler")
+project(":xml-syntax").projectDir = file("xml/xml-syntax")

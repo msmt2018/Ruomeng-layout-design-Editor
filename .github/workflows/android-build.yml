@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   assemble:
-    name: Build AAPT compiler Android Library
+    name: Build XML Syntax Android Library
     runs-on: ubuntu-latest
     steps:
       - name: Configure Git SHA-256 object format
@@ -36,6 +36,7 @@ jobs:
             build-logic
             gradle
             xml/aaptcompiler
+            xml/xml-syntax
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -71,15 +72,15 @@ jobs:
         with:
           gradle-version: '9.7.0'
 
-      - name: Compile AAPT compiler Android Library
+      - name: Compile XML Syntax Android Library
         run: |
           chmod +x ./gradlew
           ./gradlew --version
-          ./gradlew --configure-on-demand :aaptcompiler:assembleDebug --stacktrace
+          ./gradlew --configure-on-demand  :xml-syntax:assembleDebug --stacktrace
 
-      - name: Upload AAPT compiler AAR
+      - name: Upload XML Syntax AAR
         uses: actions/upload-artifact@v4
         with:
-          name: ruomeng-aaptcompiler-debug-aar
-          path: xml/aaptcompiler/build/outputs/aar/aaptcompiler-debug.aar
+          name: ruomeng-xml-syntax-debug-aar
+          path: xml/xml-syntax/build/outputs/aar/xml-syntax-debug.aar
           if-no-files-found: error
