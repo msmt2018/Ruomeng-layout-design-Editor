@@ -81,7 +81,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ruomeng-xml-lexer-sources
-          path: xml-psi-codegen/build/generated/sources/xml-psi-lexer/
+          path: xml-psi-codegen/build/generated/sources/
           if-no-files-found: error
 
       - name: Upload debug APK
