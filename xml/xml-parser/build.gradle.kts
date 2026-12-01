@@ -26,7 +26,7 @@ dependencies {
     api(libs.intellij.platform.util)
     api(libs.intellij.platform.util.base)
     api(libs.intellij.platform.util.multiplatform)
-    api(libs.intellij.platform.editor.ui.api)
+    api(libs.intellij.platform.editor.ui)
     api(libs.intellij.platform.syntax)
     api(libs.intellij.platform.syntax.psi)
     api(libs.intellij.platform.syntax.util)
