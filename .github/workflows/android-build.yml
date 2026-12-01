@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   assemble:
-    name: Build AAPT Compiler Android Library
+    name: Build AAPT Compiler and XML Parser Android Libraries
     runs-on: ubuntu-latest
     steps:
       - name: Configure Git SHA-256 object format
@@ -38,6 +38,7 @@ jobs:
             gradle
             xml/aaptcompiler
             xml/xml-syntax
+            xml/xml-parser
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -73,15 +74,17 @@ jobs:
         with:
           gradle-version: '9.7.0'
 
-      - name: Compile AAPT Compiler Android Library
+      - name: Compile AAPT Compiler and XML Parser Android Libraries
         run: |
           chmod +x ./gradlew
           ./gradlew --version
-          ./gradlew --configure-on-demand  :aaptcompiler:assembleDebug --stacktrace
+          ./gradlew --configure-on-demand :aaptcompiler:assembleDebug :xml-parser:assembleDebug --stacktrace
 
-      - name: Upload AAPT Compiler AAR
+      - name: Upload AAPT Compiler and XML Parser AARs
         uses: actions/upload-artifact@v4
         with:
           name: ruomeng-aaptcompiler-debug-aar
-          path: xml/aaptcompiler/build/outputs/aar/aaptcompiler-debug.aar
+          path: |
+            xml/aaptcompiler/build/outputs/aar/aaptcompiler-debug.aar
+            xml/xml-parser/build/outputs/aar/xml-parser-debug.aar
           if-no-files-found: error
