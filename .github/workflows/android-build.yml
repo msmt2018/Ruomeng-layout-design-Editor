@@ -58,6 +58,11 @@ jobs:
           yes | sdkmanager --licenses
           sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
 
+      - name: Materialize and verify official Gradle Wrapper JAR
+        run: |
+          base64 --decode gradle/wrapper/gradle-wrapper.jar.base64 > gradle/wrapper/gradle-wrapper.jar
+          echo "7a9ce74cff467ca1bf60a4fcd9f05185acceda4d0f382434d393e17864262c5d  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check -
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
