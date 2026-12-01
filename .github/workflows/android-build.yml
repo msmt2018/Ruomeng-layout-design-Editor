@@ -71,7 +71,7 @@ jobs:
         with:
           gradle-version: '9.7.0'
 
-      - name: Generate upstream XML lexer sources and build debug APK
+      - name: Generate and verify XML lexer sources, then build debug APK
         run: |
           chmod +x ./gradlew
           ./gradlew --version
