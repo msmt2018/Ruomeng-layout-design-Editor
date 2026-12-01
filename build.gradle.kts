@@ -101,7 +101,9 @@ subprojects {
         if (path in composeModules) pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
         extensions.configure<LibraryExtension> {
             namespace = "com.zerostudio.idea.designer." + path.removePrefix(":").replace(':', '.')
-            compileSdk = 36
+            compileSdk {
+                version = release(37) { minorApiLevel = 1 }
+            }
             defaultConfig { minSdk = 26 }
             compileOptions {
                 sourceCompatibility = JavaVersion.VERSION_17
