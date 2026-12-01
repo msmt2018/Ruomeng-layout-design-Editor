@@ -7,7 +7,6 @@ android {
     namespace = "com.android.aaptcompiler"
 
     defaultConfig {
-        // java.nio.file is used by the resource compiler and is available from API 26.
         minSdk = 26
     }
 }
@@ -35,8 +34,6 @@ protobuf {
 
     generateProtoTasks {
         all().configureEach {
-            // Generate the complete Java message API used by AAPT compiler and
-            // Kotlin DSL wrappers from the same checked-in schemas.
             builtins {
                 create("java")
                 create("kotlin")
@@ -45,17 +42,15 @@ protobuf {
     }
 }
 
-// Register the Kotlin-generated files on each Android variant. The protobuf
-// plugin separately registers the generated Java sources.
 androidComponents {
     onVariants(selector().all()) { variant ->
-        protobuf.generateProtoTasks.ofVariant(variant.name).configureEach { protoTask ->
+        protobuf.generateProtoTasks.ofVariant(variant.name).configureEach {
             val protoTaskProvider = tasks.named(
-                protoTask.name,
+                name,
                 com.google.protobuf.gradle.GenerateProtoTask::class.java
             )
-            variant.sources.java?.addGeneratedSourceDirectory(protoTaskProvider) { task ->
-                task.outputBaseDirProperty
+            variant.sources.java?.addGeneratedSourceDirectory(protoTaskProvider) {
+                it.outputBaseDirProperty
             }
         }
     }
