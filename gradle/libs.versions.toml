@@ -9,8 +9,19 @@ espresso = "3.7.0"
 coroutines = "1.10.2"
 compile-sdk = "37"
 compile-sdk-minor = "1"
+android-tools = "32.3.1"
+android-ndk = "29.0.14206865"
+intellij-platform = "262.10968.92"
+kxml2 = "2.3.0"
+jetbrains-annotations = "26.0.2"
 
 [libraries]
+android-tools-annotations = { group = "com.android.tools", name = "annotations", version.ref = "android-tools" }
+android-tools-common = { group = "com.android.tools", name = "common", version.ref = "android-tools" }
+kxml2 = { group = "net.sf.kxml", name = "kxml2", version.ref = "kxml2" }
+jetbrains-annotations = { group = "org.jetbrains", name = "annotations", version.ref = "jetbrains-annotations" }
+intellij-platform-syntax = { group = "com.jetbrains.intellij.platform", name = "syntax", version.ref = "intellij-platform" }
+intellij-platform-syntax-util = { group = "com.jetbrains.intellij.platform", name = "syntax-util", version.ref = "intellij-platform" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }

@@ -1,0 +1,176 @@
+/*
+ * Copyright (C) 2013 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.sdklib;
+
+import static com.android.sdklib.SdkVersionInfo.HIGHEST_KNOWN_API;
+import static com.android.sdklib.SdkVersionInfo.HIGHEST_KNOWN_STABLE_API;
+import static com.android.sdklib.SdkVersionInfo.HIGHEST_SUPPORTED_API;
+import static com.android.sdklib.SdkVersionInfo.LOWEST_ACTIVE_API;
+import static com.android.sdklib.SdkVersionInfo.RECOMMENDED_MIN_SDK_VERSION;
+import static com.android.sdklib.SdkVersionInfo.camelCaseToUnderlines;
+import static com.android.sdklib.SdkVersionInfo.getApiByBuildCode;
+import static com.android.sdklib.SdkVersionInfo.getApiByPreviewName;
+import static com.android.sdklib.SdkVersionInfo.getBuildCode;
+import static com.android.sdklib.SdkVersionInfo.getCodeName;
+import static com.android.sdklib.SdkVersionInfo.getVersionString;
+import static com.android.sdklib.SdkVersionInfo.underlinesToCamelCase;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+public final class SdkVersionInfoTest {
+    @SuppressWarnings("ConstantConditions")
+    @Test
+    public void testValidRanges() {
+        assertTrue(1 < LOWEST_ACTIVE_API &&
+                   LOWEST_ACTIVE_API <= RECOMMENDED_MIN_SDK_VERSION &&
+                   RECOMMENDED_MIN_SDK_VERSION <= HIGHEST_KNOWN_STABLE_API &&
+                   HIGHEST_KNOWN_STABLE_API <= HIGHEST_KNOWN_API);
+    }
+
+    @Test
+    public void testHighestSupportedVersion() {
+        // Make sure we keep HIGHEST_SUPPORTED_API up to date along with the stable
+        // SDKs. We should at least supported the latest stable known API; at times,
+        // we'll also support the current preview image.
+        assertTrue(HIGHEST_SUPPORTED_API >= HIGHEST_KNOWN_STABLE_API);
+        assertTrue(HIGHEST_SUPPORTED_API <= HIGHEST_KNOWN_API);
+    }
+
+    @Test
+    public void testGetBuildCode() {
+        assertEquals("JELLY_BEAN", getBuildCode(16));
+    }
+
+    @Test
+    public void testGetApiByPreviewName() {
+        assertEquals(5, getApiByPreviewName("Eclair", false));
+        assertEquals(10, getApiByPreviewName("GINGERBREAD_MR1", false));
+        assertEquals(18, getApiByPreviewName("JellyBeanMR2", false));
+        assertEquals(21, getApiByPreviewName("Lollipop", false));
+        assertEquals(21, getApiByPreviewName("L", false));
+        assertEquals(21, getApiByPreviewName("Lollipop", false));
+        assertEquals(26, getApiByPreviewName("O", false));
+        assertEquals(26, getApiByPreviewName("Oreo", false));
+        assertEquals(28, getApiByPreviewName("P", false));
+        assertEquals(28, getApiByPreviewName("Pie", false));
+        assertEquals(29, getApiByPreviewName("Q", false));
+        assertEquals(30, getApiByPreviewName("R", true));
+        assertEquals(32, getApiByPreviewName("S_V2", true));
+        assertEquals(32, getApiByPreviewName("Sv2", true));
+
+        assertEquals(-1, getApiByPreviewName("UnknownName", false));
+        assertEquals(HIGHEST_KNOWN_API + 1, getApiByPreviewName("UnknownName", true));
+    }
+
+    @Test
+    public void testGetApiByBuildCode() {
+        assertEquals(7, getApiByBuildCode("ECLAIR_MR1", false));
+        assertEquals(16, getApiByBuildCode("JELLY_BEAN", false));
+        assertEquals(24, getApiByBuildCode("N", false));
+        assertEquals(26, getApiByBuildCode("O", false));
+        assertEquals(27, getApiByBuildCode("O_MR1", false));
+        assertEquals(28, getApiByBuildCode("P", true));
+        assertEquals(29, getApiByBuildCode("Q", true));
+        assertEquals(30, getApiByBuildCode("R", true));
+        assertEquals(32, getApiByBuildCode("S_V2", true));
+        assertEquals(33, getApiByBuildCode("TIRAMISU", true));
+        assertEquals(34, getApiByBuildCode("UPSIDE_DOWN_CAKE", true));
+        assertEquals(35, getApiByBuildCode("VANILLA_ICE_CREAM", true));
+        assertEquals(36, getApiByBuildCode("BAKLAVA", true));
+        assertEquals(37, getApiByBuildCode("CINNAMON_BUN", true));
+
+        for (int api = 1; api <= HIGHEST_KNOWN_API; api++) {
+            assertEquals(api, getApiByBuildCode(getBuildCode(api), false));
+        }
+
+        assertEquals(-1, getApiByBuildCode("K_SURPRISE_SURPRISE", false));
+        assertEquals(HIGHEST_KNOWN_API + 1, getApiByBuildCode("K_SURPRISE_SURPRISE", true));
+    }
+
+    @Test
+    public void testGetCodeName() {
+        assertNull(getCodeName(1));
+        assertNull(getCodeName(2));
+        assertEquals("Cupcake", getCodeName(3));
+        assertEquals("KitKat", getCodeName(19));
+        assertEquals("Lollipop", getCodeName(21));
+        assertEquals("Nougat", getCodeName(24));
+        assertEquals("Oreo", getCodeName(26));
+        assertEquals("Oreo", getCodeName(27));
+        assertEquals("Pie", getCodeName(28));
+        assertEquals("Q", getCodeName(29));
+        assertEquals("R", getCodeName(30));
+        assertEquals("S", getCodeName(31));
+        assertEquals("Sv2", getCodeName(32));
+        assertEquals("Tiramisu", getCodeName(33));
+        assertEquals("UpsideDownCake", getCodeName(34));
+        assertEquals("VanillaIceCream", getCodeName(35));
+        assertEquals("Baklava", getCodeName(36));
+        assertEquals("CinnamonBun", getCodeName(37));
+        assertNull(
+                "getCodeName for future versions should return null",
+                getCodeName(38)); // Deliberately hardcoded to ensure this test gets looked at when
+        // adding new codenames.
+
+        // make sure all known codenames are non-null
+        for (int i = 3; i <= HIGHEST_KNOWN_API; i++) {
+            assertNotNull(getCodeName(i));
+        }
+    }
+
+    @Test
+    public void testCamelCaseToUnderlines() {
+        assertEquals("", camelCaseToUnderlines(""));
+        assertEquals("foo", camelCaseToUnderlines("foo"));
+        assertEquals("foo", camelCaseToUnderlines("Foo"));
+        assertEquals("foo_bar", camelCaseToUnderlines("FooBar"));
+        assertEquals("test_xml", camelCaseToUnderlines("testXML"));
+        assertEquals("test_foo", camelCaseToUnderlines("testFoo"));
+        assertEquals("jelly_bean_mr2", camelCaseToUnderlines("JellyBeanMR2"));
+    }
+
+    @Test
+    public void testUnderlinesToCamelCase() {
+        assertEquals("", underlinesToCamelCase(""));
+        assertEquals("", underlinesToCamelCase("_"));
+        assertEquals("Foo", underlinesToCamelCase("foo"));
+        assertEquals("FooBar", underlinesToCamelCase("foo_bar"));
+        assertEquals("FooBar", underlinesToCamelCase("foo__bar"));
+        assertEquals("Foo", underlinesToCamelCase("foo_"));
+        assertEquals("JellyBeanMr2", underlinesToCamelCase("jelly_bean_mr2"));
+    }
+
+
+    @Test
+    public void testGetVersionString() {
+        // make sure all known versions are non-null
+        for (int i = 1; i <= HIGHEST_KNOWN_STABLE_API; i++) {
+            assertNotNull(getVersionString(i));
+        }
+    }
+
+    @Test
+    public void testAllNewStableApisBaseExtensionLevelDefined() {
+        // When new stable APIs are added, we need to add their base extension level.
+        for (int i = 33; i <= HIGHEST_KNOWN_STABLE_API; i++) {
+            assertTrue(AndroidVersion.getBaseExtensionLevel(new AndroidApiLevel(i)) > 0);
+        }
+    }
+}

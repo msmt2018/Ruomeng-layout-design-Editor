@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ruomeng Layout Designer</string>
+    <string name="foundation_title">Ruomeng Layout Designer</string>
+    <string name="foundation_message">Android Gradle and Compose foundation is ready.</string>
+</resources>
