@@ -56,13 +56,15 @@ val xmlJavaLexers = listOf(
     ),
 )
 
+val xmlSyntaxLexerIntermediate = layout.buildDirectory.dir("generated/intermediates/xml-syntax-lexer")
 val xmlSyntaxLexer = registerXmlLexer(
     taskName = "generateXmlSyntaxLexer",
     sourcePath = "xml-syntax/src/com/intellij/xml/syntax/lexer/_XmlLexer.flex",
     packageNameValue = "com.intellij.xml.syntax.lexer",
-    outputPath = "com/intellij/xml/syntax/lexer/__XmlLexer.kt",
+    outputPath = "com/intellij/xml/syntax/lexer/__XmlLexer.java",
 ).also {
     it.configure {
+        targetRootOutputDir.set(xmlSyntaxLexerIntermediate)
         skeleton.set(
             rootProject.layout.projectDirectory.file(
                 "build-logic/lexer/idea-flex-kotlin.skeleton"
@@ -71,7 +73,22 @@ val xmlSyntaxLexer = registerXmlLexer(
     }
 }
 
-val xmlKotlinLexers = listOf(xmlSyntaxLexer)
+val xmlSyntaxKotlinSource = tasks.register<Copy>("materializeXmlSyntaxKotlinLexer") {
+    group = "code generation"
+    description = "Place the Kotlin-skeleton lexer output at its .kt source path."
+    dependsOn(xmlSyntaxLexer)
+    from(
+        xmlSyntaxLexerIntermediate.map {
+            it.file("com/intellij/xml/syntax/lexer/__XmlLexer.java")
+        }
+    )
+    into(generatedLexerRoot.map {
+        it.dir("com/intellij/xml/syntax/lexer")
+    })
+    rename { "__XmlLexer.kt" }
+}
+
+val xmlKotlinLexers = listOf(xmlSyntaxKotlinSource)
 
 tasks.register("generateXmlJavaLexers") {
     group = "code generation"
