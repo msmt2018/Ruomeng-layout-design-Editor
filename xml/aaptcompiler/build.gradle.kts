@@ -12,12 +12,14 @@ android {
     }
 }
 
+val protobufVersion = libs.versions.protobuf.get()
+
 protobuf {
     // The five upstream AAPT2 schemas are already preserved in src/main/proto.
     // Generate their Java message classes here instead of depending on an absent
     // Bazel-only :aapt2-proto project.
     protoc {
-        artifact = "com.google.protobuf:protoc:${libs.versions.protobuf.get()}"
+        artifact = "com.google.protobuf:protoc:$protobufVersion"
     }
 }
 
