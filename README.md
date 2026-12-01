@@ -43,8 +43,10 @@ GitHub Actions runs the same APK assembly task on pushes and pull requests and p
 - Original Android Studio source trees are kept read-only; migrated modules are copied into the repository root before Android Gradle conversion.
 - Preserve upstream packages, class names, resource names, and core implementations.
 - Do not replace unported implementations with stubs or exclude core source to make a module compile.
-- Keep Layoutlib independent from IntelliJ Platform APIs; Android Runtime compatibility is a separate verification gate from Android Library compilation.
-- Validate each migrated module's plugin compatibility, Java/Kotlin sources, resources, and transitive dependencies.
+- Gradually isolate IntelliJ PSI, `VirtualFile`, and `Project` dependencies behind Android compatibility adapters or abstractions; do not fake their semantics.
+- Keep Layoutlib's independently runnable core free of IntelliJ Platform coupling.
+- Validate each migrated module's Android Gradle Plugin compatibility, Java/Kotlin sources, resources, and transitive dependencies.
+- Treat Layoutlib Android Runtime compatibility as a separate gate: explicitly investigate AWT/Swing, desktop JVM class loading, native libraries, and Android Framework integration. Android Library compilation alone is not proof of runtime compatibility.
 - Final acceptance requires building and inspecting an APK containing the migrated runtime path, not merely compiling individual library modules.
 
 ## Planned migration layers
