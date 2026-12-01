@@ -43,7 +43,11 @@ class TolerantXmlParser : XmlParser {
                     val close = source.indexOf("-->", cursor + 4)
                     cursor = if (close >= 0) close + 3 else source.length
                     append(NodeBuilder(XmlSyntaxKind.COMMENT, null, start).also { it.end = cursor })
-                    if (close < 0) diagnostic("Unterminated XML comment.", start, cursor)
+                    if (close < 0) {
+                        diagnostic("Unterminated XML comment.", start, cursor)
+                    } else if (source.substring(start + 4, close).contains("--")) {
+                        diagnostic("XML comments must not contain '--'.", start, cursor)
+                    }
                 }
 
                 source.startsWith("<![CDATA[", cursor) -> {
@@ -67,9 +71,10 @@ class TolerantXmlParser : XmlParser {
 
                 source.startsWithIgnoreCase("<!DOCTYPE", cursor) -> {
                     val start = cursor
-                    cursor = scanDeclaration(source, cursor + 9)
+                    val declaration = scanDeclaration(source, cursor + 9)
+                    cursor = declaration.endExclusive
                     append(NodeBuilder(XmlSyntaxKind.DOCTYPE, null, start).also { it.end = cursor })
-                    if (cursor == source.length && !source.substring(start).trimEnd().endsWith(">")) {
+                    if (!declaration.terminated) {
                         diagnostic("Unterminated DOCTYPE declaration.", start, cursor)
                     }
                 }
@@ -113,7 +118,8 @@ class TolerantXmlParser : XmlParser {
 
                 source.startsWith("<!", cursor) -> {
                     val start = cursor
-                    cursor = scanDeclaration(source, cursor + 2)
+                    val declaration = scanDeclaration(source, cursor + 2)
+                    cursor = declaration.endExclusive
                     append(NodeBuilder(XmlSyntaxKind.ERROR, null, start).also { it.end = cursor })
                     diagnostic("Unsupported or malformed XML declaration.", start, cursor)
                 }
@@ -135,6 +141,7 @@ class TolerantXmlParser : XmlParser {
                     append(element)
                     var selfClosing = false
                     var terminated = false
+                    val seenAttributes = mutableSetOf<String>()
 
                     while (cursor < source.length) {
                         while (cursor < source.length && source[cursor].isWhitespace()) cursor++
@@ -162,6 +169,9 @@ class TolerantXmlParser : XmlParser {
                             continue
                         }
                         val attributeName = source.substring(attributeNameStart, cursor)
+                        if (!seenAttributes.add(attributeName)) {
+                            diagnostic("Duplicate attribute '$attributeName' in <$name>.", attributeStart, cursor)
+                        }
                         while (cursor < source.length && source[cursor].isWhitespace()) cursor++
                         if (cursor >= source.length || source[cursor] != '=') {
                             element.children += NodeBuilder(
@@ -240,6 +250,7 @@ class TolerantXmlParser : XmlParser {
             diagnostic("Element <${unclosed.name}> is not closed.", unclosed.start, source.length)
         }
 
+        validateDocumentStructure(root, source, ::diagnostic)
         root.end = source.length
         return XmlParseResult(
             revision = snapshot.revision.value,
@@ -260,7 +271,7 @@ class TolerantXmlParser : XmlParser {
         return cursor
     }
 
-    private fun scanDeclaration(source: String, start: Int): Int {
+    private fun scanDeclaration(source: String, start: Int): DeclarationScan {
         var cursor = start
         var quote: Char? = null
         var subsetDepth = 0
@@ -273,13 +284,52 @@ class TolerantXmlParser : XmlParser {
                     '"', '\'' -> quote = char
                     '[' -> subsetDepth++
                     ']' -> if (subsetDepth > 0) subsetDepth--
-                    '>' -> if (subsetDepth == 0) return cursor + 1
+                    '>' -> if (subsetDepth == 0) return DeclarationScan(cursor + 1, terminated = true)
                 }
             }
             cursor++
         }
-        return cursor
+        return DeclarationScan(cursor, terminated = false)
     }
+
+    private fun validateDocumentStructure(
+        document: NodeBuilder,
+        source: String,
+        diagnostic: (String, Int, Int) -> Unit
+    ) {
+        var rootElementSeen = false
+        var doctypeSeen = false
+        for (child in document.children) {
+            when (child.kind) {
+                XmlSyntaxKind.ELEMENT -> {
+                    if (rootElementSeen) {
+                        diagnostic("An XML document may contain only one root element.", child.start, child.end)
+                    }
+                    rootElementSeen = true
+                }
+                XmlSyntaxKind.DOCTYPE -> {
+                    if (doctypeSeen) {
+                        diagnostic("An XML document may contain only one DOCTYPE declaration.", child.start, child.end)
+                    }
+                    if (rootElementSeen) {
+                        diagnostic("DOCTYPE declaration must appear before the root element.", child.start, child.end)
+                    }
+                    doctypeSeen = true
+                }
+                XmlSyntaxKind.TEXT -> {
+                    if (source.substring(child.start, child.end).any { !it.isWhitespace() }) {
+                        diagnostic("Non-whitespace text is not allowed outside the root element.", child.start, child.end)
+                    }
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    private data class DeclarationScan(
+        val endExclusive: Int,
+        val terminated: Boolean
+    )
 
 
     private fun String.startsWithIgnoreCase(prefix: String, startIndex: Int): Boolean =

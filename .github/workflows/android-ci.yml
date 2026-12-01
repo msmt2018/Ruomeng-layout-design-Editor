@@ -104,6 +104,10 @@ jobs:
 
       - name: Run Android Emulator instrumentation and launch smoke test
         uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          # GitHub-hosted Linux runners do not expose nested KVM acceleration.
+          # Android Emulator requires this opt-in before it will use the TCG CPU backend.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 36
           target: google_apis
