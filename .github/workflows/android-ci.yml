@@ -25,6 +25,24 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
+          filter: blob:none
+          sparse-checkout: |
+            .github
+            app
+            core
+            designer
+            editor
+            gradle
+            layoutlib
+            platform
+            ui
+            build.gradle.kts
+            settings.gradle.kts
+            gradle.properties
+            gradlew
+            gradlew.bat
+            README.md
+          sparse-checkout-cone-mode: false
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
