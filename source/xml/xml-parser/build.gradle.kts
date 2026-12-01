@@ -18,7 +18,7 @@ kotlin { compilerOptions.jvmTarget.set(JvmTarget.JVM_17) }
 
 sourceSets {
     named("main") {
-        java.setSrcDirs(listOf("src", "gen"))
+        java.setSrcDirs(listOf("src", "gen", layout.buildDirectory.dir("generated/sources/ats-lexer/main")))
         resources.setSrcDirs(listOf("resources"))
     }
     named("test") {
