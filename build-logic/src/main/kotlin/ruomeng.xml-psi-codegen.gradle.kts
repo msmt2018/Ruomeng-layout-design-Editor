@@ -56,39 +56,48 @@ val xmlJavaLexers = listOf(
     ),
 )
 
-val xmlSyntaxLexerIntermediate = layout.buildDirectory.dir("generated/intermediates/xml-syntax-lexer")
-val xmlSyntaxLexer = registerXmlLexer(
-    taskName = "generateXmlSyntaxLexer",
-    sourcePath = "xml-syntax/src/com/intellij/xml/syntax/lexer/_XmlLexer.flex",
-    packageNameValue = "com.intellij.xml.syntax.lexer",
-    outputPath = "com/intellij/xml/syntax/lexer/__XmlLexer.java",
-).also {
-    it.configure {
-        targetRootOutputDir.set(xmlSyntaxLexerIntermediate)
-        skeleton.set(
-            rootProject.layout.projectDirectory.file(
-                "build-logic/lexer/idea-flex-kotlin.skeleton"
-            )
-        )
+val kotlinFlexGenerator by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+
+dependencies {
+    add(kotlinFlexGenerator.name, "org.jetbrains.intellij.deps.jflex:jflex:1.10.18") {
+        isTransitive = false
     }
 }
 
-val xmlSyntaxKotlinSource = tasks.register<Copy>("materializeXmlSyntaxKotlinLexer") {
-    group = "code generation"
-    description = "Place the Kotlin-skeleton lexer output at its .kt source path."
-    dependsOn(xmlSyntaxLexer)
-    from(
-        xmlSyntaxLexerIntermediate.map {
-            it.file("com/intellij/xml/syntax/lexer/__XmlLexer.java")
-        }
-    )
-    into(generatedLexerRoot.map {
-        it.dir("com/intellij/xml/syntax/lexer")
-    })
-    rename { "__XmlLexer.kt" }
+val xmlSyntaxFlex = xmlSourceRoot.file(
+    "xml-syntax/src/com/intellij/xml/syntax/lexer/_XmlLexer.flex"
+)
+val kotlinFlexSkeleton = rootProject.layout.projectDirectory.file(
+    "build-logic/lexer/idea-flex-kotlin.skeleton"
+)
+val xmlSyntaxKotlinOutput = generatedLexerRoot.map {
+    it.file("com/intellij/xml/syntax/lexer/__XmlLexer.kt")
 }
 
-val xmlKotlinLexers = listOf(xmlSyntaxKotlinSource)
+val xmlSyntaxLexer = tasks.register<JavaExec>("generateXmlSyntaxLexer") {
+    group = "code generation"
+    description = "Generate the Kotlin XML syntax lexer using JFlex Kotlin output mode."
+    classpath = kotlinFlexGenerator
+    mainClass.set("jflex.Main")
+    args(
+        "--quiet",
+        xmlSyntaxFlex.asFile.absolutePath,
+        "-skel",
+        kotlinFlexSkeleton.asFile.absolutePath,
+        "-d",
+        generatedLexerRoot.get().asFile.absolutePath,
+        "--output-mode",
+        "kotlin",
+        "--nobak",
+    )
+    inputs.files(xmlSyntaxFlex, kotlinFlexSkeleton)
+    outputs.file(xmlSyntaxKotlinOutput)
+}
+
+val xmlKotlinLexers = listOf(xmlSyntaxLexer)
 
 tasks.register("generateXmlJavaLexers") {
     group = "code generation"
