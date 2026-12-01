@@ -154,7 +154,7 @@ fun DesignerSurface(
                                         }
                                         currentDispatch(
                                             SurfaceInput.Cancel(
-                                                position = activeChange?.position.toHandlerPointD() ?: PointD(0.0, 0.0),
+                                                position = activeChange?.position?.toHandlerPointD() ?: PointD(0.0, 0.0),
                                                 pointerId = pointerId
                                             )
                                         )
