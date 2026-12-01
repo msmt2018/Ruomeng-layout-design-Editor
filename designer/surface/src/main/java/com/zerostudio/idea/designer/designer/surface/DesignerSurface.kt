@@ -20,13 +20,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawImage
 import androidx.compose.ui.graphics.drawscope.scale as drawScale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.input.pointer.positionChanged
 import com.zerostudio.idea.designer.core.geometry.PointD
 import com.zerostudio.idea.designer.core.geometry.ViewportTransform
 import com.zerostudio.idea.designer.designer.interaction.InteractionAction
