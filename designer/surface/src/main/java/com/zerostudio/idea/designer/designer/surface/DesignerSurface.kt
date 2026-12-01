@@ -265,8 +265,6 @@ fun DesignerSurface(
     }
 }
 
-private fun Offset.toPointD() = PointD(x.toDouble(), y.toDouble())
-
 private fun List<PointerInputChange>.centroid(previous: Boolean): Offset {
     if (isEmpty()) return Offset.Zero
     val x = sumOf { if (previous) it.previousPosition.x.toDouble() else it.position.x.toDouble() }
