@@ -46,7 +46,7 @@ The `:xml-psi-codegen` module generates lexer source files from the original `so
 Run all XML lexer generators:
 
 ```bash
-./gradlew :xml-psi-codegen:generateXmlPsiSources
+./gradlew :xml-psi-codegen:generateXmlLexerSources
 ```
 
 Run only Java or Kotlin lexer generation:
@@ -56,7 +56,7 @@ Run only Java or Kotlin lexer generation:
 ./gradlew :xml-psi-codegen:generateXmlKotlinLexers
 ```
 
-Generated sources are written under `xml-psi-codegen/build/generated/sources/xml-psi-lexer/`. The initial set covers the XML, DTD, HTML, and HTML raw-text Java lexers from `source/xml/xml-parser`, plus the Kotlin XML syntax lexer from `source/xml/xml-syntax`.
+Generated sources are written under `xml-psi-codegen/build/generated/sources/xml-psi-lexer/`. The task generates the XML, DTD, HTML, and HTML raw-text Java lexers from `source/xml/xml-parser`, plus the Kotlin XML syntax lexer from `source/xml/xml-syntax`. The Kotlin task uses JetBrains' upstream `idea-flex-kotlin.skeleton` (Apache-2.0), preserved under `build-logic/lexer/` with its notice and license text.
 
 JFlex generates lexer implementations; it does not itself generate an AST. XML parser/PSI generation remains a separate stage. The upstream `source/xml` module currently contains these Flex specifications and checked-in generated lexer sources; this code-generation module regenerates the lexer outputs for the Android Gradle migration. Generated PSI must still be adapted to the Android-compatible PSI/runtime layer before it can be used in the APK.
 
