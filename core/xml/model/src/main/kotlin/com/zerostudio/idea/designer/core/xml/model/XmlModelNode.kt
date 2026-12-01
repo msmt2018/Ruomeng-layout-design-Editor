@@ -4,7 +4,9 @@ data class XmlModelNode(
     val stableId: String,
     val elementName: String,
     val attributes: List<XmlModelAttribute>,
-    val children: List<XmlModelNode>
+    val children: List<XmlModelNode>,
+    val sourceStart: Int = 0,
+    val sourceEndExclusive: Int = 0
 )
 
 data class XmlModelAttribute(

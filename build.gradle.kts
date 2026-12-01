@@ -46,7 +46,7 @@ val moduleDependencies = mapOf(
     ":core:geometry" to listOf(":core:common"),
     ":core:xml:document" to listOf(":core:common"),
     ":core:xml:parser" to listOf(":core:xml:document"),
-    ":core:xml:model" to listOf(":core:xml:document", ":core:geometry"),
+    ":core:xml:model" to listOf(":core:xml:document", ":core:geometry", ":core:xml:parser"),
     ":core:transaction" to listOf(":core:common", ":core:xml:document"),
     ":layoutlib:api" to listOf(":core:common", ":core:geometry", ":core:xml:document"),
     ":layoutlib:runtime" to listOf(":layoutlib:api", ":platform:android", ":platform:graphics"),
