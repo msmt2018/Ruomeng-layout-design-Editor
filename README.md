@@ -14,7 +14,7 @@ The repository is being prepared as an Android Gradle project using Kotlin DSL a
 | Kotlin | 2.4.21 |
 | Compile / Target SDK | 37 |
 
-The root project includes an isolated `build-logic` included build for Android application conventions. The initial `:app` module is intentionally a minimal Compose APK used to verify the toolchain and packaging path; it is not the migrated Designer implementation.
+The root project includes an isolated `build-logic` included build for Android application conventions. The initial `:app` module is intentionally a minimal Compose APK used to verify the toolchain and packaging path; it is not the migrated Designer implementation. The wrapper launchers materialize the official wrapper JAR from its base64 payload on first use and verify its SHA-256 before starting Gradle.
 
 ### Build a debug APK
 
