@@ -9,6 +9,6 @@ repositories {
 }
 
 dependencies {
-    implementation("com.android.tools.build:gradle:9.4.0")
+    implementation("com.android.tools.build:gradle:9.3.1")
     implementation("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:2.4.21")
 }
