@@ -33,6 +33,7 @@ jobs:
             app
             build-logic
             gradle
+            layoutlib-api
             xml/xml-parser/src/com/intellij/lexer
             xml/xml-syntax/src/com/intellij/xml/syntax/lexer
             xml-psi-codegen
@@ -75,13 +76,20 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --version
-          ./gradlew :xml-psi-codegen:verifyXmlLexerSources :app:assembleDebug --stacktrace
+          ./gradlew :xml-psi-codegen:verifyXmlLexerSources :layoutlib-api:assembleDebug :app:assembleDebug --stacktrace
 
       - name: Upload generated XML lexer sources
         uses: actions/upload-artifact@v4
         with:
           name: ruomeng-xml-lexer-sources
           path: xml-psi-codegen/build/generated/sources/
+          if-no-files-found: error
+
+      - name: Upload layoutlib-api AAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruomeng-layoutlib-api-aar
+          path: layoutlib-api/build/outputs/aar/layoutlib-api-debug.aar
           if-no-files-found: error
 
       - name: Upload debug APK
