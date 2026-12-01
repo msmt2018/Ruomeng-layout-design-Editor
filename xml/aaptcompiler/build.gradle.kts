@@ -1,3 +1,5 @@
+import com.google.protobuf.gradle.*
+
 plugins {
     id("ruomeng.android.library")
     alias(libs.plugins.protobuf)
@@ -18,6 +20,14 @@ protobuf {
     // Bazel-only :aapt2-proto project.
     protoc {
         artifact = "com.google.protobuf:protoc:4.31.1"
+    }
+
+    generateProtoTasks {
+        all().forEach { task ->
+            task.builtins {
+                id("java") {}
+            }
+        }
     }
 }
 
