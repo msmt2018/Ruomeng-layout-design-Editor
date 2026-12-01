@@ -1,0 +1,73 @@
+package com.zerostudio.idea.designer.core.xml.parser
+
+import com.zerostudio.idea.designer.core.common.DocumentRevision
+import com.zerostudio.idea.designer.core.xml.document.XmlDocumentSnapshot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TolerantXmlParserTest {
+    private val parser = TolerantXmlParser()
+
+    @Test
+    fun parsesNestedElementsAndAttributeSourceRanges() {
+        val source = """<LinearLayout android:orientation="vertical"><TextView android:text='Hello' /></LinearLayout>"""
+        val result = parser.parse(XmlDocumentSnapshot(DocumentRevision(4), source))
+        val document = result.rootNodes.single()
+
+        assertEquals(4L, result.revision)
+        assertEquals(XmlSyntaxKind.DOCUMENT, document.kind)
+        val root = document.children.single()
+        assertEquals("LinearLayout", root.name)
+        assertEquals(source.indexOf("<LinearLayout"), root.rangeStart)
+        assertEquals(source.length, root.rangeEndExclusive)
+        assertEquals(XmlSyntaxKind.ATTRIBUTE, root.children.first().kind)
+        assertEquals("android:orientation", root.children.first().name)
+        assertTrue(result.diagnostics.isEmpty())
+    }
+
+    @Test
+    fun keepsIncompleteEditorInputAndReportsUnclosedElements() {
+        val source = "<LinearLayout><TextView android:text=\"hello\""
+        val result = parser.parse(XmlDocumentSnapshot(DocumentRevision(2), source))
+        val document = result.rootNodes.single()
+
+        assertEquals(source.length, document.rangeEndExclusive)
+        assertEquals("LinearLayout", document.children.first().name)
+        assertTrue(result.diagnostics.any { it.message.contains("Unterminated start tag") })
+        assertTrue(result.diagnostics.any { it.message.contains("is not closed") })
+    }
+
+    @Test
+    fun reportsUnmatchedClosingTagsWithoutDiscardingFollowingNodes() {
+        val source = "<A></B><C/>"
+        val result = parser.parse(XmlDocumentSnapshot(DocumentRevision(1), source))
+        val children = result.rootNodes.single().children
+
+        assertEquals(XmlSyntaxKind.ELEMENT, children[0].kind)
+        assertEquals(XmlSyntaxKind.ERROR, children[1].kind)
+        assertEquals("C", children[2].name)
+        assertTrue(result.diagnostics.any { it.message.contains("no matching start tag") })
+    }
+
+    @Test
+    fun recognizesCommentsCdataAndProcessingInstructions() {
+        val source = "<?xml version=\"1.0\"?><!-- note --><root><![CDATA[a < b]]></root>"
+        val result = parser.parse(XmlDocumentSnapshot(DocumentRevision(0), source))
+        val children = result.rootNodes.single().children
+
+        assertEquals(XmlSyntaxKind.PROCESSING_INSTRUCTION, children[0].kind)
+        assertEquals(XmlSyntaxKind.COMMENT, children[1].kind)
+        assertEquals(XmlSyntaxKind.ELEMENT, children[2].kind)
+        assertEquals(XmlSyntaxKind.CDATA, children[2].children.single().kind)
+        assertTrue(result.diagnostics.isEmpty())
+    }
+
+    @Test
+    fun reportsUnterminatedComment() {
+        val source = "<root><!-- unfinished"
+        val result = parser.parse(XmlDocumentSnapshot(DocumentRevision(0), source))
+
+        assertTrue(result.diagnostics.any { it.message.contains("Unterminated XML comment") })
+    }
+}
