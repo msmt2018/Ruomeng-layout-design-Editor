@@ -4,7 +4,6 @@ import com.zerostudio.idea.designer.core.common.DocumentRevision
 import com.zerostudio.idea.designer.layoutlib.api.LayoutRenderEngine
 import com.zerostudio.idea.designer.layoutlib.api.RenderFrame
 import com.zerostudio.idea.designer.layoutlib.api.RenderRequest
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -41,7 +40,7 @@ class LayoutRenderCoordinatorTest {
         val engine = FakeRenderEngine()
         val coordinator = LayoutRenderCoordinator(
             engine = engine,
-            parentScope = backgroundScope,
+            parentScope = this,
             debounceMillis = 0L,
             renderDispatcher = StandardTestDispatcher(testScheduler)
         )
