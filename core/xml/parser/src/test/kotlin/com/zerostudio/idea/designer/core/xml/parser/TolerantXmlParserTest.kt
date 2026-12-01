@@ -44,9 +44,11 @@ class TolerantXmlParserTest {
         val result = parser.parse(XmlDocumentSnapshot(DocumentRevision(1), source))
         val children = result.rootNodes.single().children
 
-        assertEquals(XmlSyntaxKind.ELEMENT, children[0].kind)
-        assertEquals(XmlSyntaxKind.ERROR, children[1].kind)
-        assertEquals("C", children[2].name)
+        val unclosedParent = children.single()
+        assertEquals(XmlSyntaxKind.ELEMENT, unclosedParent.kind)
+        assertEquals("A", unclosedParent.name)
+        assertEquals(XmlSyntaxKind.ERROR, unclosedParent.children[0].kind)
+        assertEquals("C", unclosedParent.children[1].name)
         assertTrue(result.diagnostics.any { it.message.contains("no matching start tag") })
     }
 
