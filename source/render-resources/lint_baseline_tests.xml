@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 8.11.0-dev" type="baseline" client="" dependencies="true" name="" variant="all" version="8.11.0-dev">
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="31"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="35"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="39"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="43"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="47"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="51"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="55"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="61"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="65"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="69"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="73"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="77"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="81"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="85"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="89"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="93"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="97"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="101"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="105"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="109"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="113"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="117"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="121"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="      TODO(&quot;Not yet implemented&quot;)"
+        errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="testSrc/com/android/tools/sdk/EmbeddedRenderTargetTest.kt"
+            line="125"
+            column="7"/>
+    </issue>
+
+</issues>

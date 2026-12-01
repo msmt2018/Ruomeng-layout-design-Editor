@@ -1,0 +1,31 @@
+parts {
+  device {
+    display {
+      width 3840
+      height 2160
+      x 0
+      y 0
+    }
+  }
+  landscape {
+    background {
+      image back.png
+    }
+  }
+}
+layouts {
+  landscape {
+    width 3912
+    height 2356
+    part1 {
+      name landscape
+      x 0
+      y 0
+    }
+    part2 {
+      name device
+      x 39
+      y 33
+    }
+  }
+}

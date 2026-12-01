@@ -1,0 +1,32 @@
+parts {
+  device {
+    display {
+      width 768
+      height 1280
+      x 0
+      y 0
+    }
+  }
+  portrait {
+    background {
+      image port_back.webp
+    }
+  }
+}
+layouts {
+  portrait {
+    width 856
+    height 1659
+    event EV_SW:0:1
+    part1 {
+      name portrait
+      x 0
+      y 0
+    }
+    part2 {
+      name device
+      x 43
+      y 187
+    }
+  }
+}

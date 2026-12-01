@@ -1,0 +1,69 @@
+parts {
+  device {
+    display {
+      width 480
+      height 800
+      x 0
+      y 0
+    }
+  }
+  portrait {
+    background {
+      image port_back.webp
+    }
+    buttons {
+      back {
+        image button.png
+        x 94
+        y 991
+      }
+      soft-left {
+        image button.png
+        x 208
+        y 991
+      }
+      search {
+        image button.png
+        x 319
+        y 991
+      }
+      home {
+        image button.png
+        x 431
+        y 993
+      }
+      volume-up {
+        image volume_up.png
+        x -48
+        y 305
+      }
+      volume-down {
+        image volume_down.png
+        x -48
+        y 412
+      }
+      power {
+        image power.png
+        x 556
+        y 215
+      }
+    }
+  }
+}
+layouts {
+  portrait {
+    width 572
+    height 1118
+    event EV_SW:0:1
+    part1 {
+      name portrait
+      x 0
+      y 0
+    }
+    part2 {
+      name device
+      x 48
+      y 160
+    }
+  }
+}
