@@ -4,7 +4,7 @@ This module remains at `xml/aaptcompiler` so the original XML source tree is not
 
 ## Gradle conversion
 
-- `build.gradle.kts` applies the repository's `ruomeng.android.library` convention.
+- `build.gradle.kts` applies the repository's `ruomeng.android.library` convention. The upstream Groovy `build.gradle` is retained as `build.gradle.upstream` so Gradle does not evaluate its unavailable Android Studio-only plugins.
 - The module is included as Gradle project `:aaptcompiler`, mapped to `xml/aaptcompiler`.
 - The five schemas in `src/main/proto` are compiled by the Gradle Protobuf plugin 0.10.0. This replaces the upstream Bazel dependency on the separately generated `aapt2-proto` target without introducing placeholder messages.
 - `com.android.tools:common:32.3.1` and `com.android.tools.layoutlib:layoutlib-api:32.3.1` supply the upstream Android tools APIs from Google's Maven repository.
