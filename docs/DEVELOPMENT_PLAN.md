@@ -1,0 +1,644 @@
+# Ruomeng Layout Design Editor — 完整开发计划
+
+> 文档状态：项目基线计划（2026-12-01）  
+> 项目仓库：https://github.com/msmt2018/Ruomeng-layout-design-Editor  
+> Android Studio 上游参考：https://android.googlesource.com/platform/tools/adt/idea/+/refs/heads/mirror-goog-studio-main  
+> 核心源码镜像：本仓库 `source/`  
+> 目标包名：`com.zerostudio.idea.designer.*`
+
+---
+
+## 1. 项目目标与验收原则
+
+本项目的目标是在 Android 手机、平板和折叠屏设备上实现 Android Studio Layout Editor 的移动端版本。目标不是制作一个仅能展示 XML 截图的简化预览器，而是尽可能复刻 Android Studio Designer 的核心渲染、XML 编辑模型、Scene、交互、组件处理器、属性检查器、资源解析、多设备预览和编辑工作流。
+
+### 1.1 必须达到的能力
+
+1. **Layoutlib 渲染能力**：加载 Android Framework、AndroidX、Material、ConstraintLayout、自定义 View 等目标依赖，执行布局 inflation、measure/layout/draw，并取得可供编辑器使用的渲染图像和 ViewInfo/几何信息。
+2. **XML 源码能力**：具备完整的 XML 语言编辑与结构处理能力，不能只使用简单 DOM 或 Android XmlPullParser 作为最终实现。需要达到 Android Studio XML 编辑器与 Designer 所依赖的语法、结构、语义、增量更新、格式化、补全、导航、诊断、重构和事务能力。
+3. **Designer Model 能力**：XML 源码与 NlModel/NlComponent 等设计模型双向同步，外部源码修改后能够 reconciliation，画布操作也能可靠写回 XML。
+4. **Scene 与几何能力**：把 Layoutlib 渲染结果中的 ViewInfo 层级映射到 SceneComponent 几何边界，提供选中、悬停、辅助线、锚点、尺寸标记和操作手柄。
+5. **交互能力**：支持拖动、缩放、平移、框选、调整尺寸、约束连接、自动连接、推断、组件拖放、键盘/触控操作等。
+6. **Compose 原生 UI**：应用所有界面和交互控件使用 Jetpack Compose + Material 3；不以 Android View/XML 布局构建应用 UI。Layoutlib 的被预览目标仍可包含传统 Android View XML。
+7. **移动端自适应**：使用 Compose canonical/adaptive/responsive layouts，适配手机、平板、折叠屏及不同窗口尺寸。
+8. **工程兼容性**：Android Gradle 项目，JDK 21；Gradle、AGP、Kotlin、Compose 及 AndroidX 依赖使用开发启动时确认的最新稳定兼容组合。
+9. **可验证性**：以真实 Android 项目、真实 XML、真实 SDK/依赖和真机/模拟器执行结果验收；不能只用 mock 或静态 UI 截图宣布完成。
+
+### 1.2 “一模一样”的工程定义
+
+以 Android Studio 对应功能作为行为基准，按功能、输入输出、视觉结果、编辑结果、错误处理和性能建立逐项 parity matrix。目标是可观察行为与工作流尽可能一致。
+
+若某个 IntelliJ 平台能力无法在 Android ART 上直接运行，则允许用 Android 原生实现替代，但必须：
+- 保持 Designer 所需的语义和行为；
+- 保持稳定的接口/适配层，避免上层 Designer 被迫重写；
+- 覆盖相同的正常、边界、错误、取消和恢复场景；
+- 通过同一套一致性测试和真实项目验收。
+
+不得把“接口名称相似”或“能解析简单 XML”视为功能等价。若某项能力暂时不等价，必须在 parity matrix 中标记缺口，不得宣称完成。
+
+---
+
+## 2. 项目基线与已准备资料
+
+### 2.1 仓库结构检查结果
+
+截至 2026-12-01，项目 GitHub 仓库已存在 `source/`，不是空仓库。当前可见递归 Git tree 包含约 10,988 个 `source/` 路径项，其中 `source/xml/` 约 5,044 个路径项。该目录包含 Android Studio/IntelliJ XML 相关源码模块。
+
+已识别的主要源码目录：
+- `source/designer/`
+- `source/layoutlib/`
+- `source/layoutlib-loader/`
+- `source/layout-ui/`
+- `source/preview-designer/`
+- `source/preview-elements/`
+- `source/preview-fast-compile/`
+- `source/sdk-common/`
+- `source/sdklib/`
+- `source/design-plugin/`
+- `source/designer-perf-tests/`
+- `source/wear-designer/`、`source/wear-preview-elements/`、`source/wear-dwf/` 等
+- `source/xml/`
+
+XML 源码树已识别的子模块包括：
+`dom-impl`、`dom-openapi`、`dom-tests`、`emmet`、`impl`、`langInjection`、`plugin`、`relaxng`、`testFramework`、`tests`、`vcs`、`xml-analysis-api`、`xml-analysis-impl`、`xml-parser`、`xml-psi-api`、`xml-psi-impl`、`xml-structure-view-api`、`xml-structure-view-impl`、`xml-syntax`、`xml-ui-common`、`xmlbeans`。
+
+以上是源码目录清单，不代表这些模块全部适合直接移植到 Android。每个模块都必须经过依赖、许可证、平台 API、线程、内存和实际功能审计。
+
+### 2.2 已提供的架构资料
+
+项目已提供两份 Designer 资料：
+- **Layout Editor Architecture**：说明 NlDesignSurface 的 ScreenView / Scene / GlassLayer 分层；NlModel 与 Scene 分离；LayoutlibSceneManager 将 RenderResult/ViewInfo 几何映射到 Scene；InteractionHandler 把原始输入转换为语义交互；EDT 与 Render Thread 分离；ViewHandler 扩展模型。
+- **Designer Agent Guide**：说明结构变更必须通过 NlWriteCommandAction 原子执行；简单属性变更使用 NlComponent.setAttribute；批量属性使用 AttributesTransaction；重大 XML 修改后调用 backend.reformatAndRearrange；同时记录 UI Tools 的跨 ClassLoader、RenderTask/RenderResult/Graphics2D 释放、慢资源查询线程约束、Compose 可访问性和回归测试要求。
+
+这两份资料作为架构指导。具体类、依赖和 API 以仓库 `source/` 中当前源码为准；开发时应按需打开实际源码，不以文档摘要替代源码审计。
+
+### 2.3 官方 Maven 仓库
+
+Google Maven 仓库：https://maven.google.com/web/index.html
+
+允许按需使用 Google Maven 中任何适合的 SDK/AndroidX/Android Tools 依赖，但必须先检查：
+- 该 artifact 是否真实发布、版本是否稳定；
+- 是否支持 Android runtime（而非仅支持桌面 JVM/IDE）；
+- minSdk、compileSdk、Kotlin、AGP、JDK 兼容性；
+- 传递依赖中是否引入 AWT、Swing、IntelliJ Platform、桌面 native library 或不可用的 JVM API；
+- 是否与项目自行移植的源码重复、冲突或存在 ABI 不兼容；
+- 许可证和再分发条件。
+
+Maven 依赖是按需使用的工具，不意味着所有 Android Studio 源码都可以通过 Maven artifact 直接获得或在 ART 上运行。
+
+---
+
+## 3. 核心技术决策：Layoutlib 与 XML 必须双线攻克
+
+本项目存在两个同等重要的底层攻坚方向：
+
+- **A 线：Layoutlib / Android Framework 渲染运行时**
+- **B 线：XML Language / PSI / DOM / Android XML 编辑模型**
+
+两条线都必须完成 Android runtime 可行性验证，不能先假设其中任一条可以直接运行。
+
+### 3.1 A 线：Layoutlib 完整移植或高兼容运行时
+
+重点研究和迁移：
+- Bridge、LayoutLibrary、RenderTask、RenderSession、RenderResult；
+- SessionParams、LayoutlibCallback、ResourceResolver、AssetRepository；
+- LayoutlibClassLoader、LayoutlibProvider、ModuleClassLoader 隔离；
+- ViewInfo 层级、渲染错误、资源引用和设备配置；
+- Android Framework API、主题、资源限定符、density、font scale、locale、night mode；
+- AndroidX、Material、ConstraintLayout、自定义 View 的 class loading；
+- 多设备尺寸、圆角、刘海、圆形屏幕、折叠屏配置；
+- RenderTask、RenderResult、Bitmap/图像缓存和资源生命周期。
+
+必须先完成最小真机 POC：从真实 Android XML 项目读取资源和依赖，在 Android ART 上加载目标 View，执行 inflation/measure/layout/draw，返回图像及可映射的 ViewInfo。POC 未通过前，不得把完整 UI 作为主要开发重点。
+
+### 3.2 B 线：XML 源码编辑与结构能力必须达到 Designer 级别
+
+XML 不是 Layoutlib 的附属功能。Android Studio Designer 的 NlModel 以 XML PSI 为数据基础，NlComponent 包装 XmlTag；Model Reconciliation、事务式写入、格式化和撤销都依赖 XML 结构层。因此 XML 必须作为独立核心子系统攻克。
+
+#### 3.2.1 XML 必须实现的功能范围
+
+| 子系统 | 目标能力 |
+|---|---|
+| Lexer / Parser | XML 1.0/1.1 适用语法、标签/属性/命名空间、注释、CDATA、DOCTYPE、实体、处理指令、错误恢复、未闭合标签和不完整编辑态解析 |
+| PSI / AST | 稳定节点树、父子关系、节点范围、属性/值节点、注释和空白保留、节点访问器、增量更新 |
+| XML DOM | 类型化 DOM、属性映射、命名空间解析、描述符、Schema/DTD 支持、DOM 与 PSI 同步 |
+| Android XML 语义 | Android namespace、资源引用、主题属性、style/theme、layout params、manifest、menu、navigation、drawable、values 等 Android XML 语义 |
+| Syntax Highlighting | token 分类、语法高亮、错误标记、编辑态容错、主题色 |
+| Code Completion | 标签、属性、命名空间、资源名、枚举值、布尔值、尺寸、颜色、主题属性、引用值补全 |
+| Navigation / Resolve | 跳转到资源定义、声明、类、属性来源、include/引用目标；引用解析和索引 |
+| Inspection / Quick Fix | XML 语法与结构错误、无效资源引用、未知属性、缺少必需属性、命名空间问题、可执行修复 |
+| Formatting | 缩进、换行、属性排序策略、空格、引号、空标签风格；保留用户格式选项 |
+| Refactoring | 标签/属性/资源引用重命名，移动/删除/提取等可支持操作；跨文件引用更新 |
+| Structure View | XML 树、节点定位、折叠、排序、搜索、与画布选中状态联动 |
+| Incremental Editing | 文本修改后仅更新受影响 PSI/Model 分支，保留选择状态、光标和展开状态 |
+| Transactions / Undo | 多项结构修改原子提交；失败回滚；单次用户操作对应单个 Undo/Redo 单元 |
+| Large File | 大文件解析、索引、增量更新、取消、内存上限和避免全量字符串/树反复复制 |
+
+#### 3.2.2 XML 实现路线：源码移植优先，Android 原生替代作为等价实现
+
+不能预先决定“全部复制 IntelliJ XML PSI”或“全部重写 XML parser”。按层评估：
+
+**路线 1：直接复用/移植源码**
+- 优先研究 `xml-psi-api`、`xml-psi-impl`、`xml-parser`、`xml-syntax`、`xml-analysis-api`、`xml-analysis-impl`、`dom-openapi`、`dom-impl`、`xml-structure-view-api`、`xml-structure-view-impl`。
+- 对 IntelliJ Platform 依赖、Project/VirtualFile/Document/AST/Stub/Index/Disposable/ReadAction/WriteAction 依赖逐项做隔离。
+- 可以在 Android 上运行且许可证允许的代码优先复用；无法运行的部分必须有明确替代设计。
+- 不得把依赖桌面 IntelliJ UI 的 formatter/structure view 直接引入 Android 应用。
+
+**路线 2：Android 原生 XML 引擎 + PSI 兼容门面**
+若 IntelliJ PSI 依赖无法在 ART 上运行，构建独立的 Android XML Engine，但提供稳定的 Designer XML API/兼容门面：
+- Parser：使用经过验证的 XML tokenizer/parser 实现，并针对编辑态容错扩展；不能只依赖严格的 SAX/DOM 一次性解析。
+- Document Model：持久化/增量 AST，保留源码范围、空白、注释、属性顺序和原始文本。
+- PSI-like Facade：提供 XmlFile、XmlDocument、XmlTag、XmlAttribute、XmlAttributeValue、XmlText、XmlComment 等等价接口语义。
+- Resource Resolver：连接 Android Resource Index、namespace、资源类型、配置限定符和引用。
+- DOM Descriptor：基于 Android schema/资源元数据生成类型化属性与校验。
+- Incremental Engine：编辑操作以局部 patch 形式更新节点和范围，避免每次全文件重建。
+- Transaction Engine：支持 write transaction、冲突检测、回滚、Undo/Redo 和 reconciliation。
+- Editor Services：补全、格式化、检查、导航、结构树等通过平台无关接口暴露。
+
+**重要限制**：Android `XmlPullParser`、`XmlSerializer`、标准 DOM、SAX 可以作为解析/序列化基础组件，但单独使用它们不能达到 Android Studio 编辑器级能力；它们缺少编辑态容错、精确源码范围、增量 AST、PSI 语义、引用解析、结构化重构和事务同步。必须在其上实现完整编辑引擎。
+
+#### 3.2.3 XML 与 Designer 的接口契约
+
+建立平台无关的接口契约，使 Designer 不直接依赖 IntelliJ PSI：
+- `XmlSourceFile`
+- `XmlDocumentNode`
+- `XmlTagNode`
+- `XmlAttributeNode`
+- `XmlTextNode`
+- `XmlReference`
+- `XmlResourceResolver`
+- `XmlEditTransaction`
+- `XmlModelChangeSet`
+- `XmlFormatter`
+- `XmlInspection`
+- `XmlCompletionProvider`
+- `XmlStructureProvider`
+
+若后续证明 IntelliJ PSI 可在目标运行时运行，可提供 PSI Backend；若不能，则提供 Android Native Backend。上层 NlModel/NlComponent 仅依赖契约，不直接绑定某种后端。
+
+### 3.3 两条底层路线的集成验收
+
+必须通过以下链路：
+1. 打开真实 Android layout XML；
+2. XML 引擎构建结构模型；
+3. NlModel/NlComponent 建立模型；
+4. Layoutlib 使用同一文件的资源与配置完成真实渲染；
+5. Layoutlib ViewInfo 映射到 SceneComponent；
+6. 用户在画布拖动/调整组件；
+7. Designer 通过 XML transaction 修改源文件；
+8. XML 引擎增量更新并 reconciliation；
+9. Layoutlib 重新渲染；
+10. Undo/Redo 恢复准确的 XML、模型、Scene 和视觉状态。
+
+该端到端链路是本项目最重要的系统验收，不允许只分别演示 XML parser 和 Layoutlib demo。
+
+---
+
+## 4. 总体分层架构
+
+建议按以下层次隔离平台依赖：
+
+1. **Platform Compatibility**：Android 文件、线程、生命周期、ClassLoader、图形、资源和任务执行适配。
+2. **XML Engine**：XML Parser、AST/PSI Facade、DOM、Resource Resolve、Formatter、Inspection、Completion、Navigation、Transaction。
+3. **Layoutlib Runtime**：Android Framework bridge、classloader、resource resolver、render task/session/result。
+4. **Rendering**：渲染调度、设备配置、图像缓存、错误模型、渲染结果生命周期。
+5. **Core Model**：NlModel/NlComponent 等设计模型，和 XML 后端解耦。
+6. **Geometry / Scene**：Scene、SceneComponent、ViewInfo 几何映射、viewport transform。
+7. **Interaction**：触摸/鼠标/键盘事件语义化、InteractionHandler、Controller、Selection。
+8. **Handlers**：ViewHandler、ConstraintLayoutHandler、通用容器和组件处理器。
+9. **Designer Services**：Palette、Inspector、Structure、Preview、MultiRepresentation。
+10. **Presentation**：Jetpack Compose Material 3 UI、导航、面板、动画和自适应布局。
+
+每一层通过稳定 API 交互；禁止把 Android View、Swing/AWT、IntelliJ Project/PSI 等平台类型泄漏到跨层公共 API。
+
+---
+
+## 5. 主要功能清单
+
+### 5.1 Design Surface
+- Design / Blueprint / Split 表示模式；
+- 多设备预览和设备配置切换；
+- 画布缩放、平移、适配屏幕；
+- 单选、多选、框选、悬停；
+- 边界框、尺寸、约束锚点、辅助线、吸附；
+- Resize handles、constraint handles、拖动预览；
+- 画布坐标与屏幕坐标统一映射；
+- 旋转/圆形/折叠屏等设备裁剪和安全区域。
+
+### 5.2 Component Tree
+- XML 层级与树形面板双向同步；
+- 选中、展开、折叠、搜索、隐藏/显示；
+- 添加、删除、复制、移动、重新排序；
+- 画布与树面板同步高亮；
+- 错误节点、不可见节点、include/merge 等特殊结构处理。
+
+### 5.3 Attributes Inspector
+- 按 View 类型显示属性；
+- 类型化编辑：string、boolean、enum、dimension、color、reference、integer、float、fraction；
+- Android namespace 和自定义 namespace；
+- 属性搜索、分类、默认值、错误提示；
+- 资源/主题引用解析；
+- 多选属性编辑；
+- 属性变更事务、Undo/Redo 和实时渲染。
+
+### 5.4 Palette / ViewHandler
+- 组件分类、搜索、图标、依赖声明、默认属性；
+- 拖放到画布并生成合法 XML；
+- 通过 ViewHandler 定义布局、吸附、移动、调整尺寸和专属交互；
+- 支持 Android Framework、AndroidX、Material、ConstraintLayout 和自定义 View；
+- 处理器插件化，避免将所有组件逻辑写入单一类。
+
+### 5.5 ConstraintLayout
+- 约束锚点显示与连接；
+- 自动连接、约束推断；
+- Chain、Guideline、Barrier；
+- Bias、Ratio、Margin、GoneMargin；
+- 约束拖动、约束清除和错误状态；
+- 画布交互与 XML 属性事务一致。
+
+### 5.6 XML / Design 双向同步
+- XML 源码修改实时更新 Model；
+- Designer 操作以事务方式写回 XML；
+- reconciliation 使用 tree diff，尽量只更新变化分支；
+- 保留 selection、hover、展开状态和滚动位置；
+- 多项修改单次 Undo；
+- 格式化与重排不破坏注释、命名空间、属性和用户格式；
+- 处理并发外部修改、解析失败和渲染失败。
+
+### 5.7 Multi-Representation / Compose Preview
+- 预览表示抽象可扩展；
+- XML Layout、Compose Preview、Wear Preview 等可复用通用 Surface/Scene/Interaction；
+- 不把传统 XML 逻辑硬编码到所有 Preview；
+- Compose Preview 相关功能按上游模块逐项评估是否属于本项目范围。
+
+### 5.8 Adaptive UI
+- 手机：单画布为主，属性/组件面板采用底部抽屉或可折叠面板；
+- 平板：画布 + 左侧组件树/Palette + 右侧 Inspector；
+- 折叠屏：按 WindowSizeClass、铰链/折叠状态调整布局；
+- 大屏面板可调整宽度、隐藏和恢复；
+- 所有 UI 使用 Compose Material 3；
+- 使用官方 canonical layouts、adaptive navigation、window size classes 和 responsive layout 方案；
+- 动画服务于状态变化与操作反馈，避免影响画布帧率。
+
+---
+
+## 6. Gradle 工程与模块规划
+
+工程基线：
+- Android Gradle 项目；
+- JDK 21；
+- Gradle / AGP / Kotlin / Compose 使用开发启动时核实的最新稳定兼容版本；
+- Version Catalog 固定版本，不使用动态版本；
+- Compose BOM 管理 Compose 依赖；
+- 所有应用 UI 使用 Compose Material 3；
+- 包名统一为 `com.zerostudio.idea.designer.*`。
+
+建议初期模块边界如下，实际拆分以源码依赖图和构建验证为准：
+
+```text
+app/
+
+core/
+  core-common/
+  core-geometry/
+  core-model/
+  core-transaction/
+  core-history/
+  core-resources/
+
+xml/
+  xml-api/
+  xml-parser/
+  xml-ast/
+  xml-psi-compat/
+  xml-dom/
+  xml-resource-resolver/
+  xml-analysis/
+  xml-format/
+  xml-completion/
+  xml-navigation/
+  xml-structure/
+  xml-transaction/
+
+layoutlib/
+  layoutlib-api/
+  layoutlib-bridge/
+  layoutlib-loader/
+  layoutlib-android-runtime/
+  layoutlib-rendering/
+  layoutlib-resources/
+
+designer/
+  designer-core/
+  designer-model/
+  designer-scene/
+  designer-surface/
+  designer-interaction/
+  designer-handlers/
+  designer-constraints/
+  designer-palette/
+  designer-inspector/
+  designer-preview/
+
+editor/
+  editor-xml/
+  editor-code/
+  editor-split/
+  editor-sync/
+
+platform/
+  platform-android/
+  platform-graphics/
+  platform-classloader/
+  platform-storage/
+  platform-concurrency/
+
+ui/
+  ui-theme/
+  ui-components/
+  ui-layouts/
+  ui-animation/
+  ui-editor/
+  ui-panels/
+  ui-navigation/
+
+integrations/
+  integration-android-framework/
+  integration-androidx/
+  integration-material/
+  integration-constraintlayout/
+  integration-custom-view/
+
+testing/
+  testing-core/
+  testing-xml/
+  testing-layoutlib/
+  testing-scene/
+  testing-interaction/
+  testing-ui/
+  testing-integration/
+```
+
+说明：
+- `xml-psi-compat` 是 PSI 兼容接口/门面，不预设必须依赖 IntelliJ PSI。
+- 若源码依赖审计证明某些模块无法拆分，可先放入隔离模块，后续逐步抽取。
+- 不把完整 IntelliJ Platform 或桌面 IDE 作为 Android App 的默认运行时依赖。
+- Google Maven SDK 按需使用，优先选择明确支持 Android runtime 的库。
+
+---
+
+## 7. 分阶段开发路线与退出标准
+
+### P0 — 源码、依赖和许可证审计
+- 遍历 `source/designer`、`source/layoutlib`、`source/layoutlib-loader`、`source/preview-designer`、`source/rendering` 相关源码（若实际目录存在则按仓库 tree 核实）、`source/xml`、`source/sdk-common`、`source/sdklib`。
+- 建立类级依赖图：Android API、JDK、AWT/Swing、IntelliJ、Bazel、native、Kotlin、协程。
+- 标注可直接复用、可移植、需适配、必须替代、暂不需要的代码。
+- 审计所有源文件许可证、第三方依赖许可证和资源文件许可。
+- 识别上游测试、测试数据和功能入口。
+- **退出标准**：Layoutlib 和 XML 两条线均有依赖矩阵、许可证矩阵、可运行性风险清单及 POC 设计。
+
+### P1 — 双底层 POC（最高优先级）
+**Layoutlib POC**
+- 在 Android ART 运行最小 Bridge/渲染链路；
+- 真实加载目标项目资源与 View；
+- 输出真实渲染图像和 ViewInfo；
+- 验证 classloader、线程、资源释放。
+
+**XML POC**
+- 在 Android 上解析真实 layout XML；
+- 保留注释、空白、属性顺序和源码范围；
+- 支持不完整 XML 编辑态；
+- 修改单个属性后做局部增量更新；
+- 生成结构化 ChangeSet，并正确 Undo/Redo；
+- 验证资源引用与 Android namespace 语义。
+
+- **退出标准**：两个 POC 均在 Android 设备/模拟器上运行；明确选择 PSI 复用路线或 Android Native XML Backend 路线。若某路线失败，必须记录失败原因和替代方案。
+
+### P2 — Gradle 工程与基础架构
+- 创建 Android app 和基础模块；
+- JDK 21、AGP、Gradle、Kotlin、Compose 稳定版本组合；
+- 包名、Version Catalog、Compose BOM、Material 3；
+- CI 基础构建和依赖报告；
+- **退出标准**：干净 checkout 可构建，设备可安装启动。
+
+### P3 — XML Engine 核心
+- Parser/AST、源码范围、编辑态错误恢复；
+- XML API / PSI-compatible facade；
+- 节点访问、父子关系、属性操作；
+- 增量更新、事务、回滚、Undo/Redo；
+- XML round-trip 测试；
+- **退出标准**：真实 Android layout XML 可稳定打开、编辑、增量更新并无损保存。
+
+### P4 — Android XML 语义服务
+- Android namespace、资源引用和资源索引；
+- DOM/Descriptor、类型化属性；
+- 资源导航、补全、Inspection/Quick Fix；
+- 格式化、Structure View；
+- Manifest、layout、values、drawable、menu 等重点 XML 类型；
+- **退出标准**：覆盖常见 Android XML 文件类型的语义操作和一致性测试。
+
+### P5 — Layoutlib Runtime 与 Rendering
+- Bridge/Loader/Resource Resolver；
+- RenderTask/RenderSession/RenderResult；
+- classloader 隔离、设备配置和主题；
+- 错误收集、缓存和生命周期；
+- **退出标准**：真实项目 XML 能渲染 Android Framework、AndroidX、Material 和常见自定义 View。
+
+### P6 — NlModel 与 XML Reconciliation
+- NlModel/NlComponent 等价模型；
+- XML tree diff 与局部更新；
+- AttributesTransaction；
+- NlWriteCommandAction 等价原子写入；
+- **退出标准**：外部 XML 编辑和 Designer 修改双向同步，且不丢失模型状态。
+
+### P7 — Geometry / Scene
+- Scene / SceneComponent；
+- ViewInfo 到 Scene 边界映射；
+- 坐标变换、viewport、selection bounds；
+- overlay、handles、guides、尺寸标记；
+- **退出标准**：渲染图像与 Scene 几何严格对齐，支持不同密度和缩放。
+
+### P8 — Interaction / Controller
+- InteractionHandler；
+- ScaleController、PanController、MarqueeSelection；
+- 点击、长按、拖动、缩放、平移、多选；
+- 取消、触摸冲突、边界自动滚动；
+- **退出标准**：核心交互在触摸屏上稳定运行，手势不丢失、不抖动。
+
+### P9 — ViewHandler / Palette / Constraint
+- 通用 ViewHandler；
+- Palette 元数据和拖放；
+- ConstraintLayout Handler；
+- 自动连接、推断、Chain、Guideline、Barrier 等；
+- **退出标准**：常用组件可从 Palette 放置、移动、调整并生成有效 XML。
+
+### P10 — Compose Design Surface
+- 使用 Compose Canvas/GraphicsLayer/Pointer Input；
+- 分层实现 Screen Image、Scene Overlay、Interaction；
+- 统一 viewport 坐标系统；
+- 大画布性能和手势冲突优化；
+- **退出标准**：无传统 Android View UI，渲染画布、Scene overlay 和交互链路完整。
+
+### P11 — 编辑器工作区 UI
+- Compose Material 3 工具栏、导航、面板、属性 Inspector；
+- Component Tree、Palette、设备选择器；
+- XML Code / Design / Split；
+- 手机/平板/折叠屏自适应；
+- **退出标准**：主要 Designer 工作流可从移动端 UI 完成。
+
+### P12 — 高级能力与兼容性
+- 多设备并发预览；
+- 主题/夜间模式/语言/密度；
+- 自定义 View、AndroidX、Material；
+- Wear OS / TV / Desktop 设备形态；
+- Preview 多表示扩展；
+- **退出标准**：目标功能矩阵中约定的高级场景完成并通过验收。
+
+### P13 — 性能、稳定性与发布
+- 大 XML、复杂布局、深层层级和大量资源；
+- 首次渲染、增量渲染和交互延迟；
+- 内存、缓存、取消、后台/前台生命周期；
+- 崩溃、ANR、线程和 ClassLoader 泄漏；
+- CI、回归测试、许可证和发布文档；
+- **退出标准**：关键性能预算达标，回归套件通过，未完成能力有明确记录。
+
+---
+
+## 8. XML 与 Layoutlib 专项测试矩阵
+
+### 8.1 XML 测试
+- 完整 XML、空 XML、格式错误 XML、不完整编辑态 XML；
+- namespace、prefix、默认 namespace；
+- 注释、CDATA、DOCTYPE、实体、处理指令；
+- 属性增删改、标签增删移动、嵌套层级；
+- 格式化前后语义一致；
+- 资源引用、主题引用和无效引用；
+- 增量更新与全量解析结果一致；
+- Undo/Redo 后源码、AST、NlModel 完全一致；
+- 大文件、深层树、取消和内存压力；
+- 保存后重新打开 round-trip 一致。
+
+### 8.2 Layoutlib 测试
+- TextView、ImageView、Button、各种容器；
+- ConstraintLayout、Material Components、AndroidX；
+- 自定义 View 和缺失依赖；
+- theme、style、夜间模式、locale、density、font scale；
+- drawable、font、dimension、color、string、style 资源；
+- 多设备规格、圆形屏幕、折叠屏状态；
+- RenderTask/RenderResult 释放、取消和异常路径；
+- 首次渲染、重复渲染、增量渲染图像和 ViewInfo 一致性。
+
+### 8.3 端到端测试
+- XML 编辑器修改 → Model 更新 → Layoutlib 渲染；
+- 画布拖动 → XML transaction → AST 增量更新 → Layoutlib 重渲染；
+- 外部文件变化 → reconciliation → 保留 selection；
+- Undo/Redo → XML、Model、Scene、像素状态一致；
+- 渲染失败 → 显示诊断 → 编辑继续可用；
+- 设备配置切换 → 资源限定符更新 → 重新渲染。
+
+---
+
+## 9. 线程、ClassLoader 与资源生命周期约束
+
+从上游 Designer Agent Guide 提取并作为项目工程约束：
+
+1. **Host / Guest ClassLoader 隔离**：跨 ClassLoader 不直接强转用户/预览类；使用反射、ASM 或 JDK/primitive bridge contract。清理 render thread 的 ThreadLocal，避免旧 ClassLoader 被引用。
+2. **Render 生命周期**：每个 RenderTask、RenderResult、Graphics2D/图像缓冲区必须有明确 owner，并在成功、失败、超时、取消、替换路径释放。Android 实现需对 Bitmap/native buffer 建立同等级所有权规则。
+3. **线程约束**：慢资源查询、模型构建和渲染不得阻塞 UI 主线程。跨线程等待后回到 UI 线程必须重新验证文件、项目和会话有效性。
+4. **避免死锁**：渲染线程不能同步等待一个又需要渲染线程/主线程执行的 coroutine；明确 dispatcher 和执行器边界。
+5. **Compose 可访问性**：所有交互按钮/图标具备唯一语义标签、正确 Role 和可访问状态。
+6. **抗脆弱测试**：修复行为 bug 应增加确定性回归测试；优先真实 XML/Compose fixture 和虚拟协程时间，不依赖任意 sleep 或脆弱深层 mock。
+
+---
+
+## 10. 版本与依赖管理规则
+
+- JDK 固定为 21。
+- Gradle、AGP、Kotlin、Compose Compiler/Plugin、Compose BOM 需在正式建工程时重新核对官方稳定版本和兼容矩阵；不可仅凭单个搜索摘要锁定版本。
+- 所有版本通过 Version Catalog 管理并固定，不使用 `+`、动态版本或未经验证的快照。
+- AndroidX、Material 3、ConstraintLayout、Android SDK 工具和 Google Maven 依赖按需选择。
+- 不允许把桌面版 IntelliJ/Android Studio IDE 插件依赖直接带入 Android App。
+- 每次新增依赖必须记录用途、版本、运行平台、许可证、传递依赖和替代方案。
+- 对无法在 ART 运行的桌面代码，优先抽象平台接口后提供 Android 实现，而不是堆叠兼容 hack。
+
+---
+
+## 11. 许可证与上游源码治理
+
+- 对 `source/` 每个被复制、修改或链接的模块追踪其 LICENSE、版权声明、第三方依赖和资源授权。
+- 不根据仓库根许可证推断所有上游文件都使用同一许可证。
+- 保留原作者版权声明和必要 NOTICE。
+- 对不同许可证的代码进行隔离，遵守再分发、修改和源码提供义务。
+- 维护 `THIRD_PARTY_NOTICES`、许可证清单和来源 commit。
+- 不复制与目标功能无关的上游 IDE 功能，减少无效依赖和维护负担。
+
+---
+
+## 12. 功能 Parity Matrix（持续维护）
+
+为每项能力维护以下字段：
+- Android Studio 功能名称/入口；
+- 上游源码模块、关键类和测试；
+- 本项目模块/API；
+- 实现方式：直接移植 / Android 适配 / 原生等价替代；
+- 当前状态：未审计 / 已审计 / POC / 开发中 / 已实现 / 已测试 / 已验收；
+- 功能差异；
+- 测试用例和证据；
+- 性能/内存预算；
+- 许可证状态。
+
+验收状态只有在行为测试通过后才能标记为“已验收”。文档、类名或 UI 外观相似不构成验收证据。
+
+---
+
+## 13. 关键风险与应对
+
+| 风险 | 影响 | 应对 |
+|---|---|---|
+| Layoutlib 依赖桌面 JVM/AWT | ART 无法直接运行 | POC、平台适配、Android Graphics backend |
+| XML PSI 深度依赖 IntelliJ Platform | XML 编辑能力无法直接移植 | PSI facade + Android Native XML Engine，保持语义兼容 |
+| XML 只做简单 DOM | 编辑态、增量、格式和重构能力不足 | 持久 AST、源码范围、增量 parser、事务 |
+| ModuleClassLoader 隔离不足 | ClassCastException、泄漏、崩溃 | bridge contract、反射/字节码隔离和泄漏测试 |
+| 渲染资源释放不完整 | Bitmap/native memory 泄漏 | 显式 ownership、统一 finally/close 生命周期 |
+| Compose 大画布重组过多 | 拖动/缩放掉帧 | 分层绘制、状态局部化、缓存和帧时间 profiling |
+| XML/Model/Scene 不一致 | 设计操作破坏源码 | 事务、reconciliation、端到端 Undo/Redo 测试 |
+| 上游依赖和许可证复杂 | 构建、合规风险 | 模块级审计、依赖白名单和许可证追踪 |
+
+---
+
+## 14. 开发执行顺序
+
+优先顺序明确如下：
+
+1. 先审计 `source/` 中 Layoutlib、Designer、XML 和依赖源码；
+2. 同步执行 Layoutlib Runtime POC 与 XML Engine POC；
+3. 确定 ART 可运行的 Layoutlib 方案和 XML PSI/Native Backend 方案；
+4. 建立 Gradle 多模块工程与平台适配层；
+5. 完成 XML Engine、Layoutlib Runtime 两个底层；
+6. 完成 NlModel / XML transaction / reconciliation；
+7. 完成 Geometry / Scene / Interaction / ViewHandler；
+8. 再完成 Compose Material 3 Surface 和编辑器工作区；
+9. 最后完善高级能力、性能、兼容性和发布。
+
+**禁止事项**：
+- 不先制作一套静态 Compose UI，再把底层问题推迟；
+- 不将简单 XmlPullParser/DOM 当作 Android Studio XML 编辑能力的完整替代；
+- 不将 Layoutlib 截图渲染当作完整 Designer；
+- 不将桌面 IntelliJ/Swing/AWT 依赖未经审计地放入 Android App；
+- 不以 mock 测试替代真实 Android 项目验收；
+- 不对未完成的功能宣称“一模一样”或“全部完成”。
+
+---
+
+## 15. 参考资料
+
+- Android Studio 上游源码： https://android.googlesource.com/platform/tools/adt/idea/+/refs/heads/mirror-goog-studio-main
+- 本项目源码镜像： https://github.com/msmt2018/Ruomeng-layout-design-Editor/tree/main/source
+- 本项目 Designer 源码： https://github.com/msmt2018/Ruomeng-layout-design-Editor/tree/main/source/designer
+- 本项目 Layoutlib 源码： https://github.com/msmt2018/Ruomeng-layout-design-Editor/tree/main/source/layoutlib
+- 本项目 XML 源码： https://github.com/msmt2018/Ruomeng-layout-design-Editor/tree/main/source/xml
+- Google Maven： https://maven.google.com/web/index.html
+- Compose Adaptive Layouts： https://developer.android.com/develop/ui/compose/layouts/adaptive
+- Material 3： https://m3.material.io/
+
+> 本计划是项目的整体技术路线与验收框架。具体迁移文件、类、API 和依赖版本必须以实际源码审计、官方兼容矩阵、真机 POC 和功能 parity 测试为准。
