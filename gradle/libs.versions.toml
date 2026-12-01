@@ -37,7 +37,7 @@ intellij-platform-core = { group = "com.jetbrains.intellij.platform", name = "co
 intellij-platform-core-impl = { group = "com.jetbrains.intellij.platform", name = "core-impl", version.ref = "intellij-platform" }
 intellij-platform-util = { group = "com.jetbrains.intellij.platform", name = "util", version.ref = "intellij-platform" }
 intellij-platform-util-base = { group = "com.jetbrains.intellij.platform", name = "util-base", version.ref = "intellij-platform" }
-intellij-platform-editor-ui-api = { group = "com.jetbrains.intellij.platform", name = "editor-ui-api", version.ref = "intellij-platform" }
+intellij-platform-editor-ui = { group = "com.jetbrains.intellij.platform", name = "editor-ui", version.ref = "intellij-platform" }
 intellij-platform-syntax-psi = { group = "com.jetbrains.intellij.platform", name = "syntax-psi", version.ref = "intellij-platform" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
