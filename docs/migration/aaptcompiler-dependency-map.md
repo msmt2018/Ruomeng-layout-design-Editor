@@ -18,15 +18,15 @@ These snapshots are not compiled directly. The source BUILD target depends on th
 
 | Dependency | Artifact | Purpose |
 | --- | --- | --- |
-| Android tools common | `com.android.tools:common:32.5.3` | Resource types, pseudolocalizer, XML hardening and common utilities |
-| Layoutlib API | `com.android.tools.layoutlib:layoutlib-api:32.5.3` | Upstream AAPT compiler API dependency |
-| AAPT2 protobuf | `com.android.tools.build:aapt2-proto:9.5.3-16666295` | Generated `com.android.aapt` message classes, including current SDK minor-version fields |
+| Android tools common | `com.android.tools:common:32.6.0-alpha07` | Resource types, pseudolocalizer, XML hardening and common utilities |
+| Layoutlib API | `com.android.tools.layoutlib:layoutlib-api:32.6.0-alpha07` | Upstream AAPT compiler API dependency |
+| AAPT2 protobuf | `com.android.tools.build:aapt2-proto:9.6.0-alpha07-16953823` | Generated `com.android.aapt` message classes, including current SDK minor-version fields |
 | Protobuf runtime | `com.google.protobuf:protobuf-java:4.31.1` | Generated AAPT2 message serialization |
 | Guava | `com.google.guava:guava:33.4.0-android` | Upstream collection/util APIs |
 | StAX API | `javax.xml.stream:stax-api:1.0-2` | Compile-time `javax.xml.stream` contracts |
 | StAX implementation | `com.fasterxml.woodstox:woodstox-core:7.1.0` | Runtime XML stream reader implementation on Android |
 
-Android tools artifacts use the 32.5.3 release line, which includes the common APIs required by the current AAPT compiler sources. The AAPT2 protobuf artifact is pinned to the corresponding 9.5.0 build.
+Android tools artifacts use the 32.6.0-alpha07 release line, which includes the common APIs required by the current AAPT compiler sources. The AAPT2 protobuf artifact is pinned to the corresponding 9.5.0 build.
 
 ## Android constraints
 
