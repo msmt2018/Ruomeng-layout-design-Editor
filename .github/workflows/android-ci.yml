@@ -63,7 +63,7 @@ jobs:
       - name: Install Android SDK packages
         shell: bash
         run: |
-          set -euo pipefail
+          set -eu
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
           if [[ -z "$SDKMANAGER" ]]; then
             echo "::error::Android SDK command-line tools were not found on the hosted runner."
