@@ -84,9 +84,10 @@ jobs:
             if ./gradlew --max-workers=2 --configure-on-demand :aaptcompiler:assembleDebug :xml-parser:assembleDebug --stacktrace > gradle-build.log 2>&1; then
               cat gradle-build.log
               exit 0
+            else
+              status=$?
             fi
 
-            status=$?
             cat gradle-build.log
             if ! grep -q "status code 429" gradle-build.log || [ "$attempt" -eq 3 ]; then
               exit "$status"
