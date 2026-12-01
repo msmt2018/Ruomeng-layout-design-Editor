@@ -29,6 +29,8 @@ jobs:
           # checkout v4 interprets SHA-256 object IDs as ref names rather than commit IDs.
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           fetch-depth: 1
+          # The settings file includes :app even though this workflow only builds :aaptcompiler.
+          # Include the directory so Gradle can validate all configured project directories.
           sparse-checkout: |
             app
             build-logic
