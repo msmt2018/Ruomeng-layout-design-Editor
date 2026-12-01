@@ -4,10 +4,11 @@ plugins {
     id("org.jetbrains.intellij.platform.grammarkit")
 }
 
-repositories {
-    mavenCentral()
+dependencies {
     intellijPlatform {
-        defaultRepositories()
+        // The upstream xml-syntax lexer is generated with the Kotlin-capable
+        // IntelliJ-patched JFlex 1.10.18 generator.
+        jflex("1.10.18")
     }
 }
 
