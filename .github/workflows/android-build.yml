@@ -22,6 +22,13 @@ jobs:
           # Do not rely on the synthetic pull/merge ref: it can disappear when the PR head advances.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 1
+          sparse-checkout: |
+            app
+            build-logic
+            gradle
+            source/xml/xml-parser/src/com/intellij/lexer
+            source/xml/xml-syntax/src/com/intellij/xml/syntax/lexer
+            xml-psi-codegen
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
