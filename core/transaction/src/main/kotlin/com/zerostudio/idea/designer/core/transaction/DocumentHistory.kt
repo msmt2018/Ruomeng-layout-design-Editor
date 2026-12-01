@@ -89,10 +89,19 @@ class DocumentHistory(
         HistoryResult.Applied(current, entry.label)
     }
 
-    /** Replaces the document after an external edit and invalidates history based on old text. */
-    fun reset(snapshot: XmlDocumentSnapshot) = synchronized(lock) {
-        current = snapshot
+    /**
+     * Replaces the document after an external edit and invalidates history based on old text.
+     * If the supplied revision is not newer, a fresh revision is allocated locally.
+     */
+    fun reset(snapshot: XmlDocumentSnapshot): XmlDocumentSnapshot = synchronized(lock) {
+        val revision = if (snapshot.revision.value > current.revision.value) {
+            snapshot.revision
+        } else {
+            current.revision.next()
+        }
+        current = snapshot.copy(revision = revision)
         undoEntries.clear()
         redoEntries.clear()
+        current
     }
 }

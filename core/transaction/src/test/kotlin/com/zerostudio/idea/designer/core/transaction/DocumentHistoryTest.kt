@@ -81,13 +81,14 @@ class DocumentHistoryTest {
     }
 
     @Test
-    fun resetInvalidatesUndoAndRedoHistory() {
+    fun resetInvalidatesHistoryAndDoesNotRewindRevision() {
         val history = DocumentHistory(XmlDocumentSnapshot(DocumentRevision(0), "abc"))
         history.apply("Edit", listOf(TextEdit(history.snapshot.revision, 0, 1, "A")))
         history.undo()
-        history.reset(XmlDocumentSnapshot(DocumentRevision(20), "external"))
+        val reset = history.reset(XmlDocumentSnapshot(DocumentRevision(1), "external"))
 
-        assertEquals("external", history.snapshot.text)
+        assertEquals("external", reset.text)
+        assertEquals(DocumentRevision(3), reset.revision)
         assertFalse(history.canUndo)
         assertFalse(history.canRedo)
         assertEquals(HistoryResult.Unavailable, history.undo())
