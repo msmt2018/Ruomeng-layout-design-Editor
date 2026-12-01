@@ -880,3 +880,45 @@ Android 端允许因 ART/Compose 平台差异重写 Swing/AWT/EDT/Graphics2D 等
 ### 18.7 当前仓库状态约束
 
 截至本节加入时，仓库已有上游源码镜像和开发计划，但根目录尚未建立 Android Gradle Wrapper、settings.gradle(.kts)、app 模块及可构建 Android 工程。因此，自动化工作流文件可以先建立触发和构建契约，但在 Gradle 工程骨架提交前，不可能真实产出 APK。不得通过空壳 APK、预置旧 APK、伪造成功状态或跳过构建步骤掩盖这一前置条件。第一阶段应先建立最小可运行 Android Compose 应用与 Gradle Wrapper，再让每次 push 的 APK CI 进入真实绿色状态。
+
+
+---
+
+## 19. Android Gradle 工程骨架与首批源码
+
+### 19.1 已建立的工程基础
+
+- 根工程：`settings.gradle.kts`、根 `build.gradle.kts`、`gradle.properties`。
+- 版本目录：`gradle/libs.versions.toml`，固定 AGP、Kotlin、Compose BOM、Activity Compose、测试和协程依赖。
+- Gradle Wrapper：Gradle 9.7.0；CI 固定 JDK 21。
+- Android 编译环境：compile SDK 37.1、target SDK 36、min SDK 26；Android 字节码目标固定 Java 17。
+- Android Gradle Plugin 9.3.1 使用 AGP 内置 Kotlin，不再给 Android 模块重复应用旧的 `org.jetbrains.kotlin.android` 插件；Compose Compiler Plugin 与 Kotlin 版本保持一致。
+- 纯 Kotlin 核心模块使用 JDK 21 toolchain，但 Java/Kotlin 输出字节码均固定为 17；Android Library 和 App 由根 Gradle DSL 统一配置。
+- GitHub Actions 已适配本仓库 SHA-256 Git object format，并通过稀疏检出只获取构建所需路径。
+
+### 19.2 首批已落地源码
+
+- `core:common`：文档版本号。
+- `core:geometry`：Viewport 坐标转换、平移、围绕锚点缩放及单元测试。
+- `core:xml:document`：不可变 XML 文档快照和范围替换。
+- `core:xml:parser`：平台无关解析器、语法节点和诊断 API 契约；完整增量解析器仍待实现。
+- `core:xml:model`：稳定 ID、元素、属性和子节点模型。
+- `core:transaction`：带文档版本检查的文本编辑事务。
+- `layoutlib:api`：RenderRequest、RenderFrame、ViewInfo 和 LayoutRenderEngine 契约。
+- `layoutlib:runtime`：防抖调度、串行渲染、取消旧任务、版本单调检查、丢弃过期帧及失败状态的 LayoutRenderCoordinator；配套协程测试。
+- `designer:scene` / `designer:interaction`：Scene 数据结构和平台无关触摸事件语义。
+- `designer:surface`：仅显示真实 RenderFrame；像素转 Bitmap 在后台 Dispatcher 执行，未得到真实帧时不生成假画布。
+- `ui:theme` / `ui:editor`：Material 3 初始应用工作区。
+
+### 19.3 当前构建验证
+
+GitHub Actions 已成功执行 JDK 21、Gradle 9.7.0、单元测试、Lint 和 Debug APK 构建，且验证了 APK 非空并上传了当前 commit 对应的产物。该验证证明工程骨架可构建，不代表 Layoutlib Bridge 已在 ART 上完成运行，也不代表 Designer Surface 功能已达到上游 parity。
+
+### 19.4 下一步实现顺序
+
+1. 完成 Layoutlib Bridge / Loader / Resources 的 Google Maven 依赖闭包和 ART 可运行性 POC。
+2. 在 Android 真机/模拟器完成真实 XML inflate、measure、layout、draw，产出真实像素与 ViewInfo。
+3. 迁移上游 NlDesignSurface、ScreenView、Scene、GlassLayer、InteractionHandler 和 LayoutlibSceneManager 的职责与行为。
+4. 接入 XML Document/Parser/PSI-Compatible Model 的增量更新和原子事务。
+5. 完成 Surface 的选择、框选、Pan/Zoom、尺寸标记、约束锚点、辅助线、拖放和多 Preview。
+6. 将 Emulator 真实 XML 编辑—重新渲染—Undo/Redo 流程纳入每次 main 分支 CI。
