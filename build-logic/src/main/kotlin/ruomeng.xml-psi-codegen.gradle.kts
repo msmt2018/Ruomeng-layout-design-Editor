@@ -116,3 +116,35 @@ tasks.register("generateXmlLexerSources") {
     description = "Generate all Java and Kotlin XML lexer sources from the read-only upstream source/xml specifications."
     dependsOn(xmlJavaLexers + xmlKotlinLexers)
 }
+
+tasks.register("verifyXmlLexerSources") {
+    group = "verification"
+    description = "Verify the generated Java lexers and the Kotlin XML syntax lexer output."
+    dependsOn("generateXmlLexerSources")
+    doLast {
+        val requiredJavaSources = listOf(
+            "com/intellij/lexer/__XmlLexer.java",
+            "com/intellij/lexer/_DtdLexer.java",
+            "com/intellij/lexer/_HtmlLexer.java",
+            "com/intellij/lexer/_HtmlRawTextLexer.java",
+        )
+        requiredJavaSources.forEach { relativePath ->
+            val generated = generatedLexerRoot.get().file(relativePath).asFile
+            check(generated.isFile && generated.length() > 0L) {
+                "Missing generated Java lexer source: $generated"
+            }
+        }
+
+        val kotlinLexer = xmlSyntaxKotlinOutput.get().asFile
+        check(kotlinLexer.isFile && kotlinLexer.length() > 0L) {
+            "Missing generated Kotlin XML syntax lexer: $kotlinLexer"
+        }
+        val kotlinSource = kotlinLexer.readText()
+        check("class __XmlLexer : FlexLexer" in kotlinSource) {
+            "The XML syntax lexer was not emitted in Kotlin output mode: $kotlinLexer"
+        }
+        check("implements FlexLexer" !in kotlinSource) {
+            "The Kotlin XML syntax lexer contains Java class syntax: $kotlinLexer"
+        }
+    }
+}
