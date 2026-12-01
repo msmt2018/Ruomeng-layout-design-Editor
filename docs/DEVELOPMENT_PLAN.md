@@ -642,3 +642,67 @@ testing/
 - Material 3： https://m3.material.io/
 
 > 本计划是项目的整体技术路线与验收框架。具体迁移文件、类、API 和依赖版本必须以实际源码审计、官方兼容矩阵、真机 POC 和功能 parity 测试为准。
+
+
+---
+
+## 16. Google Maven / Android SDK 依赖复用审计（2026-12-01）
+
+项目采用“优先复用官方实现，只有在 ART 不兼容或功能缺失时才开发适配/替代实现”。**能下载不等于能在 Android ART 运行**。每个 artifact 必须检查字节码目标、JDK 桌面 API、JNI/native ABI、资源、传递依赖和许可证。
+
+### 16.1 Layoutlib 核心 artifacts
+
+| Artifact | 上游用途 | 本项目结论 |
+|---|---|---|
+| `com.android.tools.layoutlib:layoutlib-api` | Layoutlib API/协议类型，由 tools/base/layoutlib-api 发布 | 优先复用 API 类型和协议，避免重复定义；不能替代 Bridge、Loader、Renderer |
+| `com.android.tools.layoutlib:layoutlib` | Layoutlib 核心实现 JAR，官方描述为在非 Android 平台渲染 Android 资源 | 核心复用候选。必须先检查 AWT/JDK API、JNI、类加载和 DEX/ART，再做真实布局渲染 POC；若能运行，可省去大量渲染内核重写 |
+| `com.android.tools.layoutlib:layoutlib-resources` | framework_res.jar，Layoutlib 使用的 Android framework 资源 | 直接复用，按目标 Android API/资源版本锁定；仍需接入资源解析、主题和设备配置 |
+| `com.android.tools.layoutlib:layoutlib-runtime` | Layoutlib native runtime、字体、ICU、键盘、hyphen 数据等 | 不可直接视为 Android runtime。Google 发布脚本声明的 native 变体是 Linux x86_64、Windows x86_64、macOS x86_64、macOS ARM64，没有 Android ABI。可复用平台无关数据，native 部分必须单独适配/验证 |
+
+**版本不能简单统一。** `layoutlib-api` 的版本序列与 Layoutlib runtime/resources/core 的版本序列不同。示例中的 `layoutlib-api:32.6.0-alpha07` 与其他三个 `17.0.4` 不能仅因均可下载就认定兼容。必须根据本仓库上游源码的 `BASE_VERSION`、Layoutlib prebuilts revision、POM 和 Gradle Module Metadata 锁定同一套上游实际使用的组合。
+
+### 16.2 从本仓库上游 BUILD 文件核实的依赖关系
+
+- `source/layoutlib/BUILD` 的非 IDE 核心目标依赖 Layoutlib 预编译核心、`layoutlib-loader`、`environment-services`、`layoutlib-api`、Guava、ASM/ASM Commons。
+- `source/layoutlib-loader/BUILD` 的核心目标依赖 `common`、`environment-services`、`layoutlib-api`、`sdk-common`、`sdklib`、Guava。
+- IDE 版 Layoutlib 额外依赖 IntelliJ SDK、Java 插件和 IDE Library；这些依赖必须与 Android runtime 模块隔离。
+- `source/designer/BUILD` 明确依赖 IntelliJ XML PSI（`intellij.xml.psi`、`intellij.xml.parser`、`intellij.xml.psi.impl`）、Java/Kotlin PSI 和 IDE Platform。
+- `source/xml` 是 IntelliJ XML 平台源码树，包含 `xml-parser`、`xml-psi-api`、`xml-psi-impl`、DOM、Structure View 等模块，不是一个 Google Maven XML parser artifact 就能整体替代的 SDK。
+
+### 16.3 其它 Android Tools / Google Maven 候选
+
+| Artifact | 用途 | 复用策略及限制 |
+|---|---|---|
+| `com.android.tools:common` | Android Tools 通用基础类型/工具 | 高优先级审计；选择纯逻辑类复用，不默认整个 JAR 可在 ART 运行 |
+| `com.android.tools:sdk-common` | Android SDK 资源、属性、项目/Manifest 公共模型 | 高优先级复用候选；依赖 sdklib、layoutlib-api、protobuf、Gson、Guava、KXML 等，需裁剪 IDE/文件系统边界 |
+| `com.android.tools:sdklib` | SDK/平台/Build Tools 模型与解析 | 复用版本、平台和包元数据；SDK 下载、进程、HTTP、JAXB、AVD CLI 不直接搬进 App |
+| `com.android.tools:repository` | SDK Repository XML、包索引 | 复用必要模型/解析代码；Jimfs、压缩、JAXB、HTTP 等需检查 |
+| `com.android.tools:dvlib` | Device/AVD 模型 | 按需复用设备元数据；不等于 Android 设备运行时 |
+| `com.android.tools.ddms:ddmlib` | ADB/DDMS 设备通信 | 仅在需要外部设备/ADB 能力时评估，不是渲染引擎 |
+| `com.android.tools.build:manifest-merger` | Android Manifest 合并 | 优先复用合并算法/模型，ART POC 通过后接入 XML 语义层 |
+| `com.android.tools.build:aapt2-proto` | AAPT2 protobuf 模型 | 可复用协议数据类型；它不是 AAPT2 编译器 |
+| `com.android.tools.build:aapt2` | AAPT2 编译器 | 宿主 native 工具，不作为普通 Java 依赖；目标 ABI/执行方式未验证前排除 |
+| `com.android.tools.build:apksig` | APK 签名/验证 | 与 Designer 主链路无关，有 APK 分析需求时再评估 |
+| `com.android.tools.lint:lint-api` / `lint-checks` | Android 静态检查 | 可作为 Inspection 规则候选；Lint client、UAST、PSI、IDE 集成不能默认 ART 兼容 |
+| ASM、Guava、KXML、Gson、protobuf、Kotlin stdlib/coroutines | 基础依赖 | 优先使用兼容版本并统一锁定，检查反射/JDK API/重复类/体积 |
+
+### 16.4 XML 编辑模块的复用边界
+
+Google Maven 的 Layoutlib API、sdk-common 等能提供 Android 属性、资源和布局语义数据，但不包含完整 IntelliJ XML PSI 编辑平台。对 `source/xml` 必须逐模块拆分：
+- 纯 parser/AST/tokenizer：优先源码复用或移植；
+- IntelliJ PSI/AST/Document/VirtualFile/Project/ReadAction/WriteAction/Index 服务：先审计其平台耦合，不能将完整 IntelliJ Platform 作为 Android App 运行依赖；
+- Android 资源/namespace/属性语义：优先复用 sdk-common 等官方模型；
+- 无法在 ART 运行的 PSI/IDE 服务：通过 PSI-compatible facade 提供等价 Android Native Backend。
+
+Android XmlPullParser、SAX、DOM 可以作为基础解析组件，但单独使用它们不具备编辑态错误恢复、增量 AST、源码格式保留、补全、导航、Inspection、重构、事务和 Undo/Redo 的 Designer 级能力。
+
+### 16.5 依赖采用流程（强制）
+
+1. 核对 Google Maven POM、Gradle Module Metadata、JAR/AAR 实际内容、NOTICE/LICENSE。
+2. 检查 class major version、`java.awt`/Swing/JNA/JAXB 等桌面 API、JNI/native ABI、反射和资源路径。
+3. 检查完整传递依赖、重复类、DEX 兼容性、方法数、体积和 R8。
+4. 在 Android ART 真机/模拟器执行最小调用；JVM 单测不能代替。
+5. Layoutlib 必须验证真实 XML → Bridge → RenderResult/Bitmap → ViewInfo，并覆盖 native 初始化、字体/ICU、framework resources、自定义 View/ClassLoader。
+6. 每个包标注为直接依赖、源码裁剪、Android adapter、等价替代或排除，并记录版本组合与回归测试。
+
+**当前决策：** 直接采用官方 Layoutlib API 和 framework resources；优先复用通过 ART 验证的 Android Tools 纯逻辑模块，不重写已有的 Android 资源、SDK、Manifest 算法。Layoutlib 核心是否可原样运行、IntelliJ XML PSI 是否可移植，分别由 ART POC 决定。桌面 native runtime 不能直接当 Android .so 使用。
