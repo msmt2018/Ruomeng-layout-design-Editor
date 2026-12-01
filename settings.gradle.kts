@@ -27,6 +27,7 @@ include(
     ":xml-parser",
     ":xml-psi-api",
     ":xml-analysis-api",
+    ":xml-structure-view-api",
     ":syntax-i18n",
 )
 
@@ -37,3 +38,5 @@ project(":syntax-i18n").projectDir = file("core/syntax-i18n")
 project(":xml-parser").projectDir = file("xml/xml-parser")
 project(":xml-psi-api").projectDir = file("xml/xml-psi-api")
 project(":xml-analysis-api").projectDir = file("xml/xml-analysis-api")
+
+project(":xml-structure-view-api").projectDir = file("xml/xml-structure-view-api")
