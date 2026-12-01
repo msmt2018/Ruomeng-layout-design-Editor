@@ -1,0 +1,53 @@
+plugins {
+    id("ruomeng.android.library")
+}
+
+android {
+    namespace = "com.intellij.psi.impl.xml"
+
+    defaultConfig {
+        minSdk = 23
+    }
+
+    sourceSets {
+        getByName("main") {
+            java.setSrcDirs(listOf("src", "gen"))
+            kotlin.setSrcDirs(listOf("src", "gen"))
+            resources.setSrcDirs(listOf("resources", "resources-gen"))
+        }
+    }
+}
+
+val intellijVersion = libs.versions.intellij.platform.get()
+
+dependencies {
+    api(project(":xml-psi-api"))
+    implementation(project(":xml-parser"))
+    implementation(project(":xml-syntax"))
+
+    implementation(libs.intellij.platform.analysis)
+    implementation(libs.intellij.platform.core)
+    implementation(libs.intellij.platform.core.impl)
+    implementation(libs.intellij.platform.project.model)
+    implementation(libs.intellij.platform.editor.ui)
+    implementation(libs.intellij.platform.util)
+    implementation(libs.intellij.platform.util.multiplatform)
+    implementation(libs.intellij.platform.util.base)
+    implementation(libs.intellij.platform.syntax)
+    implementation(libs.intellij.platform.syntax.psi)
+
+    // Additional IntelliJ Platform implementation modules used by the upstream
+    // intellij.xml.psi.impl sources.
+    implementation("com.jetbrains.intellij.platform:project-model-impl:$intellijVersion")
+    implementation("com.jetbrains.intellij.platform:ide-core:$intellijVersion")
+    implementation("com.jetbrains.intellij.platform:ide-core-impl:$intellijVersion")
+    implementation("com.jetbrains.intellij.platform:lang:$intellijVersion")
+    implementation("com.jetbrains.intellij.platform:lang-impl:$intellijVersion")
+    implementation("com.jetbrains.intellij.platform:markdown-utils:$intellijVersion")
+    implementation("com.jetbrains.intellij.platform:poly-symbols:$intellijVersion")
+    implementation("com.jetbrains.intellij.platform:poly-symbols-web:$intellijVersion")
+    implementation("com.jetbrains.intellij.platform:ide-impl:$intellijVersion")
+
+    implementation(libs.jetbrains.annotations)
+    implementation(libs.kotlinx.collections.immutable)
+}
