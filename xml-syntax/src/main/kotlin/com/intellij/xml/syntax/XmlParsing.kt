@@ -1,7 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.xml.syntax
 
-import com.intellij.openapi.util.NlsContexts
+import org.jetbrains.annotations.Nls
 import com.intellij.platform.syntax.SyntaxElementType
 import com.intellij.platform.syntax.element.SyntaxTokenTypes
 import com.intellij.platform.syntax.parser.SyntaxTreeBuilder
@@ -486,7 +486,7 @@ open class XmlParsing(
     myBuilder.advanceLexer()
   }
 
-  private fun error(message: @NlsContexts.ParsingError String) {
+  private fun error(message: @Nls String) {
     myBuilder.error(message)
   }
 

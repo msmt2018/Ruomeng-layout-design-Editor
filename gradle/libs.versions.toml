@@ -22,7 +22,6 @@ kxml2 = { group = "net.sf.kxml", name = "kxml2", version.ref = "kxml2" }
 jetbrains-annotations = { group = "org.jetbrains", name = "annotations", version.ref = "jetbrains-annotations" }
 intellij-platform-syntax = { group = "com.jetbrains.intellij.platform", name = "syntax", version.ref = "intellij-platform" }
 intellij-platform-syntax-util = { group = "com.jetbrains.intellij.platform", name = "syntax-util", version.ref = "intellij-platform" }
-intellij-platform-util-multiplatform = { group = "com.jetbrains.intellij.platform", name = "util-multiplatform", version.ref = "intellij-platform" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }

@@ -25,7 +25,6 @@ android {
 dependencies {
     api(libs.intellij.platform.syntax)
     api(libs.intellij.platform.syntax.util)
-    implementation(libs.intellij.platform.util.multiplatform)
     api(libs.jetbrains.annotations)
 
     testImplementation(libs.junit)
