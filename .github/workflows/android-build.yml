@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - build/gradle-foundation
+      - 'build/gradle-foundation'
   pull_request:
   workflow_dispatch:
 
@@ -28,12 +28,15 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Install Android API 37 platform
+        run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.9.2'
 
-      - name: Bootstrap Gradle wrapper and build APK
+      - name: Build debug APK
         run: |
           chmod +x ./gradlew
           ./gradlew --version
