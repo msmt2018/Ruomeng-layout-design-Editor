@@ -18,7 +18,7 @@ jobs:
   build-and-test:
     name: Build, test and package APK
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
 
     steps:
       - name: Checkout exact commit
@@ -32,24 +32,24 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Gradle and cache
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Verify Android Gradle project and wrapper
+      - name: Verify Gradle Wrapper
         shell: bash
         run: |
           set -euo pipefail
-          if [[ ! -f ./gradlew ]]; then
-            echo "::error::Android Gradle Wrapper (./gradlew) is missing. The repository currently contains source and planning files but no buildable Android Gradle project; APK generation cannot start until the Gradle project skeleton is added."
-            exit 1
-          fi
-          if [[ ! -f ./settings.gradle && ! -f ./settings.gradle.kts ]]; then
-            echo "::error::settings.gradle(.kts) is missing."
-            exit 1
-          fi
+          test -f ./gradlew
+          test -f ./gradle/wrapper/gradle-wrapper.jar
           chmod +x ./gradlew
 
-      - name: Clean, run unit tests, lint and assemble Debug APK
+      - name: Clean, test, lint and assemble APK
         shell: bash
         run: |
           set -euo pipefail
@@ -59,25 +59,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t apks < <(find . -type f -path "*/build/outputs/apk/**/*.apk" -size +0c | sort)
+          mapfile -t apks < <(find app/build/outputs/apk -type f -name "*.apk" -size +0c | sort)
           if [[ ${#apks[@]} -eq 0 ]]; then
-            echo "::error::Gradle completed but no non-empty APK was produced."
+            echo "::error::No non-empty application APK was produced."
             exit 1
           fi
           printf 'APK files generated:\n%s\n' "${apks[@]}"
 
-      - name: Upload APK artifacts
-        if: success()
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: android-debug-apk-${{ github.sha }}
-          path: |
-            **/build/outputs/apk/**/*.apk
+          name: ruomeng-designer-debug-${{ github.sha }}
+          path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
 
-      - name: Upload test and lint reports
+      - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -90,21 +88,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Write build summary
+      - name: Build summary
         if: always()
-        shell: bash
         run: |
           {
             echo "## Android CI"
-            echo
             echo "- Commit: ${{ github.sha }}"
-            echo "- Ref: ${{ github.ref }}"
-            echo "- JDK: 21 (Temurin)"
-            echo "- Tasks: clean, testDebugUnitTest, lintDebug, assembleDebug"
+            echo "- JDK: 21"
+            echo "- Gradle: 9.7.0"
+            echo "- AGP: 9.3.1"
+            echo "- Kotlin: 2.4.21"
             echo
-            if [[ "${{ job.status }}" == "success" ]]; then
-              echo "Result: build and APK packaging succeeded."
-            else
-              echo "Result: failed. Inspect the failed step and uploaded reports."
-            fi
+            echo "Result: ${{ job.status }}"
           } >> "$GITHUB_STEP_SUMMARY"

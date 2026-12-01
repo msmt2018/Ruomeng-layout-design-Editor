@@ -1,0 +1,125 @@
+import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.dsl.LibraryExtension
+import org.gradle.api.artifacts.VersionCatalogsExtension
+import org.gradle.api.tasks.testing.Test
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
+plugins {
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.android.library) apply false
+    alias(libs.plugins.kotlin.android) apply false
+    alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.kotlin.compose) apply false
+}
+
+allprojects {
+    group = "com.zerostudio.idea.designer"
+    version = providers.gradleProperty("projectVersion").orElse("0.1.0-dev").get()
+}
+
+val catalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
+
+val jvmOnlyModules = setOf(
+    ":core:common", ":core:geometry", ":core:xml:document",
+    ":core:xml:parser", ":core:xml:model", ":core:transaction",
+    ":layoutlib:api", ":designer:scene", ":designer:interaction"
+)
+val composeModules = setOf(":designer:surface", ":platform:graphics", ":ui:theme", ":ui:editor")
+
+val moduleDependencies = mapOf(
+    ":core:geometry" to listOf(":core:common"),
+    ":core:xml:document" to listOf(":core:common"),
+    ":core:xml:parser" to listOf(":core:xml:document"),
+    ":core:xml:model" to listOf(":core:xml:document", ":core:geometry"),
+    ":core:transaction" to listOf(":core:common", ":core:xml:document"),
+    ":layoutlib:api" to listOf(":core:common", ":core:geometry", ":core:xml:document"),
+    ":layoutlib:runtime" to listOf(":layoutlib:api", ":platform:android", ":platform:graphics"),
+    ":platform:android" to listOf(":core:common", ":core:xml:document"),
+    ":platform:graphics" to listOf(":core:geometry", ":layoutlib:api"),
+    ":designer:scene" to listOf(":core:geometry", ":core:xml:model", ":layoutlib:api"),
+    ":designer:interaction" to listOf(":core:geometry", ":core:xml:model", ":core:transaction", ":designer:scene"),
+    ":designer:surface" to listOf(":designer:scene", ":designer:interaction", ":layoutlib:api", ":platform:graphics"),
+    ":editor:xml" to listOf(":core:xml:document", ":core:xml:parser", ":core:xml:model", ":core:transaction", ":platform:android"),
+    ":ui:editor" to listOf(":designer:surface", ":editor:xml", ":ui:theme", ":core:xml:model"),
+    ":app" to listOf(":ui:editor", ":ui:theme")
+)
+
+subprojects {
+    if (path == ":app") {
+        pluginManager.apply("com.android.application")
+        pluginManager.apply("org.jetbrains.kotlin.android")
+        pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
+        extensions.configure<ApplicationExtension> {
+            namespace = "com.zerostudio.idea.designer.app"
+            compileSdk = 36
+            defaultConfig {
+                applicationId = "com.zerostudio.idea.designer"
+                minSdk = 26
+                targetSdk = 36
+                versionCode = 1
+                versionName = project.version.toString()
+                testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+            }
+            compileOptions {
+                sourceCompatibility = JavaVersion.VERSION_17
+                targetCompatibility = JavaVersion.VERSION_17
+            }
+            buildFeatures {
+                compose = true
+                buildConfig = true
+            }
+            packaging {
+                resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/DEPENDENCIES")
+            }
+        }
+        dependencies.add("implementation", catalog.findLibrary("androidx-activity-compose").get())
+        dependencies.add("implementation", dependencies.platform(catalog.findLibrary("androidx-compose-bom").get()))
+        dependencies.add("implementation", catalog.findLibrary("androidx-compose-ui").get())
+        dependencies.add("implementation", catalog.findLibrary("androidx-compose-material3").get())
+        dependencies.add("testImplementation", catalog.findLibrary("junit").get())
+        dependencies.add("androidTestImplementation", catalog.findLibrary("androidx-test-ext-junit").get())
+        dependencies.add("androidTestImplementation", catalog.findLibrary("androidx-test-espresso-core").get())
+    } else if (path in jvmOnlyModules) {
+        pluginManager.apply("org.jetbrains.kotlin.jvm")
+        extensions.configure<KotlinJvmProjectExtension> {
+            jvmToolchain(21)
+            compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
+        }
+        dependencies.add("testImplementation", catalog.findLibrary("kotlin-test-junit").get())
+        dependencies.add("testImplementation", catalog.findLibrary("junit").get())
+        tasks.withType<Test>().configureEach { useJUnit() }
+    } else {
+        pluginManager.apply("com.android.library")
+        pluginManager.apply("org.jetbrains.kotlin.android")
+        if (path in composeModules) pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
+        extensions.configure<LibraryExtension> {
+            namespace = "com.zerostudio.idea.designer." + path.removePrefix(":").replace(':', '.')
+            compileSdk = 36
+            defaultConfig { minSdk = 26 }
+            compileOptions {
+                sourceCompatibility = JavaVersion.VERSION_17
+                targetCompatibility = JavaVersion.VERSION_17
+            }
+            if (path in composeModules) buildFeatures.compose = true
+        }
+        if (path in composeModules) {
+            dependencies.add("implementation", dependencies.platform(catalog.findLibrary("androidx-compose-bom").get()))
+            dependencies.add("implementation", catalog.findLibrary("androidx-compose-ui").get())
+            dependencies.add("implementation", catalog.findLibrary("androidx-compose-ui-graphics").get())
+            dependencies.add("implementation", catalog.findLibrary("androidx-compose-foundation").get())
+            dependencies.add("implementation", catalog.findLibrary("androidx-compose-material3").get())
+            dependencies.add("implementation", catalog.findLibrary("androidx-compose-ui-tooling-preview").get())
+            dependencies.add("debugImplementation", catalog.findLibrary("androidx-compose-ui-tooling").get())
+        }
+    }
+
+    moduleDependencies[path].orEmpty().forEach { dependencyPath ->
+        dependencies.add("implementation", rootProject.project(dependencyPath))
+    }
+
+    tasks.withType<KotlinCompile>().configureEach {
+        compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
