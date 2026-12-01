@@ -39,6 +39,11 @@ dependencies {
     // Additional IntelliJ Platform implementation modules used by the upstream
     // intellij.xml.psi.impl sources.
     implementation("com.jetbrains.intellij.platform:project-model-impl:$intellijVersion")
+    implementation("com.jetbrains.intellij.platform:jps-model-serialization:$intellijVersion")
+    implementation("com.jetbrains.intellij.platform:util-jdom:$intellijVersion")
+    implementation("com.jetbrains.intellij.platform:util-xml-dom:$intellijVersion")
+    implementation("com.jetbrains.intellij.platform:concurrency:$intellijVersion")
+    implementation("com.jetbrains.intellij.platform:util-ui:$intellijVersion")
     implementation("com.jetbrains.intellij.platform:ide-core:$intellijVersion")
     implementation("com.jetbrains.intellij.platform:ide-core-impl:$intellijVersion")
     implementation("com.jetbrains.intellij.platform:lang:$intellijVersion")
