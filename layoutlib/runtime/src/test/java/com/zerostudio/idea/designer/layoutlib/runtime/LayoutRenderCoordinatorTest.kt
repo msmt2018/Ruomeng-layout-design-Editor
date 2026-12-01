@@ -20,7 +20,7 @@ class LayoutRenderCoordinatorTest {
         val engine = FakeRenderEngine()
         val coordinator = LayoutRenderCoordinator(
             engine = engine,
-            parentScope = backgroundScope,
+            parentScope = this,
             debounceMillis = 0L,
             renderDispatcher = StandardTestDispatcher(testScheduler)
         )
