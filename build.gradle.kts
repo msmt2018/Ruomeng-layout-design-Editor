@@ -27,6 +27,10 @@ val jvmOnlyModules = setOf(
     ":core:xml:parser", ":core:xml:model", ":core:transaction",
     ":layoutlib:api", ":designer:scene", ":designer:interaction"
 )
+val androidLibraryModules = setOf(
+    ":layoutlib:runtime", ":platform:android", ":platform:graphics",
+    ":designer:surface", ":editor:xml", ":ui:theme", ":ui:editor"
+)
 val composeModules = setOf(":designer:surface", ":platform:graphics", ":ui:theme", ":ui:editor")
 val apiModuleDependencies = mapOf(
     ":core:xml:document" to listOf(":core:common"),
@@ -106,7 +110,7 @@ subprojects {
         dependencies.add("testImplementation", catalog.findLibrary("kotlin-test-junit").get())
         dependencies.add("testImplementation", catalog.findLibrary("junit").get())
         tasks.withType<Test>().configureEach { useJUnit() }
-    } else {
+    } else if (path in androidLibraryModules) {
         pluginManager.apply("com.android.library")
         if (path in composeModules) pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
         extensions.configure<LibraryExtension> {
