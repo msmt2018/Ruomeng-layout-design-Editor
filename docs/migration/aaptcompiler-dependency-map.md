@@ -1,37 +1,46 @@
-# AAPT compiler migration dependency map
+# AAPT compiler Android Library dependency map
 
-This map is based on the current root copy of `aaptcompiler/BUILD` and `aaptcompiler/build.gradle`. It records dependencies that must be satisfied before this module can become a buildable Android Library.
+The migrated module is located at `xml/aaptcompiler` and is included in Gradle as `:aaptcompiler`. The original source tree, package names, tests, NOTICE and lint baselines remain in place.
 
-## Verified compile dependencies
+## Source and generated code
 
-`aaptcompiler` depends on:
+The module contains five upstream AAPT2 protobuf schemas under `src/main/proto`:
 
-| Dependency | Upstream target / artifact | Current repository state |
+- `ApkInfo.proto`
+- `Configuration.proto`
+- `ResourceMetadata.proto`
+- `Resources.proto`
+- `ResourcesInternal.proto`
+
+The Gradle Protobuf plugin generates the corresponding Java messages from these checked-in schemas. This avoids a separate Bazel-only `:aapt2-proto` project and does not replace generated message types with placeholders.
+
+## Compile and runtime dependencies
+
+| Dependency | Artifact | Purpose |
 | --- | --- | --- |
-| AAPT2 proto model | `//tools/base/build-system/aapt2-proto` | No root `aapt2-proto` module is present; the original `source/aapt2` tree is separate and must be inspected for the actual proto definitions/generation inputs |
-| Android tools common | `//tools/base/common:tools.common` | No root `common` module is present |
-| Layoutlib API | `//tools/base/layoutlib-api:tools.layoutlib-api` | Original source exists at `source/layoutlib-api`, but it has not yet been copied to a root Android Gradle module |
-| Guava | `com.google.guava:guava` | External Maven dependency |
-| Protobuf | `com.google.protobuf:protobuf-java` | External Maven dependency |
-| Kotlin stdlib | Kotlin standard library | External Maven dependency |
+| Android tools common | `com.android.tools:common:32.3.1` | `FileUtils`, resource types, visibility and `ILogger` |
+| Layoutlib API | `com.android.tools.layoutlib:layoutlib-api:32.3.1` | Upstream AAPT compiler API dependency |
+| Protobuf runtime | `com.google.protobuf:protobuf-java:4.31.1` | Generated AAPT2 message classes and serialization |
+| Protobuf compiler | `com.google.protobuf:protoc:4.31.1` | Reproducible proto source generation |
+| Guava | `com.google.guava:guava:33.4.0-android` | Upstream collection/util APIs |
+| StAX API | `javax.xml.stream:stax-api:1.0-2` | Compile-time `javax.xml.stream` contracts |
+| StAX implementation | `com.fasterxml.woodstox:woodstox-core:7.1.0` | Runtime XML stream reader implementation on Android |
 
-The upstream Gradle build also references project modules for AAPT2 proto, common, and layoutlib-api. The checked-in Bazel target confirms these are compile-time dependencies, not merely test dependencies.
+The protobuf Gradle plugin is pinned to 0.10.0 because its release notes explicitly add compatibility for Android Gradle Plugin 9. The Android tools artifacts use the same 32.3.1 release line already declared in the root version catalog.
 
-## Ordering impact
+## Android constraints
 
-The proposed first-layer order cannot compile `aaptcompiler` until these dependencies are addressed:
+- `minSdk = 26` is set because the source uses `java.nio.file`.
+- Android does not expose `javax.xml.stream` in its platform API surface. StAX is therefore supplied as a packaged runtime dependency rather than relying on the host JDK.
+- The module is a standard `com.android.library` project and builds an AAR. It is not yet added to the application dependency graph; APK integration and Android runtime smoke testing follow once the library build is green and the next XML module migration is coordinated.
 
-1. Retrieve and migrate the exact `tools/base/build-system/aapt2-proto` source/proto generation inputs. Do not assume the partial `source/aapt2` directory is a drop-in replacement.
-2. Retrieve/copy the required `tools/base/common` APIs and migrate the real implementations needed by `aaptcompiler`.
-3. Copy and migrate `source/layoutlib-api` into a root module, or use a verified published API artifact temporarily. Since `layoutlib-api` is listed in the second layer, its API surface must be moved forward as a prerequisite or the module order must be adjusted.
-4. Only then convert `aaptcompiler` to the Android Gradle convention and compile its production sources.
+## Verification
 
-The root project currently contains no `aapt2-proto`, `common`, or root `layoutlib-api` module, so `aaptcompiler` should not be added to `settings.gradle.kts` yet. Doing so would produce a knowingly incomplete build graph.
+Run:
 
-## Migration constraints
+```bash
+./gradlew --configure-on-demand :aaptcompiler:assembleDebug
+./gradlew --configure-on-demand :aaptcompiler:testDebugUnitTest
+```
 
-- Preserve the complete AAPT compiler implementation and its original package names.
-- Keep proto schema sources and generated Java/Kotlin outputs reproducible.
-- Preserve upstream tests and test fixtures; do not remove them to make the library compile.
-- Do not substitute empty proto messages, no-op common utilities, or a reduced Layoutlib API.
-- Verify resource/proto parsing behavior and actual APK packaging after the dependency modules are migrated.
+The first command compiles all production Kotlin/Java sources and generated protobuf sources. The second verifies the preserved tests and their test-only Android tools dependencies. Do not remove source or tests to make either task pass.

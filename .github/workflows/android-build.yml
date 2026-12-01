@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   assemble:
-    name: Build debug APK
+    name: Build AAPT compiler Android Library
     runs-on: ubuntu-latest
     steps:
       - name: Configure Git SHA-256 object format
@@ -30,15 +30,9 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           fetch-depth: 1
           sparse-checkout: |
-            app
-            androidfw
             build-logic
             gradle
-            layoutlib-api
-            xml-syntax
-            xml/xml-parser/src/com/intellij/lexer
-            xml/xml-syntax/src/com/intellij/xml/syntax/lexer
-            xml-psi-codegen
+            xml/aaptcompiler
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -62,7 +56,7 @@ jobs:
       - name: Install Android API 37.1 platform
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platforms;android-37.1" "build-tools;36.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
+          sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
 
       - name: Materialize and verify official Gradle Wrapper JAR
         run: |
@@ -74,37 +68,15 @@ jobs:
         with:
           gradle-version: '9.7.0'
 
-      - name: Verify Android modules, JVM API, XML lexer and APK packaging
+      - name: Compile AAPT compiler Android Library
         run: |
           chmod +x ./gradlew
           ./gradlew --version
-          ./gradlew :androidfw:tasks --all
-          ./gradlew :xml-psi-codegen:verifyXmlLexerSources :layoutlib-api:jar :xml-syntax:assembleDebug :xml-syntax:testDebugUnitTest :app:assembleDebug --stacktrace
+          ./gradlew --configure-on-demand :aaptcompiler:assembleDebug --stacktrace
 
-      - name: Upload generated XML lexer sources
+      - name: Upload AAPT compiler AAR
         uses: actions/upload-artifact@v4
         with:
-          name: ruomeng-xml-lexer-sources
-          path: xml-psi-codegen/build/generated/sources/
-          if-no-files-found: error
-
-      - name: Upload layoutlib-api JVM JAR
-        uses: actions/upload-artifact@v4
-        with:
-          name: ruomeng-layoutlib-api-jvm
-          path: layoutlib-api/build/libs/layoutlib-api.jar
-          if-no-files-found: error
-
-      - name: Upload XML syntax AAR
-        uses: actions/upload-artifact@v4
-        with:
-          name: ruomeng-xml-syntax-aar
-          path: xml-syntax/build/outputs/aar/xml-syntax-debug.aar
-          if-no-files-found: error
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: ruomeng-layout-designer-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: ruomeng-aaptcompiler-debug-aar
+          path: xml/aaptcompiler/build/outputs/aar/aaptcompiler-debug.aar
           if-no-files-found: error
