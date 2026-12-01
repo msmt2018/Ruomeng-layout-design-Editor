@@ -56,14 +56,22 @@ val xmlJavaLexers = listOf(
     ),
 )
 
-val xmlKotlinLexers = listOf(
-    registerXmlLexer(
-        taskName = "generateXmlSyntaxLexer",
-        sourcePath = "xml-syntax/src/com/intellij/xml/syntax/lexer/_XmlLexer.flex",
-        packageNameValue = "com.intellij.xml.syntax.lexer",
-        outputPath = "com/intellij/xml/syntax/lexer/__XmlLexer.kt",
-    ),
-)
+val xmlSyntaxLexer = registerXmlLexer(
+    taskName = "generateXmlSyntaxLexer",
+    sourcePath = "xml-syntax/src/com/intellij/xml/syntax/lexer/_XmlLexer.flex",
+    packageNameValue = "com.intellij.xml.syntax.lexer",
+    outputPath = "com/intellij/xml/syntax/lexer/__XmlLexer.kt",
+).also {
+    it.configure {
+        skeleton.set(
+            rootProject.layout.projectDirectory.file(
+                "build-logic/lexer/idea-flex-kotlin.skeleton"
+            )
+        )
+    }
+}
+
+val xmlKotlinLexers = listOf(xmlSyntaxLexer)
 
 tasks.register("generateXmlJavaLexers") {
     group = "code generation"
