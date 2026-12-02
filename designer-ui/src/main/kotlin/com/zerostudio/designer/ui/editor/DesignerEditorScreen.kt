@@ -38,8 +38,14 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var panelMode by remember { mutableStateOf(PanelMode.Tree) }
     val editorState = remember { EditorStateHolder() }
     val selected = editorState.state.selectedNode?.type ?: "TextView"
-    val onSelectComponent: (String) -> Unit = { nodeId ->
-        editorState.dispatch(EditorCommand.SelectNode(nodeId))
+    val onSelectComponent: (String) -> Unit = { componentType ->
+        val existing = editorState.state.document.root.children.firstOrNull { it.type == componentType }
+        if (existing != null) {
+            editorState.dispatch(EditorCommand.SelectNode(existing.id))
+        } else {
+            val id = "${componentType.lowercase()}_${editorState.state.document.root.children.size + 1}"
+            editorState.dispatch(EditorCommand.AddNode("root", com.zerostudio.designer.ui.editor.model.LayoutNode(id, componentType)))
+        }
     }
     var device by remember { mutableStateOf("Pixel 8 Pro · API 35") }
     var landscape by remember { mutableStateOf(false) }
@@ -77,14 +83,14 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         )
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             MobilePanelTabs(panelMode) { panelMode = it }
-                            MobilePanel(panelMode, selected, { selected = it }, { colorDialog = true },
+                            MobilePanel(panelMode, selected, onSelectComponent, { colorDialog = true },
                                 Modifier.weight(1f).fillMaxWidth())
                         }
                     }
                 } else {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         if (view != ViewMode.Code) {
-                            LeftPanel(panelMode, selected, { selected = it }, { panelMode = it },
+                            LeftPanel(panelMode, selected, onSelectComponent, { panelMode = it },
                                 if (medium) 190.dp else windowWidth * leftFraction)
                             DragDivider(Modifier.fillMaxHeight().width(7.dp)) {
                                 leftFraction = (leftFraction + it / windowWidth.value).coerceIn(.16f, .34f)
