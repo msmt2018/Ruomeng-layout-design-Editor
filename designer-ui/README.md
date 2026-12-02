@@ -10,9 +10,10 @@ The library exposes `com.zerostudio.designer.ui.LayoutEditor()`. The host Activi
 - Project tabs, device/API selector, orientation and theme controls, Design/Split/Code editor modes.
 - Design, Blueprint, combined preview and 3D hierarchy presentation modes.
 - Resizable side-panel dividers on larger windows.
-- Palette search and categories; selectable component tree.
-- Expandable Declared Attributes, Layout, Common Attributes and All Attributes sections.
-- Constraint widget presentation and editable demo attribute values.
+- Read-only Demo Palette search/categories; selectable component tree.
+- Expandable Declared Attributes, Layout, Common Attributes and All Attributes sections; inspector search filters declared keys/values.
+- Typed dropdown editors for visibility, gravity, layout dimensions and ConstraintLayout bias values; free-form fields remain available for other attributes.
+- Constraint widget presentation and editable demo attribute values. Anchor-to-document binding remains pending.
 - HSV color picker with live preview and HEX output.
 - Device matrix and XML source demo panels.
 
