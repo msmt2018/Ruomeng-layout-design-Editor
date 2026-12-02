@@ -66,7 +66,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             Column(Modifier.fillMaxSize()) {
                 ProjectTabs()
                 GlobalToolbar(device, { device = it }, landscape, { landscape = !landscape },
-                    night, { night = !night }, view, { view = it }, compact)
+                    night, { night = !night }, view, { view = it }, compact,
+                    editorState.canUndo, editorState.canRedo, editorState::undo, editorState::redo)
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
                     { zoom = it.coerceIn(.25f, 2f) }, compact)
                 if (compact) {
@@ -136,7 +137,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
 
 @Composable private fun GlobalToolbar(
     device: String, onDevice: (String) -> Unit, landscape: Boolean, onOrientation: () -> Unit,
-    night: Boolean, onTheme: () -> Unit, view: ViewMode, onView: (ViewMode) -> Unit, compact: Boolean
+    night: Boolean, onTheme: () -> Unit, view: ViewMode, onView: (ViewMode) -> Unit, compact: Boolean,
+    canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().height(42.dp).background(panel).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         var expanded by remember { mutableStateOf(false) }
@@ -151,6 +153,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
         }
         ToolChip(if (landscape) "▱" else "▯", Modifier.clickable(onClick = onOrientation))
         ToolChip(if (night) "☾" else "☀", Modifier.clickable(onClick = onTheme))
+        ToolChip("↶", Modifier.clickable(enabled = canUndo, onClick = onUndo))
+        ToolChip("↷", Modifier.clickable(enabled = canRedo, onClick = onRedo))
         Spacer(Modifier.weight(1f))
         Row(Modifier.clip(RoundedCornerShape(5.dp)).background(Color(0xFF15171B)).padding(2.dp)) {
             ViewMode.entries.forEach {
