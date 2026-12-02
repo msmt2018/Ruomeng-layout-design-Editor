@@ -95,7 +95,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var centerSplitRatio by rememberSaveable { mutableFloatStateOf(.78f) }
     var deviceToolTab by rememberSaveable { mutableIntStateOf(0) }
     var bottomWindowVisible by rememberSaveable { mutableStateOf(true) }
-    var bottomWindowTab by rememberSaveable { mutableIntStateOf(0) }
+    var bottomWindowTab by rememberSaveable { mutableIntStateOf(4) }
     var bottomWindowHeight by rememberSaveable { mutableFloatStateOf(168f) }
     var floatingToolsVisible by rememberSaveable { mutableStateOf(false) }
     var floatingToolsTab by rememberSaveable { mutableIntStateOf(0) }
@@ -108,7 +108,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
         rightFraction = .27f
         centerSplitRatio = .78f
         bottomWindowVisible = true
-        bottomWindowTab = 0
+        bottomWindowTab = 4
         bottomWindowHeight = 168f
         floatingToolsVisible = false
         floatingToolsTab = 0
@@ -270,11 +270,16 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         }
                         DockableWindowTabGroup(
                             title = "Tool Windows",
-                            tabs = listOf("Problems", "Build", "Logcat"),
+                            tabs = listOf("Palette", "Tree", "Attributes", "Device", "Problems", "Build", "Logcat"),
                             selectedIndex = bottomWindowTab,
                             onSelectTab = { bottomWindowTab = it },
                             modifier = Modifier.fillMaxWidth().height(bottomWindowHeight.dp)
-                        ) { tab -> DesktopBottomToolContent(tab) }
+                        ) { tab -> DesktopWorkspaceToolContent(
+                            tab, editorState.state.document.root, editorState.state.selectedNodeId,
+                            onSelectNode, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode,
+                            onAttributeChange, { colorDialog = true }, device,
+                            { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }
+                        ) }
                     }
                     }
                 }
@@ -295,7 +300,9 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                     floatingToolsWidth = (floatingToolsWidth + dx / density).coerceIn(300f, (windowWidth.value - 32f).coerceAtLeast(300f))
                     floatingToolsHeight = (floatingToolsHeight + dy / density).coerceIn(240f, (windowHeight.value - 150f).coerceAtLeast(240f))
                 },
-                onClose = { floatingToolsVisible = false }, root = editorState.state.document.root,
+                onClose = { floatingToolsVisible = false },
+                onDockToBottom = { bottomWindowVisible = true; bottomWindowTab = floatingToolsTab; floatingToolsVisible = false },
+                root = editorState.state.document.root,
                 selectedId = editorState.state.selectedNodeId, onSelectNode = onSelectNode,
                 onAddChild = onAddChild, onRemoveNode = onRemoveNode, onDuplicateNode = onDuplicateNode,
                 onMoveNode = onMoveNode, onAttributeChange = onAttributeChange, onColor = { colorDialog = true },
@@ -336,7 +343,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 label,
                 Modifier.clip(RoundedCornerShape(3.dp))
                     .background(if (bottomVisible) Color(0xFF293B56) else Color.Transparent)
-                    .clickable { onShowBottom(index) }
+                    .clickable { onShowBottom(index + 4) }
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 color = if (bottomVisible) fg else muted,
                 fontSize = 8.sp
@@ -351,11 +358,27 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     }
 }
 
+@Composable private fun DesktopWorkspaceToolContent(
+    tab: Int, root: LayoutNode, selectedId: String, onSelectNode: (String) -> Unit,
+    onAddChild: (String) -> Unit, onRemoveNode: (String) -> Unit,
+    onDuplicateNode: (String) -> Unit, onMoveNode: (String, Int) -> Unit,
+    onAttributeChange: (String, String?) -> Unit, onColor: () -> Unit,
+    device: String, onDevice: (String) -> Unit
+) {
+    when (tab) {
+        0 -> Palette()
+        1 -> Tree(root, selectedId, onSelectNode, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode)
+        2 -> Inspector(root.findById(selectedId), root, onAttributeChange, onColor, Modifier.fillMaxSize())
+        3 -> DeviceMatrix(device, onDevice)
+        else -> DesktopBottomToolContent(tab - 4)
+    }
+}
+
 @Composable private fun FloatingToolWindow(
     modifier: Modifier = Modifier,
     selectedTab: Int, onSelectTab: (Int) -> Unit,
     offsetX: Float, offsetY: Float, width: Float, height: Float,
-    onDrag: (Float, Float) -> Unit, onResize: (Float, Float) -> Unit, onClose: () -> Unit,
+    onDrag: (Float, Float) -> Unit, onResize: (Float, Float) -> Unit, onClose: () -> Unit, onDockToBottom: () -> Unit,
     root: LayoutNode, selectedId: String, onSelectNode: (String) -> Unit,
     onAddChild: (String) -> Unit, onRemoveNode: (String) -> Unit,
     onDuplicateNode: (String) -> Unit, onMoveNode: (String, Int) -> Unit,
@@ -388,7 +411,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             }
             if (!minimized) DockableWindowTabGroup(
                 title = "Workspace Tools",
-                tabs = listOf("Palette", "Tree", "Attributes", "Device", "Problems"),
+                tabs = listOf("Palette", "Tree", "Attributes", "Device", "Problems", "Build", "Logcat"),
                 selectedIndex = selectedTab, onSelectTab = onSelectTab,
                 modifier = Modifier.weight(1f).fillMaxWidth()
             ) { tab ->
@@ -397,7 +420,9 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                     1 -> Tree(root, selectedId, onSelectNode, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode)
                     2 -> Inspector(root.findById(selectedId), root, onAttributeChange, onColor, Modifier.fillMaxSize())
                     3 -> DeviceMatrix(device, onDevice)
-                    else -> DesktopBottomToolContent(0)
+                    4 -> DesktopBottomToolContent(0)
+                    5 -> DesktopBottomToolContent(1)
+                    else -> DesktopBottomToolContent(2)
                 }
             }
             if (!minimized) Row(Modifier.fillMaxWidth().height(22.dp).background(Color(0xFF202329)),
