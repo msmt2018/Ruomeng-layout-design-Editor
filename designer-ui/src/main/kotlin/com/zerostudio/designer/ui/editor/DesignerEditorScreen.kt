@@ -123,7 +123,10 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 }
                 StatusBar(compact)
             }
-            if (colorDialog) ColorPickerDialog({ colorDialog = false }, { colorDialog = false })
+            if (colorDialog) ColorPickerDialog(
+                onDismiss = { colorDialog = false },
+                onApply = { hex -> onAttributeChange("android:textColor", hex); colorDialog = false }
+            )
         }
     }
 }
