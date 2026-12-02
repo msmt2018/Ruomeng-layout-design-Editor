@@ -79,3 +79,11 @@ The current canvas nodes are clickable and update Component Tree selection. The 
 4. Replace sample device profiles with SDK device definitions and real hardware configuration overrides.
 5. Add drag/drop transactions, accessibility semantics, keyboard shortcuts and deterministic Compose UI tests.
 6. Integrate device-art resources and the full skin composition pipeline only after the Android-compatible resource/artwork adapters are ready.
+
+
+## 9. Workbench interaction additions
+
+- The toolbar overflow menu now exposes **Inspect Layout** and **Search Components**.
+- Layout Validation currently checks the demo tree for missing `android:layout_width` / `android:layout_height` and unresolved `TODO` values. Selecting an issue navigates to the component and opens the Attributes panel. This is intentionally a demo validator, not a replacement for Android Lint, resource linking or XML PSI diagnostics.
+- The Attributes panel's Declared Attributes section now lists the selected node's complete attribute map, supports editing and removal, and offers a small insertion menu for common Android attributes. All changes flow through `EditorCommand.SetAttribute` and therefore participate in undo/redo.
+- The XML serializer test now expects XML 1.0 escaping for `>` as `&gt;`; the previous assertion incorrectly expected the raw character.
