@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   assemble:
-    name: Build Designer UI, AAPT Compiler and Android XML API Libraries
+    name: Build Layout Editor APK and Android Libraries
     runs-on: ubuntu-latest
     steps:
       - name: Configure Git SHA-256 object format
@@ -85,7 +85,7 @@ jobs:
           # Maven Central occasionally rate-limits parallel artifact downloads (HTTP 429).
           # Retry only that transient failure; fail immediately for source/configuration errors.
           for attempt in 1 2 3; do
-            if ./gradlew --max-workers=2 --configure-on-demand :designer-ui:assembleDebug :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug :xml-analysis-api:assembleDebug :designer-ui:testDebugUnitTest --stacktrace > gradle-build.log 2>&1; then
+            if ./gradlew --max-workers=2 --configure-on-demand :app:assembleDebug :designer-ui:assembleDebug :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug :xml-analysis-api:assembleDebug :designer-ui:testDebugUnitTest --stacktrace > gradle-build.log 2>&1; then
               cat gradle-build.log
               exit 0
             else
@@ -101,11 +101,12 @@ jobs:
             sleep $((attempt * 20))
           done
 
-      - name: Upload Designer UI, AAPT Compiler and Android XML API AARs
+      - name: Upload installable Layout Editor APK and Android library AARs
         uses: actions/upload-artifact@v4
         with:
-          name: ruomeng-android-libraries-debug-aar
+          name: ruomeng-layout-editor-debug-apk-and-libraries
           path: |
+            app/build/outputs/apk/debug/app-debug.apk
             designer-ui/build/outputs/aar/designer-ui-debug.aar
             xml/aaptcompiler/build/outputs/aar/aaptcompiler-debug.aar
             xml/xml-parser/build/outputs/aar/xml-parser-debug.aar
