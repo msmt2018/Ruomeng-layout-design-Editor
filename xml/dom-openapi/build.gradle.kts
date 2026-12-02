@@ -11,21 +11,25 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.setSrcDirs(listOf("src"))
-            kotlin.setSrcDirs(listOf("src"))
-            resources.setSrcDirs(listOf("resources"))
-
-            // These classes implement IntelliJ's Swing editor widgets. They are
-            // intentionally kept in the upstream tree, but are not part of the
-            // Android runtime source set.
-            java.exclude(
-                "com/intellij/util/xml/ui/**",
-                "com/intellij/codeInsight/navigation/DomGotoRelatedItem.java",
+            // Keep the upstream source tree intact while filtering desktop-only
+            // Swing editor widgets out of the Android Java/Kotlin compilation.
+            java.srcDir(
+                fileTree("src") {
+                    exclude(
+                        "com/intellij/util/xml/ui/**",
+                        "com/intellij/codeInsight/navigation/DomGotoRelatedItem.java",
+                    )
+                }
             )
-            kotlin.exclude(
-                "com/intellij/util/xml/ui/**",
-                "com/intellij/codeInsight/navigation/DomGotoRelatedItem.kt",
+            kotlin.srcDir(
+                fileTree("src") {
+                    exclude(
+                        "com/intellij/util/xml/ui/**",
+                        "com/intellij/codeInsight/navigation/DomGotoRelatedItem.kt",
+                    )
+                }
             )
+            resources.srcDir("resources")
         }
     }
 }
