@@ -336,16 +336,65 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
 }
 
 @Composable private fun ConstraintWidget() {
-    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("●", color = accent, fontSize = 11.sp)
+    var top by remember { mutableStateOf(true) }
+    var bottom by remember { mutableStateOf(true) }
+    var start by remember { mutableStateOf(true) }
+    var end by remember { mutableStateOf(false) }
+    var widthMode by remember { mutableStateOf("wrap_content") }
+    var heightMode by remember { mutableStateOf("wrap_content") }
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        ConstraintAnchor(top) { top = !top }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("●", color = accent, fontSize = 11.sp)
-            Box(Modifier.padding(horizontal = 5.dp).size(86.dp, 60.dp).border(1.dp, accent, RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
-                Text("↕\nView\n↔", color = muted, fontSize = 9.sp)
+            ConstraintAnchor(start) { start = !start }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.size(88.dp, 58.dp)
+                        .border(1.dp, accent, RoundedCornerShape(3.dp))
+                        .background(Color(0xFF202630), RoundedCornerShape(3.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("TextView", color = fg, fontSize = 8.sp)
+                        Text("H 0.5 · V 0.5", color = muted, fontSize = 7.sp)
+                    }
+                }
+                Text("↕  8dp  ↕", color = muted, fontSize = 7.sp)
             }
-            Text("●", color = accent, fontSize = 11.sp)
+            ConstraintAnchor(end) { end = !end }
         }
-        Text("●", color = accent, fontSize = 11.sp)
+        ConstraintAnchor(bottom) { bottom = !bottom }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("W: $widthMode", "H: $heightMode").forEachIndexed { index, label ->
+                var expanded by remember { mutableStateOf(false) }
+                Box(Modifier.weight(1f)) {
+                    Text(label, Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp))
+                        .background(raised).clickable { expanded = true }.padding(5.dp),
+                        color = fg, fontSize = 7.sp)
+                    DropdownMenu(expanded, { expanded = false }) {
+                        listOf("wrap_content", "0dp", "match_parent").forEach { value ->
+                            DropdownMenuItem(text = { Text(value, fontSize = 9.sp) }, onClick = {
+                                if (index == 0) widthMode = value else heightMode = value
+                                expanded = false
+                            })
+                        }
+                    }
+                }
+            }
+        }
+        Text(
+            "Constraints  T:${if (top) "●" else "○"}  B:${if (bottom) "●" else "○"}  S:${if (start) "●" else "○"}  E:${if (end) "●" else "○"}",
+            color = muted, fontSize = 7.sp, modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+}
+
+@Composable private fun ConstraintAnchor(connected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(24.dp).clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(if (connected) "●" else "○", color = if (connected) accent else muted, fontSize = 13.sp)
     }
 }
 
