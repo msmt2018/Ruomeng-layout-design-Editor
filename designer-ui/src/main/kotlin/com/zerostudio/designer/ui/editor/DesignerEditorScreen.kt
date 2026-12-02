@@ -109,7 +109,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         }
                         if (view != ViewMode.Code) {
                             DragDivider(Modifier.fillMaxHeight().width(7.dp)) {
-                                rightFraction = (rightFraction - it / maxWidth.value).coerceIn(.2f, .38f)
+                                rightFraction = (rightFraction - it / windowWidth.value).coerceIn(.2f, .38f)
                             }
                             Inspector(selected, { colorDialog = true },
                                 Modifier.width(if (medium) 224.dp else windowWidth * rightFraction).fillMaxHeight())
