@@ -220,18 +220,27 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable private fun LeftPanel(mode: PanelMode, root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onMode: (PanelMode) -> Unit, width: Dp) {
-    Column(Modifier.width(width).fillMaxHeight().background(panel)) {
-        Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.width(width).fillMaxHeight().background(Color(0xFF1B1D22))) {
+        Row(Modifier.fillMaxWidth().height(30.dp).background(Color(0xFF202329)).padding(horizontal = 9.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(if (mode == PanelMode.Palette) "Palette" else "Component Tree", color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text("⌕", Modifier.clickable { onMode(if (mode == PanelMode.Tree) PanelMode.Palette else PanelMode.Tree) }.padding(horizontal = 5.dp), color = muted, fontSize = 13.sp)
+            Text("⋮", color = muted, fontSize = 13.sp)
+        }
+        Row(Modifier.fillMaxWidth().height(27.dp).background(Color(0xFF17191E)), verticalAlignment = Alignment.CenterVertically) {
             listOf(PanelMode.Palette to "Palette", PanelMode.Tree to "Component Tree").forEach { (key, title) ->
-                Text(title, Modifier.weight(1f).clickable { onMode(key) }.padding(horizontal = 5.dp),
-                    color = if (mode == key) fg else muted, fontSize = 9.sp)
+                val active = mode == key
+                Column(Modifier.weight(1f).fillMaxHeight().clickable { onMode(key) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                    Text(title, color = if (active) fg else muted, fontSize = 8.sp)
+                    Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(2.dp).background(if (active) accent else Color.Transparent))
+                }
             }
         }
         HorizontalDivider(color = divider)
-        if (mode == PanelMode.Palette) Palette() else Tree(root, selectedId, onSelect)
+        Box(Modifier.fillMaxSize().padding(top = 3.dp)) { if (mode == PanelMode.Palette) Palette() else Tree(root, selectedId, onSelect) }
     }
 }
-
 @Composable private fun MobilePanel(mode: PanelMode, root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onAttributeChange: (String, String?) -> Unit, selectedDevice: String, onDeviceSelected: (String) -> Unit, onColor: () -> Unit, modifier: Modifier) {
     Column(modifier.background(panel)) {
         Text(mode.name, Modifier.padding(10.dp), color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
