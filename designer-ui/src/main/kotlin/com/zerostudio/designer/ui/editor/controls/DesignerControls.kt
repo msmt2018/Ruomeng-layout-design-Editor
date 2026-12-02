@@ -87,19 +87,19 @@ fun DesignerPropertyControl(
 ) {
     var expanded by remember(name) { mutableStateOf(false) }
     var input by remember(value) { mutableStateOf(value) }
-    var customMode by remember(name, value) { mutableStateOf(false) }
+    var customMode by remember(name) { mutableStateOf(false) }
     val isDimension = (
         name.contains("margin", ignoreCase = true) ||
             name.contains("padding", ignoreCase = true) ||
             name.contains("width", ignoreCase = true) ||
             name.contains("height", ignoreCase = true) ||
             name.contains("textSize", ignoreCase = true) ||
-            Regex("-?\\d+(?:\\\\.\\d+)?(?:dp|sp|px)").matches(value)
+            Regex("-?\\d+(?:\\.\\d+)?(?:dp|sp|px)").matches(value)
         )
     var dimensionUnit by remember(name) {
         mutableStateOf(Regex("[a-zA-Z]+$").find(value)?.value?.takeIf { it in setOf("dp", "sp", "px") } ?: "dp")
     }
-    val dimensionNumber = Regex("^-?\\d+(?:\\\\.\\d+)?").find(value)?.value ?: "0"
+    val dimensionNumber = Regex("^-?\\d+(?:\\.\\d+)?").find(value)?.value ?: "0"
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.weight(.9f), color = Color(0xFF9AA2B1), fontSize = 8.sp)
         if (choices.isNotEmpty() && !customMode) {
@@ -130,7 +130,7 @@ fun DesignerPropertyControl(
                 BasicTextField(
                     value = dimensionNumber,
                     onValueChange = { number ->
-                        if (number.isEmpty() || number.matches(Regex("-?\\d*(?:\\\\.\\d*)?"))) {
+                        if (number.isEmpty() || number.matches(Regex("-?\\d*(?:\\.\\d*)?"))) {
                             onValueChange(number + dimensionUnit)
                         }
                     },
