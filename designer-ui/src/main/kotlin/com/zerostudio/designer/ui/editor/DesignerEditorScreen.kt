@@ -482,8 +482,22 @@ private fun nextNodeId(root: LayoutNode): String {
 }
 
 @Composable private fun Tree(root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onAddChild: (String) -> Unit, onRemoveNode: (String) -> Unit, onMoveNode: (String, Int) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        TreeNode(root, selectedId, onSelect, onAddChild, onRemoveNode, onMoveNode, depth = 0)
+    var query by rememberSaveable { mutableStateOf("") }
+    val visibleRoot = remember(root, query) {
+        fun filter(node: LayoutNode): LayoutNode? {
+            val children = node.children.mapNotNull(::filter)
+            val matches = query.isBlank() || node.type.contains(query, true) || node.id.contains(query, true) ||
+                node.attributes.any { (key, value) -> key.contains(query, true) || value.contains(query, true) }
+            return if (matches || children.isNotEmpty()) node.copy(children = if (query.isBlank()) node.children else children) else null
+        }
+        filter(root)
+    }
+    Column(Modifier.fillMaxSize()) {
+        Search(query, { query = it }, "Filter components…", Modifier.fillMaxWidth().padding(6.dp))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            visibleRoot?.let { TreeNode(it, selectedId, onSelect, onAddChild, onRemoveNode, onMoveNode, depth = 0, forceExpanded = query.isNotBlank()) }
+            if (visibleRoot == null) Text("No matching components", Modifier.padding(10.dp), color = muted, fontSize = 9.sp)
+        }
     }
 }
 
@@ -494,9 +508,11 @@ private fun nextNodeId(root: LayoutNode): String {
     onAddChild: (String) -> Unit,
     onRemoveNode: (String) -> Unit,
     onMoveNode: (String, Int) -> Unit,
-    depth: Int
+    depth: Int,
+    forceExpanded: Boolean = false
 ) {
     var expanded by remember(node.id) { mutableStateOf(true) }
+    val showChildren = expanded || forceExpanded
     var menuExpanded by remember(node.id) { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth()
@@ -535,7 +551,7 @@ private fun nextNodeId(root: LayoutNode): String {
             }
         }
     }
-    if (expanded) node.children.forEach { child -> TreeNode(child, selectedId, onSelect, onAddChild, onRemoveNode, onMoveNode, depth + 1) }
+    if (showChildren) node.children.forEach { child -> TreeNode(child, selectedId, onSelect, onAddChild, onRemoveNode, onMoveNode, depth + 1, forceExpanded) }
 }
 
 @Composable private fun Inspector(
@@ -690,6 +706,13 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
         "android:gravity" -> listOf("center", "center_vertical", "center_horizontal", "start", "end", "top", "bottom")
         "android:layout_width", "android:layout_height" -> listOf("wrap_content", "match_parent", "0dp")
         "app:layout_constraintHorizontal_bias", "app:layout_constraintVertical_bias" -> listOf("0.0", "0.25", "0.5", "0.75", "1.0")
+        "android:layout_margin", "android:layout_marginStart", "android:layout_marginEnd",
+        "android:layout_marginTop", "android:layout_marginBottom", "android:padding",
+        "android:paddingStart", "android:paddingEnd", "android:paddingTop", "android:paddingBottom" ->
+            listOf("0dp", "4dp", "8dp", "12dp", "16dp", "24dp", "32dp")
+        "app:layout_constraintTop_toTopOf", "app:layout_constraintBottom_toBottomOf",
+        "app:layout_constraintStart_toStartOf", "app:layout_constraintEnd_toEndOf" ->
+            listOf("parent", "@id/title", "@id/hero_image", "@id/continue")
         else -> emptyList()
     }
     if (onChange == null) {
