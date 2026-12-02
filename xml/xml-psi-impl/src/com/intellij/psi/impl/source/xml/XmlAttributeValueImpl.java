@@ -2,8 +2,6 @@
 package com.intellij.psi.impl.source.xml;
 
 import com.intellij.lang.ASTNode;
-import com.intellij.navigation.ItemPresentation;
-import com.intellij.navigation.ItemPresentationWithSeparator;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.paths.PsiDynaReference;
 import com.intellij.openapi.util.TextRange;
@@ -20,9 +18,6 @@ import com.intellij.psi.XmlElementVisitor;
 import com.intellij.psi.impl.CheckUtil;
 import com.intellij.psi.impl.source.resolve.reference.ReferenceProvidersRegistry;
 import com.intellij.psi.impl.source.tree.injected.XmlAttributeLiteralEscaper;
-import com.intellij.psi.meta.PsiMetaData;
-import com.intellij.psi.meta.PsiMetaOwner;
-import com.intellij.psi.presentation.java.SymbolPresentationUtil;
 import com.intellij.psi.xml.XmlAttribute;
 import com.intellij.psi.xml.XmlAttributeValue;
 import com.intellij.psi.xml.XmlElementType;
@@ -38,7 +33,7 @@ import org.jetbrains.annotations.Nullable;
 
 
 public class XmlAttributeValueImpl extends XmlElementImpl
-  implements XmlAttributeValue, PsiLanguageInjectionHost, RegExpLanguageHost, PsiMetaOwner, PsiMetaData, HintedReferenceHost {
+  implements XmlAttributeValue, PsiLanguageInjectionHost, RegExpLanguageHost, HintedReferenceHost {
   private static final Logger LOG = Logger.getInstance(XmlAttributeValueImpl.class);
 
   public XmlAttributeValueImpl() {
@@ -146,43 +141,12 @@ public class XmlAttributeValueImpl extends XmlElementImpl
   }
 
   @Override
-  public PsiMetaData getMetaData() {
-    return this;
-  }
-
-  @Override
-  public PsiElement getDeclaration() {
-    return this;
-  }
-
-  @Override
   public String getName(final PsiElement context) {
     return getValue();
   }
 
-  @Override
   public String getName() {
     return getValue();
-  }
-
-  @Override
-  public void init(final PsiElement element) {
-  }
-
-  @Override
-  public ItemPresentation getPresentation() {
-    return new ItemPresentationWithSeparator() {
-      @Override
-      public String getPresentableText() {
-        return getText();
-      }
-
-      @Override
-      public String getLocationString() {
-        return SymbolPresentationUtil.getFilePathPresentation(getContainingFile());
-      }
-
-    };
   }
 
   @Override
