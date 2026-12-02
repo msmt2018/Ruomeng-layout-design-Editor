@@ -61,7 +61,7 @@ Generated Java sources are written under `xml-psi-codegen/build/generated/source
 
 JFlex generates lexer implementations; it does not itself generate an AST. XML parser/PSI generation remains a separate stage. The upstream `source/xml` module currently contains these Flex specifications and checked-in generated lexer sources; this code-generation module regenerates the lexer outputs for the Android Gradle migration. Generated PSI must still be adapted to the Android-compatible PSI/runtime layer before it can be used in the APK.
 
-Detailed XML source counts, Bazel dependency edges, and the staged PSI migration order are recorded in [XML PSI migration dependency map](docs/migration/xml-psi-dependency-map.md).
+Detailed XML source counts, Bazel dependency edges, and the staged PSI migration order are recorded in [XML PSI migration dependency map](docs/migration/xml-psi-dependency-map.md). The feature boundary—what must be preserved and what is explicitly out of scope—is defined in [XML migration scope and feature priorities](docs/migration/xml-migration-scope.md).
 
 The AAPT compiler's non-obvious prerequisites (`aapt2-proto`, `common`, and `layoutlib-api`) are documented in [AAPT compiler dependency map](docs/migration/aaptcompiler-dependency-map.md).
 
