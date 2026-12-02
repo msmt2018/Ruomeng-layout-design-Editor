@@ -87,6 +87,18 @@ fun DesignerPropertyControl(
 ) {
     var expanded by remember(name) { mutableStateOf(false) }
     var input by remember(value) { mutableStateOf(value) }
+    val isDimension = choices.isEmpty() && (
+        name.contains("margin", ignoreCase = true) ||
+            name.contains("padding", ignoreCase = true) ||
+            name.contains("width", ignoreCase = true) ||
+            name.contains("height", ignoreCase = true) ||
+            name.contains("textSize", ignoreCase = true) ||
+            Regex("-?\\\\d+(?:\\\\.\\\\d+)?(?:dp|sp|px)").matches(value)
+        )
+    var dimensionUnit by remember(name) {
+        mutableStateOf(Regex("[a-zA-Z]+$").find(value)?.value?.takeIf { it in setOf("dp", "sp", "px") } ?: "dp")
+    }
+    val dimensionNumber = Regex("^-?\\\\d+(?:\\\\.\\\\d+)?").find(value)?.value ?: "0"
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.weight(.9f), color = Color(0xFF9AA2B1), fontSize = 8.sp)
         if (choices.isNotEmpty()) {
@@ -105,6 +117,40 @@ fun DesignerPropertyControl(
                             text = { Text(choice, fontSize = 9.sp) },
                             onClick = { onValueChange(choice); expanded = false }
                         )
+                    }
+                }
+            }
+        } else if (isDimension) {
+            Row(Modifier.weight(1.1f), verticalAlignment = Alignment.CenterVertically) {
+                BasicTextField(
+                    value = dimensionNumber,
+                    onValueChange = { number ->
+                        if (number.isEmpty() || number.matches(Regex("-?\\\\d*(?:\\\\.\\\\d*)?"))) {
+                            onValueChange(number + dimensionUnit)
+                        }
+                    },
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp))
+                        .background(Color(0xFF15171B)).padding(6.dp),
+                    enabled = enabled,
+                    singleLine = true,
+                    textStyle = TextStyle(color = Color(0xFFE2E4E9), fontSize = 8.sp, fontFamily = FontFamily.Monospace)
+                )
+                Box {
+                    Text(
+                        dimensionUnit,
+                        Modifier.clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
+                            .background(Color(0xFF252932)).clickable(enabled = enabled) { expanded = true }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        color = Color(0xFFE2E4E9), fontSize = 8.sp
+                    )
+                    DropdownMenu(expanded, { expanded = false }) {
+                        listOf("dp", "sp", "px").forEach { unit ->
+                            DropdownMenuItem(text = { Text(unit, fontSize = 9.sp) }, onClick = {
+                                dimensionUnit = unit
+                                onValueChange(dimensionNumber + unit)
+                                expanded = false
+                            })
+                        }
                     }
                 }
             }
