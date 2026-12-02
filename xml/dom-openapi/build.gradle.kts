@@ -21,6 +21,13 @@ android {
                     )
                 }
             )
+            // This provider is part of the DOM API and has no Swing dependency.
+            // Keep the adjacent desktop action excluded.
+            java.srcDir(
+                fileTree("src") {
+                    include("com/intellij/util/xml/ui/actions/generate/GenerateDomElementProvider.java")
+                }
+            )
             kotlin.srcDir(
                 fileTree("src") {
                     exclude(
