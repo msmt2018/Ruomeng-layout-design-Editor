@@ -131,7 +131,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         )
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             MobilePanelTabs(selected = panelMode, onSelect = { panelMode = it })
-                            MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, onAddChild, onRemoveNode, onMoveNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
+                            MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
                                 Modifier.weight(1f).fillMaxWidth())
                         }
                     }
@@ -367,7 +367,7 @@ private fun LeftDockArea(
         }
         showTree -> Row(modifier) {
             DockableWindowFrame(title = "Component Tree", modifier = Modifier.weight(1f).fillMaxHeight(), active = true,
-                onClose = { showTree = false }) { Tree(root, selectedId, onSelect, onAddChild, onRemoveNode, onMoveNode) }
+                onClose = { showTree = false }) { Tree(root, selectedId, onSelect, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode) }
             DesignerControlButton("Show Palette", modifier = Modifier.padding(5.dp)) { showPalette = true }
         }
         else -> Row(modifier.background(Color(0xFF1B1D22)), verticalAlignment = Alignment.Top) {
