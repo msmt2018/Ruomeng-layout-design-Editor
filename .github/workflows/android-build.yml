@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   assemble:
-    name: Build Designer UI, AAPT Compiler and XML PSI/Analysis/DOM Android Libraries
+    name: Build Designer UI, AAPT Compiler and Android XML API Libraries
     runs-on: ubuntu-latest
     steps:
       - name: Configure Git SHA-256 object format
@@ -41,7 +41,6 @@ jobs:
             xml/xml-psi-api
             xml/xml-analysis-api
             xml/xml-structure-view-api
-            xml/xml-psi-impl
             xml/dom-openapi
 
       - name: Set up JDK 25
@@ -112,6 +111,5 @@ jobs:
             xml/xml-psi-api/build/outputs/aar/xml-psi-api-debug.aar
             xml/xml-analysis-api/build/outputs/aar/xml-analysis-api-debug.aar
             xml/xml-structure-view-api/build/outputs/aar/xml-structure-view-api-debug.aar
-            xml/xml-psi-impl/build/outputs/aar/xml-psi-impl-debug.aar
             xml/dom-openapi/build/outputs/aar/dom-openapi-debug.aar
           if-no-files-found: error
