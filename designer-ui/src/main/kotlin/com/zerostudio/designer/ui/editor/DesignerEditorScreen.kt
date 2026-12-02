@@ -23,6 +23,8 @@ import com.zerostudio.designer.ui.editor.state.EditorStateHolder
 import com.zerostudio.designer.ui.editor.model.LayoutNode
 import com.zerostudio.designer.ui.editor.model.LayoutDocument
 import com.zerostudio.designer.ui.editor.model.toDemoXml
+import com.zerostudio.designer.ui.editor.workspace.DockableWindowFrame
+import com.zerostudio.designer.ui.editor.workspace.DockableResizeHandle
 
 private val bg = DesignerColors.WorkbenchBackground
 private val panel = DesignerColors.PanelBackground
@@ -105,23 +107,29 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         if (view != ViewMode.Code) {
                             LeftPanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, { panelMode = it },
                                 if (medium) 190.dp else windowWidth * leftFraction)
-                            DragDivider(Modifier.fillMaxHeight().width(7.dp)) {
+                            DockableResizeHandle(Modifier.fillMaxHeight().width(7.dp), vertical = true) {
                                 leftFraction = (leftFraction + it / windowWidth.value).coerceIn(.16f, .34f)
                             }
                         }
-                        Box(Modifier.weight(1f).fillMaxHeight()) {
-                            when (view) {
-                                ViewMode.Design -> CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.fillMaxSize())
-                                ViewMode.Code -> DemoCode(editorState.state.document, Modifier.fillMaxSize())
-                                ViewMode.Split -> Column(Modifier.fillMaxSize()) {
-                                    CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.weight(1f).fillMaxWidth())
-                                    HorizontalDivider(color = divider)
-                                    DemoCode(editorState.state.document, Modifier.weight(.8f).fillMaxWidth())
+                        DockableWindowFrame(
+                            title = when (view) { ViewMode.Design -> "Design Surface"; ViewMode.Code -> "XML Code"; ViewMode.Split -> "Design / Code" },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            active = true
+                        ) {
+                            Box(Modifier.fillMaxSize()) {
+                                when (view) {
+                                    ViewMode.Design -> CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.fillMaxSize())
+                                    ViewMode.Code -> DemoCode(editorState.state.document, Modifier.fillMaxSize())
+                                    ViewMode.Split -> Column(Modifier.fillMaxSize()) {
+                                        CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.weight(1f).fillMaxWidth())
+                                        HorizontalDivider(color = divider)
+                                        DemoCode(editorState.state.document, Modifier.weight(.8f).fillMaxWidth())
+                                    }
                                 }
                             }
                         }
                         if (view != ViewMode.Code) {
-                            DragDivider(Modifier.fillMaxHeight().width(7.dp)) {
+                            DockableResizeHandle(Modifier.fillMaxHeight().width(7.dp), vertical = true) {
                                 rightFraction = (rightFraction - it / windowWidth.value).coerceIn(.2f, .38f)
                             }
                             Inspector(editorState.state.selectedNode, onAttributeChange, { colorDialog = true },
