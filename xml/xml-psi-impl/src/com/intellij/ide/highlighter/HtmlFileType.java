@@ -1,7 +1,6 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.highlighter;
 
-import com.intellij.icons.AllIcons;
 import com.intellij.lang.Language;
 import com.intellij.lang.html.HTMLLanguage;
 import com.intellij.openapi.fileEditor.impl.LoadTextUtil;
@@ -14,7 +13,6 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.swing.Icon;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
@@ -46,11 +44,6 @@ public class HtmlFileType extends XmlLikeFileType {
   @Override
   public @NotNull String getDefaultExtension() {
     return "html";
-  }
-
-  @Override
-  public Icon getIcon() {
-    return AllIcons.FileTypes.Html;
   }
 
   @Override
