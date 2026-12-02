@@ -16,7 +16,7 @@ The future scene package will own geometry and interaction metadata: screen-spac
 
 The intended pipeline is:
 
-`XML/PSI adapter -> LayoutDocument -> EditorCommand -> document update -> render request -> SceneSnapshot -> Compose canvas`
+`Android-compatible XML AST adapter -> LayoutDocument -> EditorCommand -> document update -> render request -> SceneSnapshot -> Compose canvas`
 
 The current preview surface is explicitly a Demo renderer until the rendering migration is connected.
 
@@ -24,14 +24,14 @@ The current preview surface is explicitly a Demo renderer until the rendering mi
 
 `EditorStateHolder` exposes immutable UI state and typed `EditorCommand` operations. Document edits are grouped as one command and participate in bounded undo/redo history.
 
-When the XML backend is available, implement a repository/command adapter that:
+When the Android XML backend is available, implement a repository/command adapter over a lightweight XML AST (not IntelliJ PSI) that:
 1. Resolves the target node against the current document revision.
-2. Executes structural or attribute changes in one backend transaction (the upstream Designer uses `NlWriteCommandAction` for atomic writes).
+2. Executes structural or attribute changes in one atomic document transaction. The upstream Designer's `NlWriteCommandAction` is a behavioral reference only; do not bring its IntelliJ/Swing implementation into the Android process.
 3. Applies formatting/rearrangement after structural XML changes.
 4. Reconciles the document tree while preserving selection where possible.
 5. Publishes the updated immutable state only after the transaction succeeds.
 
-Do not make Compose UI code call PSI methods or perform partial XML writes.
+Do not add IntelliJ PSI, Swing or AWT dependencies to the Android app. Do not make Compose UI code call parser/backend methods or perform partial XML writes.
 
 ## 4. Rendering and threading boundary
 
@@ -47,7 +47,7 @@ Represent device selection as a stable device identifier plus a separate preview
 
 | Area | Current status | Replacement seam |
 |---|---|---|
-| Layout document/tree | Demo model with commands and undo/redo | XML PSI/AST repository adapter |
+| Layout document/tree | Demo model with commands and undo/redo | Android-compatible XML AST repository adapter |
 | Design/Blueprint surface | Compose demo preview | Async Layoutlib renderer + Scene snapshot |
 | Device picker | Local sample list | SDK device catalog/configuration adapter |
 | Attributes | UI-local sample values | Attribute schema + document command adapter |
