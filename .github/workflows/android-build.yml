@@ -78,14 +78,14 @@ jobs:
         with:
           gradle-version: '9.7.0'
 
-      - name: Compile Designer UI, AAPT Compiler and XML/DOM Android Libraries
+      - name: Compile and test Designer UI, AAPT Compiler and XML/DOM Android Libraries
         run: |
           chmod +x ./gradlew
           ./gradlew --version
           # Maven Central occasionally rate-limits parallel artifact downloads (HTTP 429).
           # Retry only that transient failure; fail immediately for source/configuration errors.
           for attempt in 1 2 3; do
-            if ./gradlew --max-workers=2 --configure-on-demand :designer-ui:assembleDebug :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug :xml-analysis-api:assembleDebug :xml-structure-view-api:assembleDebug :xml-psi-impl:assembleDebug :xml-dom-openapi:assembleDebug --stacktrace > gradle-build.log 2>&1; then
+            if ./gradlew --max-workers=2 --configure-on-demand :designer-ui:assembleDebug :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug :xml-analysis-api:assembleDebug :xml-structure-view-api:assembleDebug :xml-psi-impl:assembleDebug :xml-dom-openapi:assembleDebug :designer-ui:testDebugUnitTest --stacktrace > gradle-build.log 2>&1; then
               cat gradle-build.log
               exit 0
             else
