@@ -36,7 +36,6 @@ import org.intellij.lang.regexp.psi.RegExpNamedGroupRef;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.swing.Icon;
 
 public class XmlAttributeValueImpl extends XmlElementImpl
   implements XmlAttributeValue, PsiLanguageInjectionHost, RegExpLanguageHost, PsiMetaOwner, PsiMetaData, HintedReferenceHost {
@@ -183,10 +182,6 @@ public class XmlAttributeValueImpl extends XmlElementImpl
         return SymbolPresentationUtil.getFilePathPresentation(getContainingFile());
       }
 
-      @Override
-      public Icon getIcon(boolean open) {
-        return null;
-      }
     };
   }
 
