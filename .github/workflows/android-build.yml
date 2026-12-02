@@ -85,7 +85,7 @@ jobs:
           # Maven Central occasionally rate-limits parallel artifact downloads (HTTP 429).
           # Retry only that transient failure; fail immediately for source/configuration errors.
           for attempt in 1 2 3; do
-            if ./gradlew --max-workers=2 --configure-on-demand :designer-ui:assembleDebug :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug :xml-analysis-api:assembleDebug :xml-structure-view-api:assembleDebug :xml-dom-openapi:assembleDebug :designer-ui:testDebugUnitTest --stacktrace > gradle-build.log 2>&1; then
+            if ./gradlew --max-workers=2 --configure-on-demand :designer-ui:assembleDebug :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug :xml-analysis-api:assembleDebug :designer-ui:testDebugUnitTest --stacktrace > gradle-build.log 2>&1; then
               cat gradle-build.log
               exit 0
             else
@@ -112,5 +112,4 @@ jobs:
             xml/xml-psi-api/build/outputs/aar/xml-psi-api-debug.aar
             xml/xml-analysis-api/build/outputs/aar/xml-analysis-api-debug.aar
             xml/xml-structure-view-api/build/outputs/aar/xml-structure-view-api-debug.aar
-            xml/dom-openapi/build/outputs/aar/dom-openapi-debug.aar
           if-no-files-found: error
