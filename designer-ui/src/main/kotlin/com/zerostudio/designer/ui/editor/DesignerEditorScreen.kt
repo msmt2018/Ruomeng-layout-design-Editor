@@ -243,20 +243,13 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         DockableResizeHandle(Modifier.fillMaxWidth().height(7.dp), vertical = false) { delta ->
                             bottomWindowHeight = (bottomWindowHeight - delta / density).coerceIn(96f, 320f)
                         }
-                        DockableWindowFrame(
+                        DockableWindowTabGroup(
                             title = "Tool Windows",
-                            modifier = Modifier.fillMaxWidth().height(bottomWindowHeight.dp),
-                            active = true,
-                            onClose = { bottomWindowVisible = false }
-                        ) {
-                            DockableWindowTabGroup(
-                                title = "Bottom",
-                                tabs = listOf("Problems", "Build", "Logcat"),
-                                selectedIndex = bottomWindowTab,
-                                onSelectTab = { bottomWindowTab = it },
-                                modifier = Modifier.fillMaxSize()
-                            ) { tab -> DesktopBottomToolContent(tab) }
-                        }
+                            tabs = listOf("Problems", "Build", "Logcat"),
+                            selectedIndex = bottomWindowTab,
+                            onSelectTab = { bottomWindowTab = it },
+                            modifier = Modifier.fillMaxWidth().height(bottomWindowHeight.dp)
+                        ) { tab -> DesktopBottomToolContent(tab) }
                     }
                     }
                 }
