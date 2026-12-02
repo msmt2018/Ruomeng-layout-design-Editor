@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -18,6 +19,8 @@ import kotlin.math.abs
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import com.zerostudio.designer.ui.design.DesignerColors
 import com.zerostudio.designer.ui.editor.state.EditorCommand
 import com.zerostudio.designer.ui.editor.state.EditorStateHolder
@@ -94,6 +97,12 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var bottomWindowVisible by rememberSaveable { mutableStateOf(true) }
     var bottomWindowTab by rememberSaveable { mutableIntStateOf(0) }
     var bottomWindowHeight by rememberSaveable { mutableFloatStateOf(168f) }
+    var floatingToolsVisible by rememberSaveable { mutableStateOf(false) }
+    var floatingToolsTab by rememberSaveable { mutableIntStateOf(0) }
+    var floatingToolsX by rememberSaveable { mutableFloatStateOf(0f) }
+    var floatingToolsY by rememberSaveable { mutableFloatStateOf(0f) }
+    var floatingToolsWidth by rememberSaveable { mutableFloatStateOf(380f) }
+    var floatingToolsHeight by rememberSaveable { mutableFloatStateOf(440f) }
     val density = LocalDensity.current.density
     var colorDialog by remember { mutableStateOf(false) }
     var searchDialog by remember { mutableStateOf(false) }
@@ -112,7 +121,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 ProjectTabs()
                 GlobalToolbar(device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, landscape, { landscape = !landscape; editorState.dispatch(EditorCommand.SetOrientation(landscape)) },
                     night, { night = !night; editorState.dispatch(EditorCommand.SetNightMode(night)) }, view, { view = it }, compact,
-                    editorState.canUndo, editorState.canRedo, editorState::undo, editorState::redo, { searchDialog = true }, { validationDialog = true }, attributesVisible, { attributesVisible = !attributesVisible })
+                    editorState.canUndo, editorState.canRedo, editorState::undo, editorState::redo, { searchDialog = true }, { validationDialog = true }, attributesVisible, { attributesVisible = !attributesVisible },
+                    floatingToolsVisible, { floatingToolsVisible = true }, bottomWindowVisible, { bottomWindowVisible = !bottomWindowVisible })
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
                     { zoom = it.coerceIn(.25f, 2f); editorState.dispatch(EditorCommand.SetZoom(zoom)) }, compact)
                 if (!compact && !medium) DesktopToolWindowBar(
@@ -255,6 +265,21 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 }
                 StatusBar(compact)
             }
+            if (!compact && !medium && floatingToolsVisible) FloatingToolWindow(
+                selectedTab = floatingToolsTab, onSelectTab = { floatingToolsTab = it },
+                offsetX = floatingToolsX, offsetY = floatingToolsY,
+                width = floatingToolsWidth, height = floatingToolsHeight,
+                onDrag = { dx, dy -> floatingToolsX += dx; floatingToolsY += dy },
+                onResize = { dx, dy ->
+                    floatingToolsWidth = (floatingToolsWidth + dx / density).coerceIn(300f, 620f)
+                    floatingToolsHeight = (floatingToolsHeight + dy / density).coerceIn(240f, 720f)
+                },
+                onClose = { floatingToolsVisible = false }, root = editorState.state.document.root,
+                selectedId = editorState.state.selectedNodeId, onSelectNode = onSelectNode,
+                onAddChild = onAddChild, onRemoveNode = onRemoveNode, onDuplicateNode = onDuplicateNode,
+                onMoveNode = onMoveNode, onAttributeChange = onAttributeChange, onColor = { colorDialog = true },
+                device = device, onDevice = { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }
+            )
             if (colorDialog) ColorPickerDialog(
                 onDismiss = { colorDialog = false },
                 onApply = { hex -> onAttributeChange("android:textColor", hex); colorDialog = false }
@@ -302,6 +327,69 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             Modifier.clickable(onClick = onToggleBottom).padding(horizontal = 5.dp, vertical = 4.dp),
             color = muted, fontSize = 8.sp
         )
+    }
+}
+
+@Composable private fun FloatingToolWindow(
+    selectedTab: Int, onSelectTab: (Int) -> Unit,
+    offsetX: Float, offsetY: Float, width: Float, height: Float,
+    onDrag: (Float, Float) -> Unit, onResize: (Float, Float) -> Unit, onClose: () -> Unit,
+    root: LayoutNode, selectedId: String, onSelectNode: (String) -> Unit,
+    onAddChild: (String) -> Unit, onRemoveNode: (String) -> Unit,
+    onDuplicateNode: (String) -> Unit, onMoveNode: (String, Int) -> Unit,
+    onAttributeChange: (String, String?) -> Unit, onColor: () -> Unit,
+    device: String, onDevice: (String) -> Unit
+) {
+    Box(
+        Modifier.offset { IntOffset((-24).dp.roundToPx() + offsetX.roundToInt(), 108.dp.roundToPx() + offsetY.roundToInt()) }
+            .width(width.dp).height(height.dp).shadow(18.dp, RoundedCornerShape(7.dp))
+            .clip(RoundedCornerShape(7.dp)).background(Color(0xFF1B1D22))
+            .border(1.dp, accent.copy(alpha = .9f), RoundedCornerShape(7.dp))
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().height(34.dp).background(Color(0xFF252932))
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, drag ->
+                            change.consume()
+                            onDrag(drag.x, drag.y)
+                        }
+                    },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("▣", Modifier.padding(start = 10.dp), color = accent, fontSize = 12.sp)
+                Text("Floating Tool Window", Modifier.weight(1f).padding(start = 7.dp),
+                    color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text("—", Modifier.clickable(onClick = onClose).padding(horizontal = 8.dp), color = muted, fontSize = 13.sp)
+                Text("×", Modifier.clickable(onClick = onClose).padding(horizontal = 10.dp), color = muted, fontSize = 15.sp)
+            }
+            DockableWindowTabGroup(
+                title = "Workspace Tools",
+                tabs = listOf("Palette", "Tree", "Attributes", "Device", "Problems"),
+                selectedIndex = selectedTab, onSelectTab = onSelectTab,
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            ) { tab ->
+                when (tab) {
+                    0 -> Palette()
+                    1 -> Tree(root, selectedId, onSelectNode, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode)
+                    2 -> Inspector(root.findById(selectedId), root, onAttributeChange, onColor, Modifier.fillMaxSize())
+                    3 -> DeviceMatrix(device, onDevice)
+                    else -> DesktopBottomToolContent(0)
+                }
+            }
+            Row(Modifier.fillMaxWidth().height(22.dp).background(Color(0xFF202329)),
+                horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Text("\${width.toInt()} × \${height.toInt()} dp", color = muted, fontSize = 7.sp, modifier = Modifier.padding(end = 8.dp))
+                Box(Modifier.size(22.dp).pointerInput(Unit) {
+                    detectDragGestures { change, drag ->
+                        change.consume()
+                        onResize(drag.x, drag.y)
+                    }
+                }, contentAlignment = Alignment.Center) {
+                    Text("◢", color = accent, fontSize = 11.sp)
+                }
+            }
+        }
     }
 }
 
@@ -359,7 +447,9 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     device: String, onDevice: (String) -> Unit, landscape: Boolean, onOrientation: () -> Unit,
     night: Boolean, onTheme: () -> Unit, view: ViewMode, onView: (ViewMode) -> Unit, compact: Boolean,
     canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit, onSearch: () -> Unit, onValidate: () -> Unit,
-    attributesVisible: Boolean, onToggleAttributes: () -> Unit
+    attributesVisible: Boolean, onToggleAttributes: () -> Unit,
+    floatingToolsVisible: Boolean, onOpenFloatingTools: () -> Unit,
+    bottomWindowVisible: Boolean, onToggleBottomWindow: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().height(42.dp).background(panel).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         var expanded by remember { mutableStateOf(false) }
@@ -392,6 +482,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             DropdownMenu(menuExpanded, { menuExpanded = false }) {
                 DropdownMenuItem(text = { Text("Inspect Layout") }, onClick = { menuExpanded = false; onValidate() })
                 DropdownMenuItem(text = { Text("Search Components") }, onClick = { menuExpanded = false; onSearch() })
+                DropdownMenuItem(text = { Text(if (floatingToolsVisible) "Show Floating Tool Window" else "Open Floating Tool Window…") }, onClick = { menuExpanded = false; onOpenFloatingTools() })
+                DropdownMenuItem(text = { Text(if (bottomWindowVisible) "Hide Bottom Tool Window" else "Show Bottom Tool Window") }, onClick = { menuExpanded = false; onToggleBottomWindow() })
                 DropdownMenuItem(text = { Text(if (attributesVisible) "Hide Attributes Window" else "Show Attributes Window") }, onClick = { menuExpanded = false; onToggleAttributes() })
             }
         }
