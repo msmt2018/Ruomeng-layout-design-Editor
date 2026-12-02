@@ -75,13 +75,13 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
                     { zoom = it.coerceIn(.25f, 2f); editorState.dispatch(EditorCommand.SetZoom(zoom)) }, compact)
                 if (compact) {
-                    CanvasArea(surfaceMode, landscape, zoom, selected, onSelectNode, Modifier.weight(1.08f).fillMaxWidth())
+                    CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.weight(1.08f).fillMaxWidth())
                     MobilePanelTabs(panelMode) { panelMode = it }
                     MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onAddComponent, onSelectNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
                         Modifier.weight(.92f).fillMaxWidth())
                 } else if (medium) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
-                        CanvasArea(surfaceMode, landscape, zoom, selected, onSelectNode, Modifier.weight(1.18f).fillMaxHeight())
+                        CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.weight(1.18f).fillMaxHeight())
                         VerticalDivider(
                             modifier = Modifier.fillMaxHeight(),
                             color = divider
@@ -103,10 +103,10 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         }
                         Box(Modifier.weight(1f).fillMaxHeight()) {
                             when (view) {
-                                ViewMode.Design -> CanvasArea(surfaceMode, landscape, zoom, selected, onSelectNode, Modifier.fillMaxSize())
+                                ViewMode.Design -> CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.fillMaxSize())
                                 ViewMode.Code -> DemoCode(editorState.state.document, Modifier.fillMaxSize())
                                 ViewMode.Split -> Column(Modifier.fillMaxSize()) {
-                                    CanvasArea(surfaceMode, landscape, zoom, selected, onSelectNode, Modifier.weight(1f).fillMaxWidth())
+                                    CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.weight(1f).fillMaxWidth())
                                     HorizontalDivider(color = divider)
                                     DemoCode(editorState.state.document, Modifier.weight(.8f).fillMaxWidth())
                                 }
@@ -445,18 +445,37 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
     }
 }
 
-@Composable private fun CanvasArea(mode: SurfaceMode, landscape: Boolean, zoom: Float, selectedId: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+@Composable private fun CanvasArea(mode: SurfaceMode, landscape: Boolean, zoom: Float, device: String, selectedId: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.background(bg), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        if (mode == SurfaceMode.Design || mode == SurfaceMode.Both) DevicePreview(landscape, zoom, selectedId, onSelect, false, Modifier.weight(1f).fillMaxHeight().padding(7.dp))
-        if (mode == SurfaceMode.Blueprint || mode == SurfaceMode.Both) DevicePreview(landscape, zoom, selectedId, onSelect, true, Modifier.weight(1f).fillMaxHeight().padding(7.dp))
+        if (mode == SurfaceMode.Design || mode == SurfaceMode.Both) DevicePreview(landscape, zoom, device, selectedId, onSelect, false, Modifier.weight(1f).fillMaxHeight().padding(7.dp))
+        if (mode == SurfaceMode.Blueprint || mode == SurfaceMode.Both) DevicePreview(landscape, zoom, device, selectedId, onSelect, true, Modifier.weight(1f).fillMaxHeight().padding(7.dp))
         if (mode == SurfaceMode.ThreeD) ThreeDPreview(Modifier.fillMaxSize().padding(16.dp))
     }
 }
 
-@Composable private fun DevicePreview(landscape: Boolean, zoom: Float, selectedId: String, onSelect: (String) -> Unit, blueprint: Boolean, modifier: Modifier = Modifier) {
+@Composable private fun DevicePreview(landscape: Boolean, zoom: Float, device: String, selectedId: String, onSelect: (String) -> Unit, blueprint: Boolean, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val dw = (if (landscape) maxWidth * .82f else maxHeight * .43f).coerceAtMost(maxWidth * .9f).coerceAtLeast(90.dp) * zoom.coerceIn(.5f, 1.2f)
-        val dh = (if (landscape) maxHeight * .64f else maxHeight * .88f).coerceAtMost(maxHeight * .92f).coerceAtLeast(145.dp) * zoom.coerceIn(.5f, 1.2f)
+        val isTablet = device.contains("Tablet", ignoreCase = true)
+        val isFoldable = device.contains("Fold", ignoreCase = true)
+        val widthFraction = when {
+            isTablet && landscape -> .86f
+            isTablet -> .68f
+            isFoldable && landscape -> .84f
+            isFoldable -> .58f
+            landscape -> .82f
+            else -> .43f
+        }
+        val heightFraction = when {
+            isTablet && landscape -> .76f
+            isTablet -> .82f
+            isFoldable && landscape -> .68f
+            isFoldable -> .88f
+            landscape -> .64f
+            else -> .88f
+        }
+        val dw = (if (landscape || isTablet) maxWidth * widthFraction else maxHeight * widthFraction)
+            .coerceAtMost(maxWidth * .92f).coerceAtLeast(90.dp) * zoom.coerceIn(.5f, 1.2f)
+        val dh = (maxHeight * heightFraction).coerceAtMost(maxHeight * .92f).coerceAtLeast(145.dp) * zoom.coerceIn(.5f, 1.2f)
         Box(Modifier.size(dw, dh).clip(RoundedCornerShape(17.dp)).background(Color(0xFF090A0D))
             .border(2.dp, Color(0xFF555B65), RoundedCornerShape(17.dp)).padding(6.dp)) {
             Column(Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp)).background(if (blueprint) DesignerColors.BlueprintBackground else Color(0xFFF5F4F8))) {
@@ -476,7 +495,7 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
                 }
                 if (!blueprint) Box(Modifier.fillMaxWidth().height(10.dp).background(Color(0xFFE8E6ED)))
             }
-            if (blueprint) Text("BLUEPRINT · DEMO", Modifier.align(Alignment.TopCenter).padding(top = 4.dp), color = DesignerColors.BlueprintLine, fontSize = 6.sp)
+            if (blueprint) Text("${device.substringBefore(" ·").uppercase()} · BLUEPRINT · DEMO", Modifier.align(Alignment.TopCenter).padding(top = 4.dp), color = DesignerColors.BlueprintLine, fontSize = 6.sp)
         }
         if (!blueprint) Text("DEMO PREVIEW", Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp), color = muted, fontSize = 7.sp)
     }
