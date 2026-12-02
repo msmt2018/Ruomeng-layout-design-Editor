@@ -23,8 +23,6 @@ import com.intellij.psi.xml.XmlChildRole;
 import com.intellij.psi.xml.XmlTag;
 import com.intellij.psi.xml.XmlTagChild;
 import com.intellij.psi.xml.XmlTagValue;
-import com.intellij.ui.IconManager;
-import com.intellij.ui.PlatformIcons;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.xml.XmlElementDescriptor;
@@ -36,7 +34,6 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.swing.Icon;
 import java.util.Map;
 
 @ApiStatus.Experimental
@@ -360,11 +357,6 @@ public class XmlStubBasedTagBase<StubT extends XmlTagStub<?>>
   public XmlTagChild getPrevSiblingInTag() {
     PsiElement prevSibling = getPrevSibling();
     return prevSibling instanceof XmlTagChild ? (XmlTagChild)prevSibling : null;
-  }
-
-  @Override
-  public Icon getElementIcon(int flags) {
-    return IconManager.getInstance().getPlatformIcon(PlatformIcons.Tag);
   }
 
   protected class XmlStubBasedTagDelegate extends XmlTagDelegate {
