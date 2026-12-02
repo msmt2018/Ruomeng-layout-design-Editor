@@ -104,6 +104,7 @@ class EditorStateHolder(initialState: EditorUiState = EditorUiState()) {
             is EditorCommand.MoveNode -> {
                 val moving = current.document.findNode(command.nodeId)
                 if (moving == null || command.nodeId == current.document.root.id ||
+                    current.document.findNode(command.newParentId) == null ||
                     moving.contains(command.newParentId)
                 ) current
                 else {
