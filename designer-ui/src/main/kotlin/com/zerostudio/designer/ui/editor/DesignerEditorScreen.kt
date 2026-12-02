@@ -76,6 +76,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     val density = LocalDensity.current.density
     var colorDialog by remember { mutableStateOf(false) }
     var searchDialog by remember { mutableStateOf(false) }
+    var validationDialog by remember { mutableStateOf(false) }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = accent, background = bg, surface = panel, surfaceVariant = raised,
@@ -90,7 +91,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 ProjectTabs()
                 GlobalToolbar(device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, landscape, { landscape = !landscape; editorState.dispatch(EditorCommand.SetOrientation(landscape)) },
                     night, { night = !night; editorState.dispatch(EditorCommand.SetNightMode(night)) }, view, { view = it }, compact,
-                    editorState.canUndo, editorState.canRedo, editorState::undo, editorState::redo, { searchDialog = true })
+                    editorState.canUndo, editorState.canRedo, editorState::undo, editorState::redo, { searchDialog = true }, { validationDialog = true })
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
                     { zoom = it.coerceIn(.25f, 2f); editorState.dispatch(EditorCommand.SetZoom(zoom)) }, compact)
                 if (compact) {
@@ -156,6 +157,11 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 onDismiss = { searchDialog = false },
                 onSelect = { nodeId -> onSelectNode(nodeId); searchDialog = false }
             )
+            if (validationDialog) LayoutValidationDialog(
+                root = editorState.state.document.root,
+                onDismiss = { validationDialog = false },
+                onSelect = { nodeId -> onSelectNode(nodeId); panelMode = PanelMode.Attributes; validationDialog = false }
+            )
         }
     }
 }
@@ -174,7 +180,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
 @Composable private fun GlobalToolbar(
     device: String, onDevice: (String) -> Unit, landscape: Boolean, onOrientation: () -> Unit,
     night: Boolean, onTheme: () -> Unit, view: ViewMode, onView: (ViewMode) -> Unit, compact: Boolean,
-    canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit, onSearch: () -> Unit
+    canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit, onSearch: () -> Unit, onValidate: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().height(42.dp).background(panel).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         var expanded by remember { mutableStateOf(false) }
@@ -200,7 +206,15 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                     color = if (view == it) fg else muted, fontSize = 9.sp)
             }
         }
-        ToolChip("⌕", Modifier.clickable(onClick = onSearch)); ToolChip("⋮")
+        ToolChip("⌕", Modifier.clickable(onClick = onSearch))
+        var menuExpanded by remember { mutableStateOf(false) }
+        Box {
+            ToolChip("⋮", Modifier.clickable { menuExpanded = true })
+            DropdownMenu(menuExpanded, { menuExpanded = false }) {
+                DropdownMenuItem(text = { Text("Inspect Layout") }, onClick = { menuExpanded = false; onValidate() })
+                DropdownMenuItem(text = { Text("Search Components") }, onClick = { menuExpanded = false; onSearch() })
+            }
+        }
     }
 }
 
