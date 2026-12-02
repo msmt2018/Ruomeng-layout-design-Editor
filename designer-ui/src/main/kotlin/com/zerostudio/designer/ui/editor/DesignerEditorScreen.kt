@@ -83,6 +83,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     )) {
         BoxWithConstraints(modifier.fillMaxSize().background(bg)) {
             val windowWidth = maxWidth
+            val windowHeight = maxHeight
             val compact = windowWidth < 600.dp
             val medium = windowWidth < 840.dp
             Column(Modifier.fillMaxSize()) {
@@ -97,7 +98,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                     MobilePanelTabs(
                         selected = panelMode,
                         onSelect = { panelMode = it },
-                        onResize = { deltaPx -> mobilePanelFraction = (mobilePanelFraction - deltaPx / (maxHeight.value * density)).coerceIn(.25f, .85f) },
+                        onResize = { deltaPx -> mobilePanelFraction = (mobilePanelFraction - deltaPx / (windowHeight.value * density)).coerceIn(.25f, .85f) },
                         onDragEnd = { mobilePanelFraction = listOf(.25f, .50f, .85f).minBy { abs(it - mobilePanelFraction) } }
                     )
                     MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onAddComponent, onSelectNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
@@ -110,7 +111,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                             color = divider
                         )
                         Column(Modifier.weight(1f).fillMaxHeight()) {
-                            MobilePanelTabs(panelMode) { panelMode = it }
+                            MobilePanelTabs(selected = panelMode, onSelect = { panelMode = it })
                             MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onAddComponent, onSelectNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
                                 Modifier.weight(1f).fillMaxWidth())
                         }
