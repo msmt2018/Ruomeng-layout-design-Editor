@@ -54,9 +54,9 @@ fun LayoutDocument.toDemoSceneSnapshot(revision: Long = 0L): SceneSnapshot {
                 else -> null
             }
             if (bounds != null) add(SceneNode(node.id, bounds, zIndex = index + 1))
-            node.children.forEachIndexed(::visit)
+            node.children.forEachIndexed { childIndex, child -> visit(child, childIndex) }
         }
-        root.children.forEachIndexed(::visit)
+        root.children.forEachIndexed { childIndex, child -> visit(child, childIndex) }
     }
     return SceneSnapshot(revision, nodes)
 }
