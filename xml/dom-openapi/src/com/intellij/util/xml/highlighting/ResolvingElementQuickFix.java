@@ -2,20 +2,12 @@
 
 package com.intellij.util.xml.highlighting;
 
-import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInspection.LocalQuickFix;
 import com.intellij.codeInspection.ProblemDescriptor;
-import com.intellij.ide.DataManager;
 import com.intellij.ide.TypePresentationService;
 import com.intellij.openapi.command.WriteCommandAction;
-import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.ui.popup.JBPopupFactory;
-import com.intellij.openapi.ui.popup.PopupStep;
-import com.intellij.openapi.ui.popup.util.BaseListPopupStep;
-import com.intellij.psi.PsiFile;
 import com.intellij.util.Consumer;
-import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.xml.DomElement;
 import com.intellij.util.xml.DomUtil;
 import com.intellij.util.xml.GenericDomValue;
@@ -26,14 +18,28 @@ import com.intellij.util.xml.reflect.DomGenericInfo;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.swing.Icon;
 import java.lang.reflect.Type;
 import java.util.List;
 
 /**
- * @author Dmitry Avdeev
-*/
-public class ResolvingElementQuickFix implements LocalQuickFix, IntentionAction {
+ * Android-safe DOM quick fix. The upstream IntelliJ implementation displays a
+ * Swing popup when several parent elements are available. Android hosts can
+ * supply their own Compose/native chooser through {@link #setParentChooser}.
+ */
+public class ResolvingElementQuickFix implements LocalQuickFix {
+
+  @FunctionalInterface
+  public interface ParentChooser {
+    void choose(List<? extends DomElement> parents, Consumer<? super DomElement> onChoose);
+  }
+
+  private static final ParentChooser DEFAULT_PARENT_CHOOSER = (parents, onChoose) -> {
+    if (!parents.isEmpty()) {
+      onChoose.consume(parents.get(0));
+    }
+  };
+
+  private static volatile ParentChooser ourParentChooser = DEFAULT_PARENT_CHOOSER;
 
   private final String myNewName;
   private final List<? extends DomElement> myParents;
@@ -45,22 +51,19 @@ public class ResolvingElementQuickFix implements LocalQuickFix, IntentionAction 
     myNewName = newName;
     myParents = parents;
     myChildDescription = childDescription;
-
     myTypeName = TypePresentationService.getService().getTypePresentableName(clazz);
+  }
+
+  public static void setParentChooser(@Nullable ParentChooser chooser) {
+    ourParentChooser = chooser == null ? DEFAULT_PARENT_CHOOSER : chooser;
   }
 
   public void setTypeName(final String typeName) {
     myTypeName = typeName;
   }
 
-  @Override
   public @NotNull String getName() {
     return XmlDomBundle.message("dom.quickfix.create.new.element.name", myTypeName, myNewName);
-  }
-
-  @Override
-  public @NotNull String getText() {
-    return getName();
   }
 
   @Override
@@ -69,28 +72,10 @@ public class ResolvingElementQuickFix implements LocalQuickFix, IntentionAction 
   }
 
   @Override
-  public boolean isAvailable(final @NotNull Project project, final Editor editor, final PsiFile psiFile) {
-    return true;
-  }
-
-  @Override
-  public void invoke(final @NotNull Project project, final Editor editor, final PsiFile psiFile) throws IncorrectOperationException {
-    applyFix();
-  }
-
-  @Override
-  public boolean startInWriteAction() {
-    return false;
-  }
-
-  @Override
   public void applyFix(final @NotNull Project project, final @NotNull ProblemDescriptor descriptor) {
-    applyFix();
-  }
-
-  private void applyFix() {
     chooseParent(myParents,
-                 parent -> WriteCommandAction.writeCommandAction(parent.getManager().getProject(), DomUtil.getFile(parent)).run(() -> doFix(parent, myChildDescription, myNewName)));
+        parent -> WriteCommandAction.writeCommandAction(parent.getManager().getProject(), DomUtil.getFile(parent))
+            .run(() -> doFix(parent, myChildDescription, myNewName)));
   }
 
   protected DomElement doFix(DomElement parent, final DomCollectionChildDescription childDescription, String newName) {
@@ -101,35 +86,13 @@ public class ResolvingElementQuickFix implements LocalQuickFix, IntentionAction 
     return domElement;
   }
 
-  protected static void chooseParent(final List<? extends DomElement> files, final Consumer<? super DomElement> onChoose) {
-    switch (files.size()) {
-      case 0 -> {}
-      case 1 -> onChoose.consume(files.iterator().next());
-      default -> JBPopupFactory.getInstance().createListPopup(new BaseListPopupStep<DomElement>(XmlDomBundle.message(
-        "dom.quickfix.create.new.element.choose.file.title"), files) {
-        @Override
-        public PopupStep<?> onChosen(final DomElement selectedValue, final boolean finalChoice) {
-          onChoose.consume(selectedValue);
-          return super.onChosen(selectedValue, finalChoice);
-        }
-
-        @Override
-        public Icon getIconFor(final DomElement aValue) {
-          return DomUtil.getFile(aValue).getIcon(0);
-        }
-
-        @Override
-        public @NotNull String getTextFor(final DomElement value) {
-          return DomUtil.getFile(value).getName();
-        }
-      }).showInBestPositionFor(DataManager.getInstance().getDataContext());
-    }
+  protected static void chooseParent(final List<? extends DomElement> parents, final Consumer<? super DomElement> onChoose) {
+    ourParentChooser.choose(parents, onChoose);
   }
 
   public static @Nullable <T extends DomElement> DomCollectionChildDescription getChildDescription(final List<? extends DomElement> contexts, Class<T> clazz) {
-
     if (contexts.isEmpty()) {
-        return null;
+      return null;
     }
     final DomElement context = contexts.get(0);
     final DomGenericInfo genericInfo = context.getGenericInfo();
