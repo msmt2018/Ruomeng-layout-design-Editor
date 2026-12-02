@@ -694,11 +694,28 @@ private fun nextNodeId(root: LayoutNode): String {
                 }
                 Section("Layout", open, { open = flip(open, it) }) {
                     ConstraintWidget(attributes, onAttributeChange)
-                    Property("layout_margin", attr("android:layout_margin")) { onAttributeChange("android:layout_margin", it) }
+                    Property("android:layout_width", attr("android:layout_width", "wrap_content")) { onAttributeChange("android:layout_width", it) }
+                    Property("android:layout_height", attr("android:layout_height", "wrap_content")) { onAttributeChange("android:layout_height", it) }
                     Property("horizontal_bias", attr("app:layout_constraintHorizontal_bias", "0.5")) { onAttributeChange("app:layout_constraintHorizontal_bias", it) }
                     Property("vertical_bias", attr("app:layout_constraintVertical_bias", "0.5")) { onAttributeChange("app:layout_constraintVertical_bias", it) }
                     Property("dimension_ratio", attr("app:layout_constraintDimensionRatio")) { onAttributeChange("app:layout_constraintDimensionRatio", it) }
                     Text("Chains    [ Spread  ▾ ]", color = muted, fontSize = 9.sp, modifier = Modifier.padding(vertical = 6.dp))
+                }
+                Section("Spacing", open, { open = flip(open, it) }) {
+                    listOf(
+                        "android:layout_margin" to "0dp",
+                        "android:layout_marginStart" to "0dp",
+                        "android:layout_marginTop" to "0dp",
+                        "android:layout_marginEnd" to "0dp",
+                        "android:layout_marginBottom" to "0dp",
+                        "android:padding" to "0dp",
+                        "android:paddingStart" to "0dp",
+                        "android:paddingTop" to "0dp",
+                        "android:paddingEnd" to "0dp",
+                        "android:paddingBottom" to "0dp"
+                    ).forEach { (key, fallback) ->
+                        Property(key, attr(key, fallback)) { onAttributeChange(key, it) }
+                    }
                 }
                 Section("Common Attributes", open, { open = flip(open, it) }) {
                     Property("text", attr("android:text")) { onAttributeChange("android:text", it) }
