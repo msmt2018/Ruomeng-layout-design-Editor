@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":designer-ui"))
     implementation(project(":xml-syntax"))
 
     implementation(platform(libs.androidx.compose.bom))
