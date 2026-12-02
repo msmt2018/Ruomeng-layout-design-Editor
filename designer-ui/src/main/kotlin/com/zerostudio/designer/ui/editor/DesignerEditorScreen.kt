@@ -88,7 +88,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         )
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             MobilePanelTabs(panelMode) { panelMode = it }
-                            MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onAddComponent, onSelectNode, onAttributeChange, { colorDialog = true },
+                            MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onAddComponent, onSelectNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
                                 Modifier.weight(1f).fillMaxWidth())
                         }
                     }
