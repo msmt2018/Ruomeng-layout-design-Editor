@@ -1,16 +1,11 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.psi;
 
-import com.intellij.ide.highlighter.HtmlFileType;
-import com.intellij.ide.highlighter.XHtmlFileType;
-import com.intellij.ide.highlighter.XmlFileType;
 import com.intellij.lang.ASTFactory;
 import com.intellij.lang.Language;
 import com.intellij.lang.html.HTMLLanguage;
 import com.intellij.lang.xml.XMLLanguage;
 import com.intellij.openapi.diagnostic.Logger;
-import com.intellij.openapi.fileTypes.FileType;
-import com.intellij.openapi.fileTypes.LanguageFileType;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.html.HtmlTag;
@@ -40,8 +35,7 @@ public class XmlElementFactoryImpl extends XmlElementFactory {
 
   @Override
   public @NotNull XmlTag createTagFromText(@NotNull @NonNls CharSequence text, @NotNull Language language) throws IncorrectOperationException {
-    final FileType type = getFileType(language);
-    final XmlDocument document = createXmlDocument(text, "dummy." + type.getDefaultExtension(), type);
+    final XmlDocument document = createXmlDocument(text, "dummy.xml", language);
     final XmlTag tag = document.getRootTag();
     if (tag == null) throw new IncorrectOperationException("Incorrect tag text");
     return tag;
@@ -54,13 +48,13 @@ public class XmlElementFactoryImpl extends XmlElementFactory {
 
   @Override
   public @NotNull XmlAttribute createXmlAttribute(@NotNull String name, @NotNull String value) throws IncorrectOperationException {
-    return createAttribute(name, quoteValue(value), XmlFileType.INSTANCE);
+    return createAttribute(name, quoteValue(value), XMLLanguage.INSTANCE);
   }
 
   @Override
   public @NotNull XmlAttribute createAttribute(@NotNull @NonNls String name, @NotNull String value, @Nullable PsiElement context)
     throws IncorrectOperationException {
-    return createAttribute(name, quoteValue(value), getFileType(context));
+    return createAttribute(name, quoteValue(value), getLanguage(context));
   }
 
   @Override
@@ -68,12 +62,14 @@ public class XmlElementFactoryImpl extends XmlElementFactory {
                                                @NotNull String value,
                                                @Nullable Character quoteStyle,
                                                @Nullable PsiElement context) throws IncorrectOperationException {
-    return createAttribute(name, quoteValue(value, quoteStyle), getFileType(context));
+    return createAttribute(name, quoteValue(value, quoteStyle), getLanguage(context));
   }
 
-  private @NotNull XmlAttribute createAttribute(@NotNull String name, @NotNull String quotedValue, @NotNull FileType fileType) {
+  private @NotNull XmlAttribute createAttribute(@NotNull String name,
+                                                @NotNull String quotedValue,
+                                                @NotNull Language language) {
     final XmlDocument document = createXmlDocument("<tag " + name + "=" + quotedValue + "/>",
-                                                   "dummy." + fileType.getDefaultExtension(), fileType);
+                                                   "dummy.xml", language);
     XmlTag tag = document.getRootTag();
     assert tag != null;
     XmlAttribute[] attributes = tag.getAttributes();
@@ -118,7 +114,7 @@ public class XmlElementFactoryImpl extends XmlElementFactory {
 
   @Override
   public @NotNull XmlTag createXHTMLTagFromText(@NotNull String text) throws IncorrectOperationException {
-    final XmlDocument document = createXmlDocument(text, "dummy.xhtml", XHtmlFileType.INSTANCE);
+    final XmlDocument document = createXmlDocument(text, "dummy.xhtml", com.intellij.lang.xhtml.XHTMLLanguage.INSTANCE);
     final XmlTag tag = document.getRootTag();
     assert tag != null : "No tag created from: " + text;
     return tag;
@@ -126,21 +122,23 @@ public class XmlElementFactoryImpl extends XmlElementFactory {
 
   @Override
   public @NotNull XmlTag createHTMLTagFromText(@NotNull String text) throws IncorrectOperationException {
-    final XmlDocument document = createXmlDocument(text, "dummy.html", HtmlFileType.INSTANCE);
+    final XmlDocument document = createXmlDocument(text, "dummy.html", HTMLLanguage.INSTANCE);
     final XmlTag tag = document.getRootTag();
     assert tag != null : "No tag created from: " + text;
     return tag;
   }
 
-  private XmlDocument createXmlDocument(final @NonNls CharSequence text, final @NonNls String fileName, FileType fileType) {
-    PsiFile fileFromText = PsiFileFactory.getInstance(myProject).createFileFromText(fileName, fileType, text);
+  private XmlDocument createXmlDocument(final @NonNls CharSequence text,
+                                        final @NonNls String fileName,
+                                        final @NotNull Language language) {
+    PsiFile fileFromText = PsiFileFactory.getInstance(myProject).createFileFromText(fileName, language, text);
 
     XmlFile xmlFile;
     if (fileFromText instanceof XmlFile) {
       xmlFile = (XmlFile)fileFromText;
     }
     else {
-      xmlFile = (XmlFile)fileFromText.getViewProvider().getPsi(((LanguageFileType)fileType).getLanguage());
+      xmlFile = (XmlFile)fileFromText.getViewProvider().getPsi(language);
       assert xmlFile != null;
     }
     XmlDocument document = xmlFile.getDocument();
@@ -148,21 +146,15 @@ public class XmlElementFactoryImpl extends XmlElementFactory {
     return document;
   }
 
-  private static @NotNull FileType getFileType(@Nullable PsiElement context) {
+  private static @NotNull Language getLanguage(@Nullable PsiElement context) {
     if (context == null) {
-      return XmlFileType.INSTANCE;
+      return XMLLanguage.INSTANCE;
     }
     if (context.getLanguage().isKindOf(HTMLLanguage.INSTANCE)) {
-      return getFileType(context.getLanguage());
+      return context.getLanguage();
     }
     return PsiTreeUtil.getParentOfType(context, XmlTag.class, false) instanceof HtmlTag
-           ? HtmlFileType.INSTANCE : XmlFileType.INSTANCE;
-  }
-
-  private static FileType getFileType(@NotNull Language language) {
-    assert language instanceof XMLLanguage : "Tag can be created only for xml language";
-    FileType type = language.getAssociatedFileType();
-    return type == null ? XmlFileType.INSTANCE : type;
+           ? HTMLLanguage.INSTANCE : XMLLanguage.INSTANCE;
   }
 
   private static final Logger LOG = Logger.getInstance(XmlElementFactoryImpl.class);
