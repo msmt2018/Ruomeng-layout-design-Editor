@@ -18,7 +18,7 @@ class LayoutDocumentTest {
 
         val xml = document.toDemoXml()
         assertTrue(xml.contains("<androidx.constraintlayout.widget.ConstraintLayout"))
-        assertTrue(xml.contains("android:text=\"A &amp; B &lt;C>\""))
+        assertTrue(xml.contains("android:text=\"A &amp; B &lt;C&gt;\""))
         assertTrue(xml.contains("<TextView"))
         assertTrue(xml.contains("</androidx.constraintlayout.widget.ConstraintLayout>"))
     }
