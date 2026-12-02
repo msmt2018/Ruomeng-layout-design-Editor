@@ -44,9 +44,22 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     val onSelectNode: (String) -> Unit = { nodeId ->
         editorState.dispatch(EditorCommand.SelectNode(nodeId))
     }
+    var nextNodeId by remember { mutableIntStateOf(1) }
     val onAddComponent: (String) -> Unit = { componentType ->
-        val id = "${componentType.lowercase()}_${editorState.state.document.root.children.size + 1}"
-        editorState.dispatch(EditorCommand.AddNode("root", LayoutNode(id, componentType)))
+        var id = "${componentType.lowercase()}_${nextNodeId++}"
+        while (editorState.state.document.findNode(id) != null) {
+            id = "${componentType.lowercase()}_${nextNodeId++}"
+        }
+        val node = LayoutNode(
+            id = id,
+            type = componentType,
+            attributes = mapOf(
+                "android:id" to "@+id/$id",
+                "android:layout_width" to "wrap_content",
+                "android:layout_height" to "wrap_content"
+            )
+        )
+        editorState.dispatch(EditorCommand.AddNode("root", node))
     }
     val onAttributeChange: (String, String?) -> Unit = { name, value ->
         editorState.dispatch(EditorCommand.SetAttribute(editorState.state.selectedNodeId, name, value))
