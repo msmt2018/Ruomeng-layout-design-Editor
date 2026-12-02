@@ -92,7 +92,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 }
                 StatusBar(compact)
             }
-            if (colorDialog) ColorPickerDialog({ colorDialog = false }, {})
+            if (colorDialog) ColorPickerDialog({ colorDialog = false }, { colorDialog = false })
         }
     }
 }
@@ -419,7 +419,7 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
 }
 
 @Composable private fun ToolChip(label: String, modifier: Modifier = Modifier) {
-    Text(label, modifier.clip(RoundedCornerShape(4.dp)).clickable { }.padding(horizontal = 6.dp, vertical = 6.dp), color = muted, fontSize = 9.sp)
+    Text(label, modifier.clip(RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 6.dp), color = muted, fontSize = 9.sp)
 }
 
 @Composable private fun DragDivider(modifier: Modifier = Modifier, onDrag: (Float) -> Unit) {
