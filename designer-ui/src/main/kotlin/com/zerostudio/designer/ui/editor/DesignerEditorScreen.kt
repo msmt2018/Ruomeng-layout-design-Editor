@@ -25,6 +25,7 @@ import com.zerostudio.designer.ui.editor.model.LayoutDocument
 import com.zerostudio.designer.ui.editor.model.toDemoXml
 import com.zerostudio.designer.ui.editor.workspace.DockableWindowFrame
 import com.zerostudio.designer.ui.editor.workspace.DockableResizeHandle
+import com.zerostudio.designer.ui.editor.workspace.DockableSplitPane
 
 private val bg = DesignerColors.WorkbenchBackground
 private val panel = DesignerColors.PanelBackground
@@ -105,8 +106,12 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 } else {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         if (view != ViewMode.Code) {
-                            LeftPanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, { panelMode = it },
-                                if (medium) 190.dp else windowWidth * leftFraction)
+                            LeftDockArea(
+                                root = editorState.state.document.root,
+                                selectedId = editorState.state.selectedNodeId,
+                                onSelect = onSelectNode,
+                                modifier = Modifier.width(if (medium) 250.dp else windowWidth * leftFraction).fillMaxHeight()
+                            )
                             DockableResizeHandle(Modifier.fillMaxHeight().width(7.dp), vertical = true) {
                                 leftFraction = (leftFraction + it / windowWidth.value).coerceIn(.16f, .34f)
                             }
@@ -132,8 +137,14 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                             DockableResizeHandle(Modifier.fillMaxHeight().width(7.dp), vertical = true) {
                                 rightFraction = (rightFraction - it / windowWidth.value).coerceIn(.2f, .38f)
                             }
-                            Inspector(editorState.state.selectedNode, onAttributeChange, { colorDialog = true },
-                                Modifier.width(if (medium) 224.dp else windowWidth * rightFraction).fillMaxHeight())
+                            DockableWindowFrame(
+                                title = "Attributes",
+                                modifier = Modifier.width(if (medium) 260.dp else windowWidth * rightFraction).fillMaxHeight(),
+                                active = true
+                            ) {
+                                Inspector(editorState.state.selectedNode, onAttributeChange, { colorDialog = true },
+                                    Modifier.fillMaxSize())
+                            }
                         }
                     }
                 }
@@ -225,6 +236,40 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
         Text("+", Modifier.clickable { onZoom(zoom + .1f) }.padding(5.dp), color = muted)
         if (!compact) Text(" Fit  ⛶ ", color = muted, fontSize = 9.sp)
     }
+}
+
+@Composable
+private fun LeftDockArea(
+    root: LayoutNode,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var splitRatio by remember { mutableFloatStateOf(.46f) }
+    DockableSplitPane(
+        modifier = modifier,
+        vertical = false,
+        ratio = splitRatio,
+        onRatioChange = { splitRatio = it },
+        first = { paneModifier ->
+            DockableWindowFrame(
+                title = "Palette",
+                modifier = paneModifier,
+                active = false
+            ) {
+                Palette()
+            }
+        },
+        second = { paneModifier ->
+            DockableWindowFrame(
+                title = "Component Tree",
+                modifier = paneModifier,
+                active = true
+            ) {
+                Tree(root, selectedId, onSelect)
+            }
+        }
+    )
 }
 
 @Composable private fun LeftPanel(mode: PanelMode, root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onMode: (PanelMode) -> Unit, width: Dp) {
