@@ -58,6 +58,15 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     val onAttributeChange: (String, String?) -> Unit = { name, value ->
         editorState.dispatch(EditorCommand.SetAttribute(editorState.state.selectedNodeId, name, value))
     }
+    val onAddChild: (String) -> Unit = { parentId ->
+        val id = nextNodeId(editorState.state.document.root)
+        editorState.dispatch(EditorCommand.AddNode(parentId, LayoutNode(
+            id = id,
+            type = "TextView",
+            attributes = mapOf("android:text" to "New Text", "android:layout_width" to "wrap_content", "android:layout_height" to "wrap_content")
+        )))
+    }
+    val onRemoveNode: (String) -> Unit = { nodeId -> editorState.dispatch(EditorCommand.RemoveNode(nodeId)) }
     var device by rememberSaveable { mutableStateOf("Pixel 8 Pro · API 35") }
     var landscape by rememberSaveable { mutableStateOf(false) }
     var night by rememberSaveable { mutableStateOf(true) }
@@ -96,7 +105,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         onResize = { deltaPx -> mobilePanelFraction = (mobilePanelFraction - deltaPx / (windowHeight.value * density)).coerceIn(.25f, .85f) },
                         onDragEnd = { mobilePanelFraction = listOf(.25f, .50f, .85f).minBy { abs(it - mobilePanelFraction) } }
                     )
-                    MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
+                    MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, onAddChild, onRemoveNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
                         Modifier.weight(mobilePanelFraction).fillMaxWidth())
                 } else if (medium) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -118,6 +127,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                                 root = editorState.state.document.root,
                                 selectedId = editorState.state.selectedNodeId,
                                 onSelect = onSelectNode,
+                                onAddChild = onAddChild,
+                                onRemoveNode = onRemoveNode,
                                 modifier = Modifier.width(if (medium) 250.dp else windowWidth * leftFraction).fillMaxHeight()
                             )
                             DockableResizeHandle(Modifier.fillMaxHeight().width(7.dp), vertical = true) {
@@ -298,6 +309,8 @@ private fun LeftDockArea(
     root: LayoutNode,
     selectedId: String,
     onSelect: (String) -> Unit,
+    onAddChild: (String) -> Unit,
+    onRemoveNode: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var splitRatio by rememberSaveable { mutableFloatStateOf(.46f) }
@@ -316,7 +329,7 @@ private fun LeftDockArea(
             second = {
                 DockableWindowFrame(title = "Component Tree", modifier = this, active = true,
                     onClose = { showTree = false }, onMoveToTabGroup = { tabbed = true; selectedTab = 1 }) {
-                    Tree(root, selectedId, onSelect)
+                    Tree(root, selectedId, onSelect, onAddChild, onRemoveNode)
                 }
             }
         )
@@ -366,7 +379,7 @@ private fun LeftDockArea(
         Box(Modifier.fillMaxSize().padding(top = 3.dp)) { if (mode == PanelMode.Palette) Palette() else Tree(root, selectedId, onSelect) }
     }
 }
-@Composable private fun MobilePanel(mode: PanelMode, root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onAttributeChange: (String, String?) -> Unit, selectedDevice: String, onDeviceSelected: (String) -> Unit, onColor: () -> Unit, modifier: Modifier) {
+@Composable private fun MobilePanel(mode: PanelMode, root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onAddChild: (String) -> Unit, onRemoveNode: (String) -> Unit, onAttributeChange: (String, String?) -> Unit, selectedDevice: String, onDeviceSelected: (String) -> Unit, onColor: () -> Unit, modifier: Modifier) {
     Column(modifier.background(panel)) {
         Text(mode.name, Modifier.padding(10.dp), color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         HorizontalDivider(color = divider)
@@ -445,9 +458,18 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
     return children.firstNotNullOfOrNull { it.findById(targetId) }
 }
 
-@Composable private fun Tree(root: LayoutNode, selectedId: String, onSelect: (String) -> Unit) {
+private fun nextNodeId(root: LayoutNode): String {
+    val ids = mutableSetOf<String>()
+    fun collect(node: LayoutNode) { ids += node.id; node.children.forEach(::collect) }
+    collect(root)
+    var index = 1
+    while ("component_$index" in ids) index++
+    return "component_$index"
+}
+
+@Composable private fun Tree(root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onAddChild: (String) -> Unit, onRemoveNode: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        TreeNode(root, selectedId, onSelect, depth = 0)
+        TreeNode(root, selectedId, onSelect, onAddChild, onRemoveNode, depth = 0)
     }
 }
 
@@ -455,9 +477,12 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
     node: LayoutNode,
     selectedId: String,
     onSelect: (String) -> Unit,
+    onAddChild: (String) -> Unit,
+    onRemoveNode: (String) -> Unit,
     depth: Int
 ) {
     var expanded by remember(node.id) { mutableStateOf(true) }
+    var menuExpanded by remember(node.id) { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth()
             .background(if (selectedId == node.id) Color(0xFF29436A) else Color.Transparent)
@@ -472,8 +497,22 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
         }
         Text(node.type, Modifier.weight(1f).padding(start = 6.dp), color = fg, fontSize = 9.sp)
         if (node.warnings.isNotEmpty()) Text("⚠", color = DesignerColors.Warning, fontSize = 9.sp)
+        Box {
+            Text("⋮", Modifier.clickable { menuExpanded = true }.padding(start = 7.dp), color = muted, fontSize = 12.sp)
+            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                DropdownMenuItem(text = { Text("Add child component") }, onClick = {
+                    onAddChild(node.id)
+                    expanded = true
+                    menuExpanded = false
+                })
+                DropdownMenuItem(text = { Text("Remove component", color = DesignerColors.Error) }, enabled = depth > 0, onClick = {
+                    onRemoveNode(node.id)
+                    menuExpanded = false
+                })
+            }
+        }
     }
-    if (expanded) node.children.forEach { child -> TreeNode(child, selectedId, onSelect, depth + 1) }
+    if (expanded) node.children.forEach { child -> TreeNode(child, selectedId, onSelect, onAddChild, onRemoveNode, depth + 1) }
 }
 
 @Composable private fun Inspector(
@@ -486,6 +525,7 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
     var open by remember { mutableStateOf(setOf("Declared Attributes", "Layout", "Common Attributes")) }
     var addAttributeExpanded by remember { mutableStateOf(false) }
     var showAllAttributes by rememberSaveable { mutableStateOf(false) }
+    var inspectorMenuExpanded by remember { mutableStateOf(false) }
     val attributes = node?.attributes.orEmpty()
     val displayName = node?.type ?: "No selection"
     fun attr(name: String, fallback: String = "—") = attributes[name] ?: fallback
@@ -495,7 +535,19 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
             Text("Attributes", color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             Text(displayName, color = accent, fontSize = 8.sp)
-            Text("  ⋮", color = muted, fontSize = 13.sp)
+            Box {
+                Text("  ⋮", Modifier.clickable { inspectorMenuExpanded = true }.padding(horizontal = 5.dp), color = muted, fontSize = 13.sp)
+                DropdownMenu(inspectorMenuExpanded, { inspectorMenuExpanded = false }) {
+                    DropdownMenuItem(text = { Text("Expand all sections") }, onClick = {
+                        open = setOf("Declared Attributes", "Component Properties", "Layout", "Common Attributes", "All Attributes")
+                        inspectorMenuExpanded = false
+                    })
+                    DropdownMenuItem(text = { Text("Collapse all sections") }, onClick = {
+                        open = emptySet()
+                        inspectorMenuExpanded = false
+                    })
+                }
+            }
         }
         Row(Modifier.fillMaxWidth().height(26.dp).background(Color(0xFF17191E)).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -555,7 +607,11 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
                     } else {
                         definition!!.properties.forEach { property ->
                             val current = attributes[property.name] ?: property.defaultValue
-                            Property(property.name, current) { onAttributeChange(property.name, it) }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f)) { Property(property.name, current) { onAttributeChange(property.name, it) } }
+                                Text("↺", Modifier.clickable { onAttributeChange(property.name, property.defaultValue) }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp), color = accent, fontSize = 11.sp)
+                            }
                         }
                     }
                 }
