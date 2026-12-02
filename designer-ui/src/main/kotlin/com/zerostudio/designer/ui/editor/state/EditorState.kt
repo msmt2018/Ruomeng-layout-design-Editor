@@ -7,12 +7,7 @@ import com.zerostudio.designer.ui.editor.model.LayoutDocument
 import com.zerostudio.designer.ui.editor.model.LayoutNode
 import com.zerostudio.designer.ui.editor.model.demoLayoutDocument
 
-/**
- * Immutable UI state shared by the editor workbench.
- *
- * Every document mutation is represented by an EditorCommand so XML/PSI and
- * Layoutlib adapters can later participate in the same undoable command flow.
- */
+/** Immutable UI state shared by the editor workbench. */
 data class EditorUiState(
     val document: LayoutDocument = demoLayoutDocument(),
     val selectedNodeId: String = "title",
@@ -22,8 +17,7 @@ data class EditorUiState(
     val isNightMode: Boolean = true,
     val isBusy: Boolean = false
 ) {
-    val selectedNode: LayoutNode?
-        get() = document.findNode(selectedNodeId)
+    val selectedNode: LayoutNode? get() = document.findNode(selectedNodeId)
 }
 
 sealed interface EditorCommand {
@@ -38,6 +32,12 @@ sealed interface EditorCommand {
     data class SetNightMode(val enabled: Boolean) : EditorCommand
 }
 
+/**
+ * UDF state holder with bounded undo/redo history.
+ *
+ * Document commands are atomic. A future PSI-backed repository can translate
+ * these commands into one NlWriteCommandAction and publish the reconciled tree.
+ */
 class EditorStateHolder(initialState: EditorUiState = EditorUiState()) {
     var state by mutableStateOf(initialState)
         private set
@@ -88,9 +88,7 @@ class EditorStateHolder(initialState: EditorUiState = EditorUiState()) {
             is EditorCommand.AddNode -> {
                 if (current.document.findNode(command.node.id) != null) current
                 else {
-                    val root = current.document.root.update(command.parentId) { parent ->
-                        parent.copy(children = parent.children + command.node)
-                    }
+                    val root = current.document.root.insert(command.parentId, command.node, Int.MAX_VALUE)
                     if (root == current.document.root) current
                     else current.copy(document = current.document.copy(root = root), selectedNodeId = command.node.id)
                 }
@@ -100,19 +98,15 @@ class EditorStateHolder(initialState: EditorUiState = EditorUiState()) {
                 else {
                     val root = current.document.root.remove(command.nodeId)
                     if (root == current.document.root) current
-                    else current.copy(
-                        document = current.document.copy(root = root),
-                        selectedNodeId = root.id
-                    )
+                    else current.copy(document = current.document.copy(root = root), selectedNodeId = root.id)
                 }
             }
             is EditorCommand.MoveNode -> {
-                if (command.nodeId == current.document.root.id ||
-                    command.nodeId == command.newParentId ||
-                    current.document.findNode(command.nodeId)?.contains(command.newParentId) == true
+                val moving = current.document.findNode(command.nodeId)
+                if (moving == null || command.nodeId == current.document.root.id ||
+                    moving.contains(command.newParentId)
                 ) current
                 else {
-                    val moving = current.document.findNode(command.nodeId) ?: return current
                     val without = current.document.root.remove(command.nodeId)
                     val moved = without.insert(command.newParentId, moving, command.index)
                     if (moved == without) current
@@ -124,36 +118,6 @@ class EditorStateHolder(initialState: EditorUiState = EditorUiState()) {
             is EditorCommand.SetOrientation -> current.copy(isLandscape = command.landscape)
             is EditorCommand.SetNightMode -> current.copy(isNightMode = command.enabled)
         }
-
-    private fun LayoutNode.update(targetId: String, transform: (LayoutNode) -> LayoutNode): LayoutNode {
-        if (id == targetId) return transform(this)
-        val updatedChildren = children.map { it.update(targetId, transform) }
-        return if (updatedChildren == children) this else copy(children = updatedChildren)
-    }
-
-    private fun LayoutNode.remove(targetId: String): LayoutNode {
-        val retained = children.filterNot { it.id == targetId }.map { it.remove(targetId) }
-        return if (retained == children) this else copy(children = retained)
-    }
-
-    private fun LayoutNode.insert(parentId: String, node: LayoutNode, index: Int): LayoutNode {
-        if (id == parentId) {
-            val updated = children.toMutableList()
-            updated.add(index.coerceIn(0, updated.size), node)
-            return copy(children = updated)
-        }
-        val updatedChildren = children.map { it.insert(parentId, node, index) }
-        return if (updatedChildren == children) this else copy(children = updatedChildren)
-    }
-
-    private fun LayoutNode.contains(nodeId: String): Boolean =
-        id == nodeId || children.any { it.contains(nodeId) }
-
-    private fun LayoutDocument.findNode(nodeId: String): LayoutNode? {
-        fun find(node: LayoutNode): LayoutNode? =
-            if (node.id == nodeId) node else node.children.firstNotNullOfOrNull(::find)
-        return find(root)
-    }
 
     private fun LayoutNode.update(targetId: String, transform: (LayoutNode) -> LayoutNode): LayoutNode {
         if (id == targetId) return transform(this)
