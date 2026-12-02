@@ -52,6 +52,11 @@ dependencies {
     implementation("com.jetbrains.intellij.platform:poly-symbols:$intellijVersion")
     implementation("com.jetbrains.intellij.platform:poly-symbols-web:$intellijVersion")
     implementation("com.jetbrains.intellij.platform:ide-impl:$intellijVersion")
+    implementation("com.jetbrains.intellij:regexp:$intellijVersion")
+    implementation("xml-resolver:xml-resolver:1.2")
+    implementation("com.fasterxml:aalto-xml:1.3.3")
+    implementation(libs.stax.api)
+    implementation(libs.woodstox.core)
 
     implementation(libs.jetbrains.annotations)
     implementation(libs.kotlinx.collections.immutable)
