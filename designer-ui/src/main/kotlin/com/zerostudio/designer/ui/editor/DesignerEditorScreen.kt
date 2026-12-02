@@ -120,7 +120,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         )
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             MobilePanelTabs(selected = panelMode, onSelect = { panelMode = it })
-                            MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, onAddChild, onRemoveNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
+                            MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, onAddChild, onRemoveNode, onMoveNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
                                 Modifier.weight(1f).fillMaxWidth())
                         }
                     }
@@ -343,7 +343,7 @@ private fun LeftDockArea(
             title = "Project Tools", tabs = listOf("Palette", "Component Tree"),
             selectedIndex = selectedTab, onSelectTab = { selectedTab = it }, modifier = modifier
         ) { index ->
-            if (index == 0) Palette() else Tree(root, selectedId, onSelect, onAddChild, onRemoveNode)
+            if (index == 0) Palette() else Tree(root, selectedId, onSelect, onAddChild, onRemoveNode, onMoveNode)
         }
         showPalette -> Row(modifier) {
             DockableWindowFrame(title = "Palette", modifier = Modifier.weight(1f).fillMaxHeight(), active = true,
@@ -352,7 +352,7 @@ private fun LeftDockArea(
         }
         showTree -> Row(modifier) {
             DockableWindowFrame(title = "Component Tree", modifier = Modifier.weight(1f).fillMaxHeight(), active = true,
-                onClose = { showTree = false }) { Tree(root, selectedId, onSelect, onAddChild, onRemoveNode) }
+                onClose = { showTree = false }) { Tree(root, selectedId, onSelect, onAddChild, onRemoveNode, onMoveNode) }
             DesignerControlButton("Show Palette", modifier = Modifier.padding(5.dp)) { showPalette = true }
         }
         else -> Row(modifier.background(Color(0xFF1B1D22)), verticalAlignment = Alignment.Top) {
@@ -391,7 +391,7 @@ private fun LeftDockArea(
         HorizontalDivider(color = divider)
         when (mode) {
             PanelMode.Palette -> Palette()
-            PanelMode.Tree -> Tree(root, selectedId, onSelect, onAddChild, onRemoveNode)
+            PanelMode.Tree -> Tree(root, selectedId, onSelect, onAddChild, onRemoveNode, onMoveNode)
             PanelMode.Attributes -> Inspector(root.findById(selectedId), onAttributeChange, onColor, Modifier.fillMaxSize())
             PanelMode.Devices -> DeviceMatrix(selectedDevice, onDeviceSelected)
         }
