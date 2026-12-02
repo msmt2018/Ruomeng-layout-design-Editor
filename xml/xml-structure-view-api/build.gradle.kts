@@ -11,8 +11,9 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.setSrcDirs(listOf("src"))
-            resources.setSrcDirs(listOf("resources"))
+            java.setSrcDirs(listOf("src/main/java"))
+            kotlin.setSrcDirs(listOf("src/main/kotlin"))
+            resources.setSrcDirs(listOf("resources", "src/main/resources"))
         }
     }
 }
