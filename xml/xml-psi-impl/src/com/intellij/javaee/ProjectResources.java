@@ -18,7 +18,7 @@ final class ProjectResources extends ExternalResourceManagerExBase {
   }
 
   @Override
-  public @NotNull Map<@NotNull String, @NotNull Map<@NotNull String, @NotNull ExternalResource>> computeStdResources$intellij_xml_psi_impl() {
+  public @NotNull Map<@NotNull String, @NotNull Map<@NotNull String, @NotNull ExternalResource>> computeStdResources() {
     return Collections.emptyMap();
   }
 }
