@@ -1,10 +1,10 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.xml;
 
+import android.graphics.drawable.Drawable;
 import com.intellij.ide.TypePresentationService;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.util.Comparing;
-import com.intellij.openapi.util.Iconable;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiElement;
@@ -17,7 +17,6 @@ import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.swing.Icon;
 import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.Optional;
@@ -99,40 +98,26 @@ public abstract class ElementPresentationManager {
     return TypePresentationService.getDefaultTypeName(o.getClass());
   }
 
-  public static Icon getIcon(@NotNull Object o) {
-    if (o instanceof Iconable) {
-      Icon icon = ((Iconable)o).getIcon(Iconable.ICON_FLAG_READ_STATUS);
-      if (icon != null) {
-        return icon;
-      }
-    }
-    if (o instanceof DomElement) {
-      return ((DomElement)o).getPresentation().getIcon();
-    }
-
-    return getIconOld(o);
+  /**
+   * Returns the Android-native drawable for a DOM element, or {@code null}
+   * when the object has no DOM presentation.
+   */
+  public static @Nullable Drawable getIcon(@NotNull Object o) {
+    return o instanceof DomElement element ? element.getPresentation().getIcon() : null;
   }
 
-  public static @Nullable Icon getIconOld(Object o) {
-    return getFirst(getIconsForClass(o.getClass(), o));
+  /**
+   * Retained as an Android-safe compatibility helper.
+   */
+  public static @Nullable Drawable getIconOld(Object o) {
+    return getIcon(o);
   }
 
-  private static @Nullable <T> T getFirst(final T @Nullable [] array) {
-    return array == null || array.length == 0 ? null : array[0];
-  }
-
-
-  public static @Nullable Icon getIconForClass(Class clazz) {
-    return getFirst(getIconsForClass(clazz, null));
-  }
-
-  private static Icon @Nullable [] getIconsForClass(final Class clazz, @Nullable Object o) {
-    TypePresentationService service = TypePresentationService.getService();
-    final Icon icon = o == null ? service.getTypeIcon(clazz) : service.getIcon(o);
-    if (icon != null) {
-      return new Icon[]{icon};
-    }
-
+  /**
+   * Class-level IntelliJ type icons are desktop UI resources and are not
+   * available in the Android runtime.
+   */
+  public static @Nullable Drawable getIconForClass(Class<?> clazz) {
     return null;
   }
 
