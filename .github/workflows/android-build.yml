@@ -41,6 +41,7 @@ jobs:
             xml/xml-psi-api
             xml/xml-analysis-api
             xml/xml-structure-view-api
+            xml/xml-psi-impl
             xml/dom-openapi
 
       - name: Set up JDK 25
