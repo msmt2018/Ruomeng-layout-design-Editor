@@ -38,7 +38,7 @@ dependencies {
     implementation("com.jetbrains.intellij.platform:lang:$intellijVersion")
     implementation("com.jetbrains.intellij.platform:ide:$intellijVersion")
     implementation("com.jetbrains.intellij.platform:ide-core:$intellijVersion")
-    implementation("com.jetbrains.intellij.platform:forms_rt:$intellijVersion")
+    implementation("com.jetbrains.intellij.java:java-gui-forms-rt:$intellijVersion")
     implementation("com.jetbrains.intellij.platform:util-ui:$intellijVersion")
     implementation("com.jetbrains.intellij.platform:core-ui:$intellijVersion")
     implementation("com.jetbrains.intellij.platform:concurrency:$intellijVersion")
