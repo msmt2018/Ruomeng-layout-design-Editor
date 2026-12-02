@@ -102,7 +102,6 @@
 
     <readWriteAccessDetector implementation="com.intellij.codeInsight.highlighting.XmlReadWriteAccessDetector"/>
 
-    <iconProvider implementation="com.intellij.xml.util.XmlIconProvider"/>
 
     <metaDataContributor implementation="com.intellij.xml.util.XmlApplicationComponent"/>
 
