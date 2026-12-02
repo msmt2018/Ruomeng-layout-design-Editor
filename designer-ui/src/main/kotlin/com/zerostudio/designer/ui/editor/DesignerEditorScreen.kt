@@ -296,7 +296,7 @@ private fun LeftDockArea(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var splitRatio by remember { mutableFloatStateOf(.46f) }
+    var splitRatio by rememberSaveable { mutableFloatStateOf(.46f) }
     DockableSplitPane(
         modifier = modifier,
         vertical = false,
