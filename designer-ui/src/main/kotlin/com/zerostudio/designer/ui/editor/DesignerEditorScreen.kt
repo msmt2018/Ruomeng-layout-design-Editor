@@ -122,7 +122,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 GlobalToolbar(device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, landscape, { landscape = !landscape; editorState.dispatch(EditorCommand.SetOrientation(landscape)) },
                     night, { night = !night; editorState.dispatch(EditorCommand.SetNightMode(night)) }, view, { view = it }, compact,
                     editorState.canUndo, editorState.canRedo, editorState::undo, editorState::redo, { searchDialog = true }, { validationDialog = true }, attributesVisible, { attributesVisible = !attributesVisible },
-                    floatingToolsVisible, { floatingToolsVisible = true }, bottomWindowVisible, { bottomWindowVisible = !bottomWindowVisible })
+                    floatingToolsVisible, { floatingToolsVisible = !floatingToolsVisible }, bottomWindowVisible, { bottomWindowVisible = !bottomWindowVisible })
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
                     { zoom = it.coerceIn(.25f, 2f); editorState.dispatch(EditorCommand.SetZoom(zoom)) }, compact)
                 if (!compact && !medium) DesktopToolWindowBar(
@@ -342,9 +342,10 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     onAttributeChange: (String, String?) -> Unit, onColor: () -> Unit,
     device: String, onDevice: (String) -> Unit
 ) {
+    var minimized by rememberSaveable { mutableStateOf(false) }
     Box(
         modifier.offset { IntOffset((-24).dp.roundToPx() + offsetX.roundToInt(), 108.dp.roundToPx() + offsetY.roundToInt()) }
-            .width(width.dp).height(height.dp).shadow(18.dp, RoundedCornerShape(7.dp))
+            .width(width.dp).height(if (minimized) 34.dp else height.dp).shadow(18.dp, RoundedCornerShape(7.dp))
             .clip(RoundedCornerShape(7.dp)).background(Color(0xFF1B1D22))
             .border(1.dp, accent.copy(alpha = .9f), RoundedCornerShape(7.dp))
     ) {
@@ -362,10 +363,10 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 Text("▣", Modifier.padding(start = 10.dp), color = accent, fontSize = 12.sp)
                 Text("Floating Tool Window", Modifier.weight(1f).padding(start = 7.dp),
                     color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                Text("—", Modifier.clickable(onClick = onClose).padding(horizontal = 8.dp), color = muted, fontSize = 13.sp)
+                Text(if (minimized) "□" else "—", Modifier.clickable { minimized = !minimized }.padding(horizontal = 8.dp), color = muted, fontSize = 13.sp)
                 Text("×", Modifier.clickable(onClick = onClose).padding(horizontal = 10.dp), color = muted, fontSize = 15.sp)
             }
-            DockableWindowTabGroup(
+            if (!minimized) DockableWindowTabGroup(
                 title = "Workspace Tools",
                 tabs = listOf("Palette", "Tree", "Attributes", "Device", "Problems"),
                 selectedIndex = selectedTab, onSelectTab = onSelectTab,
@@ -379,7 +380,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                     else -> DesktopBottomToolContent(0)
                 }
             }
-            Row(Modifier.fillMaxWidth().height(22.dp).background(Color(0xFF202329)),
+            if (!minimized) Row(Modifier.fillMaxWidth().height(22.dp).background(Color(0xFF202329)),
                 horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 Text("\${width.toInt()} × \${height.toInt()} dp", color = muted, fontSize = 7.sp, modifier = Modifier.padding(end = 8.dp))
                 Box(Modifier.size(22.dp).pointerInput(Unit) {
@@ -484,7 +485,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             DropdownMenu(menuExpanded, { menuExpanded = false }) {
                 DropdownMenuItem(text = { Text("Inspect Layout") }, onClick = { menuExpanded = false; onValidate() })
                 DropdownMenuItem(text = { Text("Search Components") }, onClick = { menuExpanded = false; onSearch() })
-                DropdownMenuItem(text = { Text(if (floatingToolsVisible) "Show Floating Tool Window" else "Open Floating Tool Window…") }, onClick = { menuExpanded = false; onOpenFloatingTools() })
+                DropdownMenuItem(text = { Text(if (floatingToolsVisible) "Hide Floating Tool Window" else "Open Floating Tool Window…") }, onClick = { menuExpanded = false; onOpenFloatingTools() })
                 DropdownMenuItem(text = { Text(if (bottomWindowVisible) "Hide Bottom Tool Window" else "Show Bottom Tool Window") }, onClick = { menuExpanded = false; onToggleBottomWindow() })
                 DropdownMenuItem(text = { Text(if (attributesVisible) "Hide Attributes Window" else "Show Attributes Window") }, onClick = { menuExpanded = false; onToggleAttributes() })
             }
