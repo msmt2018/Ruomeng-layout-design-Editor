@@ -95,3 +95,16 @@ The current canvas nodes are clickable and update Component Tree selection. The 
 - Do not implement widget creation, Android View/Compose wrappers, reflection-based instantiation, or custom control packaging in this UI module. Those responsibilities are intentionally deferred to the migrated designer module integration.
 - Device Matrix exposes local demo overrides for font scale, layout direction, night mode, locale and display cutout. These values are presentation state only until the SDK/device configuration adapter is integrated.
 - Keep the catalog and device-override state behind replaceable data/provider boundaries when the real designer and SDK modules are migrated.
+
+
+## 11. Reusable Compose control kit and tool-window behavior
+
+The editor now has a reusable control package at `editor/controls`:
+
+- `DesignerControlButton`: compact IDE action control with button semantics and selected/disabled states.
+- `DesignerCatalogItem`: reusable catalog row for component metadata. It is presentation-only and does not insert or instantiate widgets.
+- `DesignerPropertyControl`: common property editor supporting constrained dropdown values and free-form text values.
+
+The left workbench area treats Palette and Component Tree as separate tool windows. Each window can be hidden from its title bar; a hidden window can be restored from the remaining window's restore control. When both are visible, they can be displayed as split windows or moved into a shared tab group. The split ratio and visibility/tab selection are saveable UI state.
+
+This is an initial functional tool-window manager, not yet a complete IntelliJ docking implementation: drag-and-drop docking between arbitrary edges, floating windows, multi-group docking layouts, and persisted workspace profiles remain pending.
