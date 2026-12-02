@@ -14,13 +14,19 @@ android {
             java.setSrcDirs(
                 listOf(
                     fileTree("src") {
-                        // These classes belong to the desktop UI/presentation layer.
-                        // Port their presentation behavior in the Android UI layer, not in PSI core.
+                        // Android consumes XML language/AST/PSI behavior, not IDE file-type
+                        // registrations. FileType's icon contract is Swing-based, so the host
+                        // creates XML PSI directly from XMLLanguage via PsiFileFactory.
                         exclude(
                             "com/intellij/codeInsight/daemon/impl/tagTreeHighlighting/XmlTagTreeHighlightingColors.java",
                             "com/intellij/xml/util/ColorMap.java",
                             "com/intellij/xml/util/ColorIconCache.java",
                             "com/intellij/xml/util/XmlIconProvider.java",
+                            "com/intellij/ide/highlighter/XmlLikeFileType.java",
+                            "com/intellij/ide/highlighter/XmlFileType.java",
+                            "com/intellij/ide/highlighter/HtmlFileType.java",
+                            "com/intellij/ide/highlighter/XHtmlFileType.java",
+                            "com/intellij/ide/highlighter/DTDFileType.java",
                         )
                     },
                     fileTree("gen") {
