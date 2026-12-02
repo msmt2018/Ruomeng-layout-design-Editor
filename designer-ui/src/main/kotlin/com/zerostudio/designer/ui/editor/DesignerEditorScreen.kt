@@ -25,6 +25,7 @@ import com.zerostudio.designer.ui.editor.model.LayoutNode
 import com.zerostudio.designer.ui.editor.model.LayoutDocument
 import com.zerostudio.designer.ui.editor.model.toDemoXml
 import com.zerostudio.designer.ui.editor.controls.DesignerCatalogItem
+import com.zerostudio.designer.ui.editor.controls.DesignerControlButton
 import com.zerostudio.designer.ui.editor.controls.DesignerPropertyControl
 import com.zerostudio.designer.ui.editor.workspace.DockableWindowFrame
 import com.zerostudio.designer.ui.editor.workspace.DockableWindowTabGroup
