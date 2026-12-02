@@ -20,7 +20,6 @@ import com.intellij.psi.xml.XmlAttributeValue
 import com.intellij.psi.xml.XmlElementDecl
 import com.intellij.psi.xml.XmlTag
 import com.intellij.util.asSafely
-import com.intellij.xml.psi.impl.icons.XmlPsiImplIcons
 import com.intellij.xml.util.HtmlUtil
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
@@ -285,9 +284,7 @@ class MdnSymbolDocumentationAdapter(
     else {
       result.append("<div>\n")
     }
-    result.append("<table class='mdn-baseline'><tr><td width=2 valign=top class='mdn-baseline-icon'>" +
-                  "<icon src='" + XmlPsiImplIcons::class.java.name + ".Baseline${baseline.level.name.lowercase().capitalize()}'></icon>\n" +
-                  "<td class='mdn-baseline-info'>")
+    result.append("<table class='mdn-baseline'><tr><td class='mdn-baseline-info'>")
     when (baseline.level) {
       BaselineLevel.NONE -> {
         if (notSupportedEngines != null && notSupportedEngines.size == BASELINE_BROWSERS.size)
