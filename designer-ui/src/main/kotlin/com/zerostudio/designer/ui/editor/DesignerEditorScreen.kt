@@ -103,6 +103,30 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var floatingToolsY by rememberSaveable { mutableFloatStateOf(0f) }
     var floatingToolsWidth by rememberSaveable { mutableFloatStateOf(380f) }
     var floatingToolsHeight by rememberSaveable { mutableFloatStateOf(440f) }
+    var lastViewBeforeFocus by rememberSaveable { mutableStateOf(ViewMode.Design) }
+    val applyDesignWorkspace = {
+        view = ViewMode.Design
+        surfaceMode = SurfaceMode.Both
+        attributesVisible = true
+        bottomWindowVisible = true
+        bottomWindowTab = 4
+        floatingToolsVisible = false
+    }
+    val applyFocusWorkspace = {
+        if (view != ViewMode.Code) lastViewBeforeFocus = view
+        view = ViewMode.Code
+        attributesVisible = false
+        bottomWindowVisible = false
+        floatingToolsVisible = false
+    }
+    val applyDebugWorkspace = {
+        view = ViewMode.Design
+        surfaceMode = SurfaceMode.Design
+        attributesVisible = true
+        bottomWindowVisible = true
+        bottomWindowTab = 6
+        floatingToolsVisible = false
+    }
     val resetDesktopWindowLayout = {
         leftFraction = .22f
         rightFraction = .27f
@@ -137,7 +161,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 GlobalToolbar(device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, landscape, { landscape = !landscape; editorState.dispatch(EditorCommand.SetOrientation(landscape)) },
                     night, { night = !night; editorState.dispatch(EditorCommand.SetNightMode(night)) }, view, { view = it }, compact,
                     editorState.canUndo, editorState.canRedo, editorState::undo, editorState::redo, { searchDialog = true }, { validationDialog = true }, attributesVisible, { attributesVisible = !attributesVisible },
-                    floatingToolsVisible, { floatingToolsVisible = !floatingToolsVisible }, bottomWindowVisible, { bottomWindowVisible = !bottomWindowVisible }, resetDesktopWindowLayout)
+                    floatingToolsVisible, { floatingToolsVisible = !floatingToolsVisible }, bottomWindowVisible, { bottomWindowVisible = !bottomWindowVisible }, resetDesktopWindowLayout,
+                    applyDesignWorkspace, applyFocusWorkspace, applyDebugWorkspace)
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
                     { zoom = it.coerceIn(.25f, 2f); editorState.dispatch(EditorCommand.SetZoom(zoom)) }, compact)
                 if (!compact && !medium) DesktopToolWindowBar(
@@ -499,7 +524,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     attributesVisible: Boolean, onToggleAttributes: () -> Unit,
     floatingToolsVisible: Boolean, onOpenFloatingTools: () -> Unit,
     bottomWindowVisible: Boolean, onToggleBottomWindow: () -> Unit,
-    onResetDesktopLayout: () -> Unit
+    onResetDesktopLayout: () -> Unit,
+    onDesignWorkspace: () -> Unit, onFocusWorkspace: () -> Unit, onDebugWorkspace: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().height(42.dp).background(panel).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         var expanded by remember { mutableStateOf(false) }
@@ -535,6 +561,10 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 DropdownMenuItem(text = { Text(if (floatingToolsVisible) "Hide Floating Tool Window" else "Open Floating Tool Window…") }, onClick = { menuExpanded = false; onOpenFloatingTools() })
                 DropdownMenuItem(text = { Text(if (bottomWindowVisible) "Hide Bottom Tool Window" else "Show Bottom Tool Window") }, onClick = { menuExpanded = false; onToggleBottomWindow() })
                 DropdownMenuItem(text = { Text(if (attributesVisible) "Hide Attributes Window" else "Show Attributes Window") }, onClick = { menuExpanded = false; onToggleAttributes() })
+                HorizontalDivider()
+                DropdownMenuItem(text = { Text("Workspace: Design") }, onClick = { menuExpanded = false; onDesignWorkspace() })
+                DropdownMenuItem(text = { Text("Workspace: Focus") }, onClick = { menuExpanded = false; onFocusWorkspace() })
+                DropdownMenuItem(text = { Text("Workspace: Debug") }, onClick = { menuExpanded = false; onDebugWorkspace() })
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text("Reset Desktop Window Layout") }, onClick = { menuExpanded = false; onResetDesktopLayout() })
             }
