@@ -374,6 +374,7 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
 ) {
     var search by remember { mutableStateOf("") }
     var open by remember { mutableStateOf(setOf("Declared Attributes", "Layout", "Common Attributes")) }
+    var addAttributeExpanded by remember { mutableStateOf(false) }
     val attributes = node?.attributes.orEmpty()
     val displayName = node?.type ?: "No selection"
     fun attr(name: String, fallback: String = "—") = attributes[name] ?: fallback
@@ -387,10 +388,34 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
             Text("Select a component in Component Tree or Palette", Modifier.padding(12.dp), color = muted, fontSize = 9.sp)
         } else {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
-                Section("Declared Attributes", open, { open = flip(open, it) }) {
-                    Property("id", attr("android:id", "@+id/${node.id}")) { onAttributeChange("android:id", it) }
-                    Property("layout_width", attr("android:layout_width", "wrap_content")) { onAttributeChange("android:layout_width", it) }
-                    Property("layout_height", attr("android:layout_height", "wrap_content")) { onAttributeChange("android:layout_height", it) }
+                Box {
+                    Section("Declared Attributes", open, { open = flip(open, it) }) {
+                        attributes.toSortedMap().forEach { (key, value) ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f)) { Property(key, value) { onAttributeChange(key, it) } }
+                                Text("×", Modifier.clickable { onAttributeChange(key, null) }.padding(horizontal = 5.dp),
+                                    color = DesignerColors.Error, fontSize = 12.sp)
+                            }
+                        }
+                        if (attributes.isEmpty()) Text("No declared attributes", color = muted, fontSize = 8.sp)
+                    }
+                    Box(Modifier.align(Alignment.TopEnd).padding(end = 2.dp, top = 2.dp)) {
+                        Text("+", Modifier.clickable { addAttributeExpanded = true }.padding(4.dp), color = accent, fontSize = 12.sp)
+                        DropdownMenu(addAttributeExpanded, { addAttributeExpanded = false }) {
+                            listOf(
+                                "android:id" to "@+id/${node.id}",
+                                "android:layout_width" to "wrap_content",
+                                "android:layout_height" to "wrap_content",
+                                "android:tag" to "",
+                                "android:contentDescription" to ""
+                            ).filter { it.first !in attributes }.forEach { (key, value) ->
+                                DropdownMenuItem(text = { Text(key, fontSize = 9.sp) }, onClick = {
+                                    onAttributeChange(key, value)
+                                    addAttributeExpanded = false
+                                })
+                            }
+                        }
+                    }
                 }
                 Section("Layout", open, { open = flip(open, it) }) {
                     ConstraintWidget()
