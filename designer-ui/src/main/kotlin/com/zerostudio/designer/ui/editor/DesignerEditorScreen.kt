@@ -91,6 +91,9 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var mobilePanelFraction by rememberSaveable { mutableFloatStateOf(.50f) }
     var centerSplitRatio by rememberSaveable { mutableFloatStateOf(.78f) }
     var deviceToolTab by rememberSaveable { mutableIntStateOf(0) }
+    var bottomWindowVisible by rememberSaveable { mutableStateOf(true) }
+    var bottomWindowTab by rememberSaveable { mutableIntStateOf(0) }
+    var bottomWindowHeight by rememberSaveable { mutableFloatStateOf(168f) }
     val density = LocalDensity.current.density
     var colorDialog by remember { mutableStateOf(false) }
     var searchDialog by remember { mutableStateOf(false) }
@@ -112,6 +115,11 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                     editorState.canUndo, editorState.canRedo, editorState::undo, editorState::redo, { searchDialog = true }, { validationDialog = true }, attributesVisible, { attributesVisible = !attributesVisible })
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
                     { zoom = it.coerceIn(.25f, 2f); editorState.dispatch(EditorCommand.SetZoom(zoom)) }, compact)
+                if (!compact && !medium) DesktopToolWindowBar(
+                    bottomVisible = bottomWindowVisible,
+                    onToggleBottom = { bottomWindowVisible = !bottomWindowVisible },
+                    onShowBottom = { bottomWindowVisible = true; bottomWindowTab = it }
+                )
                 if (compact) {
                     CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.weight(1f - mobilePanelFraction).fillMaxWidth())
                     MobilePanelTabs(
@@ -136,6 +144,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         }
                     }
                 } else {
+                    Column(Modifier.weight(1f).fillMaxWidth()) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         if (view != ViewMode.Code) {
                             LeftDockArea(
@@ -230,6 +239,26 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
+                    if (bottomWindowVisible) {
+                        DockableResizeHandle(Modifier.fillMaxWidth().height(7.dp), vertical = false) { delta ->
+                            bottomWindowHeight = (bottomWindowHeight - delta / density).coerceIn(96f, 320f)
+                        }
+                        DockableWindowFrame(
+                            title = "Tool Windows",
+                            modifier = Modifier.fillMaxWidth().height(bottomWindowHeight.dp),
+                            active = true,
+                            onClose = { bottomWindowVisible = false }
+                        ) {
+                            DockableWindowTabGroup(
+                                title = "Bottom",
+                                tabs = listOf("Problems", "Build", "Logcat"),
+                                selectedIndex = bottomWindowTab,
+                                onSelectTab = { bottomWindowTab = it },
+                                modifier = Modifier.fillMaxSize()
+                            ) { tab -> DesktopBottomToolContent(tab) }
+                        }
+                    }
+                    }
                 }
                 StatusBar(compact)
             }
@@ -247,6 +276,77 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 onDismiss = { validationDialog = false },
                 onSelect = { nodeId -> onSelectNode(nodeId); panelMode = PanelMode.Attributes; validationDialog = false }
             )
+        }
+    }
+}
+
+@Composable private fun DesktopToolWindowBar(
+    bottomVisible: Boolean,
+    onToggleBottom: () -> Unit,
+    onShowBottom: (Int) -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().height(27.dp).background(Color(0xFF191B20))
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Text("TOOL WINDOWS", color = muted, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+        listOf("Problems", "Build", "Logcat").forEachIndexed { index, label ->
+            Text(
+                label,
+                Modifier.clip(RoundedCornerShape(3.dp))
+                    .background(if (bottomVisible) Color(0xFF293B56) else Color.Transparent)
+                    .clickable { onShowBottom(index) }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                color = if (bottomVisible) fg else muted,
+                fontSize = 8.sp
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            if (bottomVisible) "Hide bottom window  ×" else "Show bottom window  +",
+            Modifier.clickable(onClick = onToggleBottom).padding(horizontal = 5.dp, vertical = 4.dp),
+            color = muted, fontSize = 8.sp
+        )
+    }
+}
+
+@Composable private fun DesktopBottomToolContent(tab: Int) {
+    when (tab) {
+        0 -> Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Inspection results", color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                Text("Demo diagnostics", color = muted, fontSize = 8.sp)
+            }
+            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = divider)
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("●", color = DesignerColors.Warning, fontSize = 8.sp)
+                Text("  Preview renderer is using the Demo adapter", color = fg, fontSize = 9.sp)
+                Spacer(Modifier.weight(1f))
+                Text("Informational", color = muted, fontSize = 8.sp)
+            }
+            Text("No XML resource or SDK validation diagnostics are connected yet.", color = muted, fontSize = 8.sp)
+        }
+        1 -> Column(Modifier.fillMaxSize().padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Build output", color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                Text("No build task running", color = muted, fontSize = 8.sp)
+            }
+            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = divider)
+            Text("> Waiting for a project build task", color = Color(0xFF9FC6FF), fontSize = 9.sp,
+                fontFamily = FontFamily.Monospace)
+        }
+        else -> Column(Modifier.fillMaxSize().padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Logcat", color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                Text("Demo session", color = muted, fontSize = 8.sp)
+            }
+            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = divider)
+            Text("No Android process is attached to this preview session.", color = muted, fontSize = 9.sp)
         }
     }
 }
