@@ -67,6 +67,17 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
         )))
     }
     val onRemoveNode: (String) -> Unit = { nodeId -> editorState.dispatch(EditorCommand.RemoveNode(nodeId)) }
+    val onDuplicateNode: (String) -> Unit = { nodeId ->
+        val location = editorState.state.document.root.findNodeLocation(nodeId)
+        val source = editorState.state.document.root.findById(nodeId)
+        if (location != null && source != null) {
+            val usedIds = mutableSetOf<String>()
+            fun collect(node: LayoutNode) { usedIds += node.id; node.children.forEach(::collect) }
+            collect(editorState.state.document.root)
+            editorState.dispatch(EditorCommand.AddNode(location.first, source.copyWithFreshIds(usedIds)))
+        }
+    }
+    var attributesVisible by rememberSaveable { mutableStateOf(true) }
     val onMoveNode: (String, Int) -> Unit = { nodeId, delta ->
         val location = editorState.state.document.root.findNodeLocation(nodeId)
         if (location != null) editorState.dispatch(EditorCommand.MoveNode(nodeId, location.first, (location.second + delta).coerceAtLeast(0)))
@@ -98,7 +109,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 ProjectTabs()
                 GlobalToolbar(device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, landscape, { landscape = !landscape; editorState.dispatch(EditorCommand.SetOrientation(landscape)) },
                     night, { night = !night; editorState.dispatch(EditorCommand.SetNightMode(night)) }, view, { view = it }, compact,
-                    editorState.canUndo, editorState.canRedo, editorState::undo, editorState::redo, { searchDialog = true }, { validationDialog = true })
+                    editorState.canUndo, editorState.canRedo, editorState::undo, editorState::redo, { searchDialog = true }, { validationDialog = true }, attributesVisible, { attributesVisible = !attributesVisible })
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
                     { zoom = it.coerceIn(.25f, 2f); editorState.dispatch(EditorCommand.SetZoom(zoom)) }, compact)
                 if (compact) {
@@ -109,7 +120,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         onResize = { deltaPx -> mobilePanelFraction = (mobilePanelFraction - deltaPx / (windowHeight.value * density)).coerceIn(.25f, .85f) },
                         onDragEnd = { mobilePanelFraction = listOf(.25f, .50f, .85f).minBy { abs(it - mobilePanelFraction) } }
                     )
-                    MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, onAddChild, onRemoveNode, onMoveNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
+                    MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
                         Modifier.weight(mobilePanelFraction).fillMaxWidth())
                 } else if (medium) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -133,6 +144,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                                 onSelect = onSelectNode,
                                 onAddChild = onAddChild,
                                 onRemoveNode = onRemoveNode,
+                                onDuplicateNode = onDuplicateNode,
                                 onMoveNode = onMoveNode,
                                 modifier = Modifier.width(if (medium) 250.dp else windowWidth * leftFraction).fillMaxHeight()
                             )
@@ -204,7 +216,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                                 firstWeightRange = .55f.. .92f
                             )
                         }
-                        if (view != ViewMode.Code) {
+                        if (view != ViewMode.Code && attributesVisible) {
                             DockableResizeHandle(Modifier.fillMaxHeight().width(7.dp), vertical = true) {
                                 rightFraction = (rightFraction - it / windowWidth.value).coerceIn(.2f, .38f)
                             }
@@ -253,7 +265,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
 @Composable private fun GlobalToolbar(
     device: String, onDevice: (String) -> Unit, landscape: Boolean, onOrientation: () -> Unit,
     night: Boolean, onTheme: () -> Unit, view: ViewMode, onView: (ViewMode) -> Unit, compact: Boolean,
-    canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit, onSearch: () -> Unit, onValidate: () -> Unit
+    canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit, onSearch: () -> Unit, onValidate: () -> Unit,
+    attributesVisible: Boolean, onToggleAttributes: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().height(42.dp).background(panel).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         var expanded by remember { mutableStateOf(false) }
@@ -286,6 +299,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             DropdownMenu(menuExpanded, { menuExpanded = false }) {
                 DropdownMenuItem(text = { Text("Inspect Layout") }, onClick = { menuExpanded = false; onValidate() })
                 DropdownMenuItem(text = { Text("Search Components") }, onClick = { menuExpanded = false; onSearch() })
+                DropdownMenuItem(text = { Text(if (attributesVisible) "Hide Attributes Window" else "Show Attributes Window") }, onClick = { menuExpanded = false; onToggleAttributes() })
             }
         }
     }
@@ -316,6 +330,7 @@ private fun LeftDockArea(
     onSelect: (String) -> Unit,
     onAddChild: (String) -> Unit,
     onRemoveNode: (String) -> Unit,
+    onDuplicateNode: (String) -> Unit,
     onMoveNode: (String, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -335,7 +350,7 @@ private fun LeftDockArea(
             second = {
                 DockableWindowFrame(title = "Component Tree", modifier = this, active = true,
                     onClose = { showTree = false }, onMoveToTabGroup = { tabbed = true; selectedTab = 1 }) {
-                    Tree(root, selectedId, onSelect, onAddChild, onRemoveNode, onMoveNode)
+                    Tree(root, selectedId, onSelect, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode)
                 }
             }
         )
@@ -472,6 +487,15 @@ private fun LayoutNode.findNodeLocation(targetId: String): Pair<String, Int>? {
     return null
 }
 
+
+private fun LayoutNode.copyWithFreshIds(usedIds: MutableSet<String>): LayoutNode {
+    val base = id + "_copy"
+    var candidate = base
+    var suffix = 2
+    while (!usedIds.add(candidate)) candidate = base + "_" + suffix++
+    return copy(id = candidate, children = children.map { it.copyWithFreshIds(usedIds) })
+}
+
 private fun nextNodeId(root: LayoutNode): String {
     val ids = mutableSetOf<String>()
     fun collect(node: LayoutNode) { ids += node.id; node.children.forEach(::collect) }
@@ -481,7 +505,7 @@ private fun nextNodeId(root: LayoutNode): String {
     return "component_$index"
 }
 
-@Composable private fun Tree(root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onAddChild: (String) -> Unit, onRemoveNode: (String) -> Unit, onMoveNode: (String, Int) -> Unit) {
+@Composable private fun Tree(root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onAddChild: (String) -> Unit, onRemoveNode: (String) -> Unit, onDuplicateNode: (String) -> Unit, onMoveNode: (String, Int) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val visibleRoot = remember(root, query) {
         fun filter(node: LayoutNode): LayoutNode? {
@@ -495,7 +519,7 @@ private fun nextNodeId(root: LayoutNode): String {
     Column(Modifier.fillMaxSize()) {
         Search(query, { query = it }, "Filter components…", Modifier.fillMaxWidth().padding(6.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            visibleRoot?.let { TreeNode(it, selectedId, onSelect, onAddChild, onRemoveNode, onMoveNode, depth = 0, forceExpanded = query.isNotBlank()) }
+            visibleRoot?.let { TreeNode(it, selectedId, onSelect, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode, depth = 0, forceExpanded = query.isNotBlank()) }
             if (visibleRoot == null) Text("No matching components", Modifier.padding(10.dp), color = muted, fontSize = 9.sp)
         }
     }
@@ -507,6 +531,7 @@ private fun nextNodeId(root: LayoutNode): String {
     onSelect: (String) -> Unit,
     onAddChild: (String) -> Unit,
     onRemoveNode: (String) -> Unit,
+    onDuplicateNode: (String) -> Unit,
     onMoveNode: (String, Int) -> Unit,
     depth: Int,
     forceExpanded: Boolean = false
@@ -536,6 +561,10 @@ private fun nextNodeId(root: LayoutNode): String {
                     expanded = true
                     menuExpanded = false
                 })
+                DropdownMenuItem(text = { Text("Duplicate component") }, enabled = depth > 0, onClick = {
+                    onDuplicateNode(node.id)
+                    menuExpanded = false
+                })
                 DropdownMenuItem(text = { Text("Move up") }, enabled = depth > 0, onClick = {
                     onMoveNode(node.id, -1)
                     menuExpanded = false
@@ -551,7 +580,7 @@ private fun nextNodeId(root: LayoutNode): String {
             }
         }
     }
-    if (showChildren) node.children.forEach { child -> TreeNode(child, selectedId, onSelect, onAddChild, onRemoveNode, onMoveNode, depth + 1, forceExpanded) }
+    if (showChildren) node.children.forEach { child -> TreeNode(child, selectedId, onSelect, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode, depth + 1, forceExpanded) }
 }
 
 @Composable private fun Inspector(
