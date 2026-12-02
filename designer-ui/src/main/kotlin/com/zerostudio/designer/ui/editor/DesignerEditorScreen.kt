@@ -474,16 +474,35 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
 }
 
 @Composable private fun Property(name: String, value: String, onChange: ((String) -> Unit)? = null) {
+    val choices = when (name) {
+        "android:visibility" -> listOf("visible", "invisible", "gone")
+        "android:gravity" -> listOf("center", "center_vertical", "center_horizontal", "start", "end", "top", "bottom")
+        "android:layout_width", "android:layout_height" -> listOf("wrap_content", "match_parent", "0dp")
+        "app:layout_constraintHorizontal_bias", "app:layout_constraintVertical_bias" -> listOf("0.0", "0.25", "0.5", "0.75", "1.0")
+        else -> emptyList()
+    }
+    var expanded by remember(name) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.weight(.9f), color = muted, fontSize = 8.sp)
-        if (onChange != null) {
+        if (onChange != null && choices.isNotEmpty()) {
+            Box(Modifier.weight(1.1f)) {
+                Text(value + "  ▾", Modifier.fillMaxWidth().clickable { expanded = true }
+                    .background(Color(0xFF15171B), RoundedCornerShape(3.dp)).padding(5.dp),
+                    color = fg, fontSize = 8.sp, fontFamily = FontFamily.Monospace)
+                DropdownMenu(expanded, { expanded = false }) {
+                    choices.forEach { choice ->
+                        DropdownMenuItem(text = { Text(choice, fontSize = 9.sp) }, onClick = { onChange(choice); expanded = false })
+                    }
+                }
+            }
+        } else if (onChange != null) {
             var input by remember(value) { mutableStateOf(value) }
-            BasicTextField(input, { input = it; onChange(it) }, Modifier.weight(1.1f).background(Color(0xFF15171B), RoundedCornerShape(3.dp)).padding(5.dp),
+            BasicTextField(input, { input = it; onChange(it) }, Modifier.weight(1.1f)
+                .background(Color(0xFF15171B), RoundedCornerShape(3.dp)).padding(5.dp),
                 textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 8.sp, fontFamily = FontFamily.Monospace), singleLine = true)
         } else Text(value, Modifier.weight(1.1f), color = fg, fontSize = 8.sp, fontFamily = FontFamily.Monospace)
     }
 }
-
 @Composable private fun ConstraintWidget() {
     var top by remember { mutableStateOf(true) }
     var bottom by remember { mutableStateOf(true) }
