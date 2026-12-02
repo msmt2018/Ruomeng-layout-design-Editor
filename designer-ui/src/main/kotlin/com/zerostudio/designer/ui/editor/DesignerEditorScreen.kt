@@ -266,6 +266,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 StatusBar(compact)
             }
             if (!compact && !medium && floatingToolsVisible) FloatingToolWindow(
+                modifier = Modifier.align(Alignment.TopEnd),
                 selectedTab = floatingToolsTab, onSelectTab = { floatingToolsTab = it },
                 offsetX = floatingToolsX, offsetY = floatingToolsY,
                 width = floatingToolsWidth, height = floatingToolsHeight,
@@ -331,6 +332,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable private fun FloatingToolWindow(
+    modifier: Modifier = Modifier,
     selectedTab: Int, onSelectTab: (Int) -> Unit,
     offsetX: Float, offsetY: Float, width: Float, height: Float,
     onDrag: (Float, Float) -> Unit, onResize: (Float, Float) -> Unit, onClose: () -> Unit,
@@ -341,7 +343,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     device: String, onDevice: (String) -> Unit
 ) {
     Box(
-        Modifier.offset { IntOffset((-24).dp.roundToPx() + offsetX.roundToInt(), 108.dp.roundToPx() + offsetY.roundToInt()) }
+        modifier.offset { IntOffset((-24).dp.roundToPx() + offsetX.roundToInt(), 108.dp.roundToPx() + offsetY.roundToInt()) }
             .width(width.dp).height(height.dp).shadow(18.dp, RoundedCornerShape(7.dp))
             .clip(RoundedCornerShape(7.dp)).background(Color(0xFF1B1D22))
             .border(1.dp, accent.copy(alpha = .9f), RoundedCornerShape(7.dp))
