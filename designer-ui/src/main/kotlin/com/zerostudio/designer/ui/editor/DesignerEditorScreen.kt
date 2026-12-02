@@ -55,7 +55,7 @@ private enum class PanelMode { Palette, Tree, Attributes, Devices, Problems, Bui
 fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var view by rememberSaveable { mutableStateOf(ViewMode.Design) }
     var surfaceMode by rememberSaveable { mutableStateOf(SurfaceMode.Both) }
-    var panelMode by rememberSaveable { mutableStateOf(PanelMode.Problems) }
+    var panelMode by rememberSaveable { mutableStateOf(PanelMode.Tree) }
     val editorState = remember { EditorStateHolder() }
     val selected = editorState.state.selectedNodeId
     val onSelectNode: (String) -> Unit = { nodeId ->
@@ -97,7 +97,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var mobilePanelFraction by rememberSaveable { mutableFloatStateOf(.50f) }
     var centerSplitRatio by rememberSaveable { mutableFloatStateOf(.78f) }
     var deviceToolTab by rememberSaveable { mutableIntStateOf(0) }
-    var bottomWindowVisible by rememberSaveable { mutableStateOf(true) }
+    var bottomWindowVisible by rememberSaveable { mutableStateOf(false) }
     var bottomWindowTab by rememberSaveable { mutableIntStateOf(4) }
     var bottomWindowHeight by rememberSaveable { mutableFloatStateOf(168f) }
     var floatingToolsVisible by rememberSaveable { mutableStateOf(false) }
@@ -110,7 +110,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
         view = ViewMode.Design
         surfaceMode = SurfaceMode.Both
         attributesVisible = true
-        bottomWindowVisible = true
+        bottomWindowVisible = false
         bottomWindowTab = 4
         floatingToolsVisible = false
     }
@@ -132,7 +132,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
         leftFraction = .22f
         rightFraction = .27f
         centerSplitRatio = .78f
-        bottomWindowVisible = true
+        bottomWindowVisible = false
         bottomWindowTab = 4
         bottomWindowHeight = 168f
         floatingToolsVisible = false
@@ -190,10 +190,42 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                             modifier = Modifier.fillMaxHeight(),
                             color = divider
                         )
-                        Column(Modifier.weight(1f).fillMaxHeight()) {
-                            MobilePanelTabs(selected = panelMode, onSelect = { panelMode = it })
-                            MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
-                                Modifier.weight(1f).fillMaxWidth())
+                        Column(Modifier.weight(1f).fillMaxHeight().background(panel)) {
+                            DockableWindowFrame(
+                                title = "Component Tree",
+                                modifier = Modifier.weight(.48f).fillMaxWidth(),
+                                active = true
+                            ) {
+                                Tree(
+                                    editorState.state.document.root,
+                                    editorState.state.selectedNodeId,
+                                    onSelectNode,
+                                    onAddChild,
+                                    onRemoveNode,
+                                    onDuplicateNode,
+                                    onMoveNode
+                                )
+                            }
+                            DockableResizeHandle(
+                                Modifier.fillMaxWidth().height(7.dp),
+                                vertical = false
+                            ) { delta ->
+                                centerSplitRatio = (centerSplitRatio - delta / (windowHeight.value * density))
+                                    .coerceIn(.30f, .70f)
+                            }
+                            DockableWindowFrame(
+                                title = "Attributes Inspector",
+                                modifier = Modifier.weight(.52f).fillMaxWidth(),
+                                active = true
+                            ) {
+                                Inspector(
+                                    editorState.state.selectedNode,
+                                    editorState.state.document.root,
+                                    onAttributeChange,
+                                    { colorDialog = true },
+                                    Modifier.fillMaxSize()
+                                )
+                            }
                         }
                     }
                 } else {
@@ -663,18 +695,16 @@ private fun LeftDockArea(
     onResize: (Float) -> Unit = {},
     onDragEnd: () -> Unit = {}
 ) {
+    // The mobile drawer is reserved for the four core design surfaces.
+    // Problems, Build and Logcat remain desktop auxiliary tool windows.
     val tabs = listOf(
-        PanelMode.Palette, PanelMode.Tree, PanelMode.Attributes, PanelMode.Devices,
-        PanelMode.Problems, PanelMode.Build, PanelMode.Logcat
+        PanelMode.Palette, PanelMode.Tree, PanelMode.Attributes, PanelMode.Devices
     )
     val labels = mapOf(
         PanelMode.Palette to ("▦" to "Palette"),
         PanelMode.Tree to ("☷" to "Tree"),
         PanelMode.Attributes to ("≡" to "Attributes"),
-        PanelMode.Devices to ("▣" to "Device"),
-        PanelMode.Problems to ("⚠" to "Problems"),
-        PanelMode.Build to ("▤" to "Build"),
-        PanelMode.Logcat to ("⌁" to "Logcat")
+        PanelMode.Devices to ("▣" to "Device")
     )
     Column(
         Modifier.fillMaxWidth().background(Color(0xFF15171B))
