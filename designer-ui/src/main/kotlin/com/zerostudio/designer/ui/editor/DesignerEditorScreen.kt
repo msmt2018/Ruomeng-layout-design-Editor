@@ -49,13 +49,13 @@ private val accent = DesignerColors.Primary
 
 private enum class ViewMode { Design, Split, Code }
 private enum class SurfaceMode { Design, Blueprint, Both, ThreeD }
-private enum class PanelMode { Palette, Tree, Attributes, Devices }
+private enum class PanelMode { Palette, Tree, Attributes, Devices, Problems, Build, Logcat }
 
 @Composable
 fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var view by rememberSaveable { mutableStateOf(ViewMode.Design) }
     var surfaceMode by rememberSaveable { mutableStateOf(SurfaceMode.Both) }
-    var panelMode by rememberSaveable { mutableStateOf(PanelMode.Tree) }
+    var panelMode by rememberSaveable { mutableStateOf(PanelMode.Problems) }
     val editorState = remember { EditorStateHolder() }
     val selected = editorState.state.selectedNodeId
     val onSelectNode: (String) -> Unit = { nodeId ->
@@ -650,6 +650,9 @@ private fun LeftDockArea(
             PanelMode.Tree -> Tree(root, selectedId, onSelect, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode)
             PanelMode.Attributes -> Inspector(root.findById(selectedId), root, onAttributeChange, onColor, Modifier.fillMaxSize())
             PanelMode.Devices -> DeviceMatrix(selectedDevice, onDeviceSelected)
+            PanelMode.Problems -> DesignerProblemsToolWindow()
+            PanelMode.Build -> DesignerBuildToolWindow()
+            PanelMode.Logcat -> DesignerLogcatToolWindow()
         }
     }
 }
@@ -660,6 +663,19 @@ private fun LeftDockArea(
     onResize: (Float) -> Unit = {},
     onDragEnd: () -> Unit = {}
 ) {
+    val tabs = listOf(
+        PanelMode.Palette, PanelMode.Tree, PanelMode.Attributes, PanelMode.Devices,
+        PanelMode.Problems, PanelMode.Build, PanelMode.Logcat
+    )
+    val labels = mapOf(
+        PanelMode.Palette to ("▦" to "Palette"),
+        PanelMode.Tree to ("☷" to "Tree"),
+        PanelMode.Attributes to ("≡" to "Attributes"),
+        PanelMode.Devices to ("▣" to "Device"),
+        PanelMode.Problems to ("⚠" to "Problems"),
+        PanelMode.Build to ("▤" to "Build"),
+        PanelMode.Logcat to ("⌁" to "Logcat")
+    )
     Column(
         Modifier.fillMaxWidth().background(Color(0xFF15171B))
             .pointerInput(Unit) {
@@ -675,14 +691,23 @@ private fun LeftDockArea(
         Box(Modifier.fillMaxWidth().height(10.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(34.dp, 3.dp).background(Color(0xFF626B79), RoundedCornerShape(2.dp)))
         }
-        Row(Modifier.fillMaxWidth().height(38.dp)) {
-        PanelMode.entries.forEach {
-            Column(Modifier.weight(1f).fillMaxHeight().background(if (selected == it) Color(0xFF293B56) else Color.Transparent)
-                .clickable { onSelect(it) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text(when (it) { PanelMode.Palette -> "▦"; PanelMode.Tree -> "☷"; PanelMode.Attributes -> "≡"; PanelMode.Devices -> "▣" },
-                    color = if (selected == it) accent else muted, fontSize = 14.sp)
-                Text(it.name, color = if (selected == it) fg else muted, fontSize = 8.sp)
-            }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).height(42.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEach { mode ->
+                val active = selected == mode
+                val (glyph, label) = labels.getValue(mode)
+                Column(
+                    Modifier.widthIn(min = 64.dp).fillMaxHeight()
+                        .background(if (active) Color(0xFF293B56) else Color.Transparent)
+                        .clickable { onSelect(mode) }.padding(horizontal = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(glyph, color = if (active) accent else muted, fontSize = 13.sp)
+                    Text(label, color = if (active) fg else muted, fontSize = 8.sp, maxLines = 1)
+                }
             }
         }
     }
