@@ -15,7 +15,7 @@ android {
                 listOf(
                     fileTree("src") {
                         // These classes belong to the desktop UI/presentation layer.
-                        // Their Android-native equivalents are supplied by the UI modules.
+                        // Port their presentation behavior in the Android UI layer, not in PSI core.
                         exclude(
                             "com/intellij/codeInsight/daemon/impl/tagTreeHighlighting/XmlTagTreeHighlightingColors.java",
                             "com/intellij/xml/util/ColorMap.java",
