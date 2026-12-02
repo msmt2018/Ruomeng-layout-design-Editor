@@ -42,6 +42,7 @@ fun demoLayoutDocument(): LayoutDocument {
         id = "title",
         type = "TextView",
         attributes = mapOf(
+            "android:id" to "@+id/title",
             "android:text" to "Welcome",
             "android:textSize" to "20sp",
             "android:textColor" to "#6750A4"
@@ -50,12 +51,12 @@ fun demoLayoutDocument(): LayoutDocument {
     val image = LayoutNode(
         id = "hero_image",
         type = "ImageView",
-        attributes = mapOf("android:contentDescription" to "Sample image")
+        attributes = mapOf("android:id" to "@+id/hero_image", "android:contentDescription" to "Sample image")
     )
     val button = LayoutNode(
         id = "continue",
         type = "Button",
-        attributes = mapOf("android:text" to "Continue")
+        attributes = mapOf("android:id" to "@+id/continue", "android:text" to "Continue")
     )
     val root = LayoutNode(
         id = "root",
