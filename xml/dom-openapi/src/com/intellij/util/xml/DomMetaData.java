@@ -1,9 +1,9 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.xml;
 
+import android.graphics.drawable.Drawable;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.meta.PsiMetaData;
-import com.intellij.psi.meta.PsiPresentableMetaData;
 import com.intellij.psi.meta.PsiWritableMetaData;
 import com.intellij.psi.xml.XmlTag;
 import com.intellij.util.IncorrectOperationException;
@@ -12,9 +12,7 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.swing.Icon;
-
-public class DomMetaData<T extends DomElement> implements PsiWritableMetaData, PsiPresentableMetaData, PsiMetaData {
+public class DomMetaData<T extends DomElement> implements PsiWritableMetaData, PsiMetaData {
   private T myElement;
   private @Nullable GenericDomValue myNameElement;
 
@@ -55,7 +53,7 @@ public class DomMetaData<T extends DomElement> implements PsiWritableMetaData, P
   protected @Nullable GenericDomValue getNameElement(final T t) {
     return myElement.getGenericInfo().getNameDomElement(t);
   }
-  
+
   @ApiStatus.Internal
   public static <T extends DomElement> @Nullable GenericDomValue<?> getNameElement(@NotNull DomMetaData<T> domMetaData, T element) {
     return domMetaData.getNameElement(element);
@@ -77,13 +75,15 @@ public class DomMetaData<T extends DomElement> implements PsiWritableMetaData, P
     }
   }
 
-  @Override
   public String getTypeName() {
     return ElementPresentationManager.getTypeNameForObject(myElement);
   }
 
-  @Override
-  public Icon getIcon() {
+  /**
+   * Android-native icon hook. The PSI metadata contract is kept free of
+   * desktop {@code javax.swing.Icon} types.
+   */
+  public @Nullable Drawable getIcon() {
     return ElementPresentationManager.getIcon(myElement);
   }
 }
