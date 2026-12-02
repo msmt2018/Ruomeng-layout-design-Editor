@@ -87,3 +87,11 @@ The current canvas nodes are clickable and update Component Tree selection. The 
 - Layout Validation currently checks the demo tree for missing `android:layout_width` / `android:layout_height` and unresolved `TODO` values. Selecting an issue navigates to the component and opens the Attributes panel. This is intentionally a demo validator, not a replacement for Android Lint, resource linking or XML PSI diagnostics.
 - The Attributes panel's Declared Attributes section now lists the selected node's complete attribute map, supports editing and removal, and offers a small insertion menu for common Android attributes. All changes flow through `EditorCommand.SetAttribute` and therefore participate in undo/redo.
 - The XML serializer test now expects XML 1.0 escaping for `>` as `&gt;`; the previous assertion incorrectly expected the raw character.
+
+
+## 10. Palette and device configuration demo behavior
+
+- The Palette is a read-only catalog presentation backed by local demo metadata. Selecting a catalog row does not add a node to the document.
+- Do not implement widget creation, Android View/Compose wrappers, reflection-based instantiation, or custom control packaging in this UI module. Those responsibilities are intentionally deferred to the migrated designer module integration.
+- Device Matrix exposes local demo overrides for font scale, layout direction, night mode, locale and display cutout. These values are presentation state only until the SDK/device configuration adapter is integrated.
+- Keep the catalog and device-override state behind replaceable data/provider boundaries when the real designer and SDK modules are migrated.
