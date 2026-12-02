@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.*
 import com.zerostudio.designer.ui.design.DesignerColors
 import com.zerostudio.designer.ui.editor.state.EditorCommand
 import com.zerostudio.designer.ui.editor.state.EditorStateHolder
+import com.zerostudio.designer.ui.editor.model.LayoutNode
 
 private val bg = DesignerColors.WorkbenchBackground
 private val panel = DesignerColors.PanelBackground
@@ -73,7 +74,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 if (compact) {
                     CanvasArea(surfaceMode, landscape, zoom, selected, Modifier.weight(1.08f).fillMaxWidth())
                     MobilePanelTabs(panelMode) { panelMode = it }
-                    MobilePanel(panelMode, selected, onSelectComponent, { colorDialog = true },
+                    MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectComponent, { colorDialog = true },
                         Modifier.weight(.92f).fillMaxWidth())
                 } else if (medium) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -91,7 +92,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 } else {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         if (view != ViewMode.Code) {
-                            LeftPanel(panelMode, selected, onSelectComponent, { panelMode = it },
+                            LeftPanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectComponent, { panelMode = it },
                                 if (medium) 190.dp else windowWidth * leftFraction)
                             DragDivider(Modifier.fillMaxHeight().width(7.dp)) {
                                 leftFraction = (leftFraction + it / windowWidth.value).coerceIn(.16f, .34f)
@@ -112,7 +113,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                             DragDivider(Modifier.fillMaxHeight().width(7.dp)) {
                                 rightFraction = (rightFraction - it / windowWidth.value).coerceIn(.2f, .38f)
                             }
-                            Inspector(selected, { colorDialog = true },
+                            Inspector(editorState.state.selectedNode, { name, value -> editorState.dispatch(EditorCommand.SetAttribute(editorState.state.selectedNodeId, name, value)) }, { colorDialog = true },
                                 Modifier.width(if (medium) 224.dp else windowWidth * rightFraction).fillMaxHeight())
                         }
                     }
@@ -186,7 +187,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     }
 }
 
-@Composable private fun LeftPanel(mode: PanelMode, selected: String, onSelect: (String) -> Unit, onMode: (PanelMode) -> Unit, width: Dp) {
+@Composable private fun LeftPanel(mode: PanelMode, root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onMode: (PanelMode) -> Unit, width: Dp) {
     Column(Modifier.width(width).fillMaxHeight().background(panel)) {
         Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf(PanelMode.Palette to "Palette", PanelMode.Tree to "Component Tree").forEach { (key, title) ->
@@ -195,18 +196,18 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             }
         }
         HorizontalDivider(color = divider)
-        if (mode == PanelMode.Palette) Palette(onSelect) else Tree(selected, onSelect)
+        if (mode == PanelMode.Palette) Palette(onSelect) else Tree(root, selectedId, onSelect)
     }
 }
 
-@Composable private fun MobilePanel(mode: PanelMode, selected: String, onSelect: (String) -> Unit, onColor: () -> Unit, modifier: Modifier) {
+@Composable private fun MobilePanel(mode: PanelMode, root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onColor: () -> Unit, modifier: Modifier) {
     Column(modifier.background(panel)) {
         Text(mode.name, Modifier.padding(10.dp), color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         HorizontalDivider(color = divider)
         when (mode) {
             PanelMode.Palette -> Palette(onSelect)
-            PanelMode.Tree -> Tree(selected, onSelect)
-            PanelMode.Attributes -> Inspector(selected, onColor, Modifier.fillMaxSize())
+            PanelMode.Tree -> Tree(root, selectedId, onSelect)
+            PanelMode.Attributes -> Text("Select a component to edit its attributes", color = muted, fontSize = 9.sp)
             PanelMode.Devices -> DeviceMatrix()
         }
     }
@@ -252,59 +253,87 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     }
 }
 
-@Composable private fun Tree(selected: String, onSelect: (String) -> Unit) {
-    val nodes = listOf("ConstraintLayout", "  LinearLayout", "    TextView", "    ImageView", "    Button", "  RecyclerView", "    TextView", "    ImageView")
+@Composable private fun Tree(root: LayoutNode, selectedId: String, onSelect: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        nodes.forEachIndexed { index, raw ->
-            val name = raw.trim()
-            Row(Modifier.fillMaxWidth().background(if (selected == name) Color(0xFF29436A) else Color.Transparent)
-                .clickable { onSelect(name) }.padding(start = (8 + raw.length - raw.trimStart().length).dp * 2, end = 8.dp, top = 7.dp, bottom = 7.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(if (index == 0 || index == 1 || index == 5) "▾" else "◇", color = muted, fontSize = 9.sp)
-                Text(name, Modifier.weight(1f).padding(start = 6.dp), color = fg, fontSize = 9.sp)
-                if (index == 4) Text("⚠", color = DesignerColors.Warning, fontSize = 9.sp)
-            }
-        }
+        TreeNode(root, selectedId, onSelect, depth = 0)
     }
 }
 
-@Composable private fun Inspector(selected: String, onColor: () -> Unit, modifier: Modifier = Modifier) {
+@Composable private fun TreeNode(
+    node: LayoutNode,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+    depth: Int
+) {
+    var expanded by remember(node.id) { mutableStateOf(true) }
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (selectedId == node.id) Color(0xFF29436A) else Color.Transparent)
+            .clickable { onSelect(node.id) }
+            .padding(start = (8 + depth * 13).dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (node.children.isNotEmpty()) {
+            Text(if (expanded) "▾" else "▸", Modifier.clickable { expanded = !expanded }, color = muted, fontSize = 9.sp)
+        } else {
+            Text("◇", color = muted, fontSize = 9.sp)
+        }
+        Text(node.type, Modifier.weight(1f).padding(start = 6.dp), color = fg, fontSize = 9.sp)
+        if (node.warnings.isNotEmpty()) Text("⚠", color = DesignerColors.Warning, fontSize = 9.sp)
+    }
+    if (expanded) node.children.forEach { child -> TreeNode(child, selectedId, onSelect, depth + 1) }
+}
+
+@Composable private fun Inspector(
+    node: LayoutNode?,
+    onAttributeChange: (String, String?) -> Unit,
+    onColor: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     var search by remember { mutableStateOf("") }
-    var textValue by remember { mutableStateOf("Welcome") }
-    var textSize by remember { mutableStateOf("20sp") }
-    var width by remember { mutableStateOf("wrap_content") }
-    var height by remember { mutableStateOf("wrap_content") }
     var open by remember { mutableStateOf(setOf("Declared Attributes", "Layout", "Common Attributes")) }
+    val attributes = node?.attributes.orEmpty()
+    val displayName = node?.type ?: "No selection"
+    fun attr(name: String, fallback: String = "—") = attributes[name] ?: fallback
     Column(modifier.background(panel)) {
         Row(Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Attributes", color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f)); Text(selected, color = accent, fontSize = 8.sp)
+            Spacer(Modifier.weight(1f)); Text(displayName, color = accent, fontSize = 8.sp)
         }
         Search(search, { search = it }, "Search attributes…", Modifier.fillMaxWidth().padding(horizontal = 7.dp))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
-            Section("Declared Attributes", open, { open = flip(open, it) }) {
-                Property("id", "@+id/" + selected.lowercase())
-                Property("layout_width", width) { width = it }
-                Property("layout_height", height) { height = it }
-            }
-            Section("Layout", open, { open = flip(open, it) }) {
-                ConstraintWidget()
-                Property("width", width) { width = it }; Property("height", height) { height = it }
-                Property("horizontal_bias", "0.5"); Property("vertical_bias", "0.5"); Property("dimension_ratio", "—")
-                Text("Chains    [ Spread  ▾ ]", color = muted, fontSize = 9.sp, modifier = Modifier.padding(vertical = 6.dp))
-            }
-            Section("Common Attributes", open, { open = flip(open, it) }) {
-                Property("text", textValue) { textValue = it }; Property("textSize", textSize) { textSize = it }
-                Row(Modifier.fillMaxWidth().clickable(onClick = onColor).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("textColor", Modifier.weight(1f), color = muted, fontSize = 9.sp)
-                    Box(Modifier.size(16.dp).background(Color(0xFF6750A4), RoundedCornerShape(3.dp)))
-                    Text("  #6750A4  ◉", color = fg, fontSize = 9.sp)
+        if (node == null) {
+            Text("Select a component in Component Tree or Palette", Modifier.padding(12.dp), color = muted, fontSize = 9.sp)
+        } else {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+                Section("Declared Attributes", open, { open = flip(open, it) }) {
+                    Property("id", attr("android:id", "@+id/${node.id}")) { onAttributeChange("android:id", it) }
+                    Property("layout_width", attr("android:layout_width", "wrap_content")) { onAttributeChange("android:layout_width", it) }
+                    Property("layout_height", attr("android:layout_height", "wrap_content")) { onAttributeChange("android:layout_height", it) }
                 }
-                Property("gravity", "center"); Property("visibility", "visible  ▾")
-            }
-            Section("All Attributes", open, { open = flip(open, it) }) {
-                listOf("accessibilityLiveRegion", "alpha", "background", "clickable", "elevation", "enabled", "focusable", "minHeight", "padding", "rotation", "scaleX", "scaleY", "translationX", "translationY")
-                    .filter { it.contains(search, true) }.forEach { Property(it, "—") }
+                Section("Layout", open, { open = flip(open, it) }) {
+                    ConstraintWidget()
+                    Property("layout_margin", attr("android:layout_margin")) { onAttributeChange("android:layout_margin", it) }
+                    Property("horizontal_bias", attr("app:layout_constraintHorizontal_bias", "0.5")) { onAttributeChange("app:layout_constraintHorizontal_bias", it) }
+                    Property("vertical_bias", attr("app:layout_constraintVertical_bias", "0.5")) { onAttributeChange("app:layout_constraintVertical_bias", it) }
+                    Property("dimension_ratio", attr("app:layout_constraintDimensionRatio")) { onAttributeChange("app:layout_constraintDimensionRatio", it) }
+                    Text("Chains    [ Spread  ▾ ]", color = muted, fontSize = 9.sp, modifier = Modifier.padding(vertical = 6.dp))
+                }
+                Section("Common Attributes", open, { open = flip(open, it) }) {
+                    Property("text", attr("android:text")) { onAttributeChange("android:text", it) }
+                    Property("textSize", attr("android:textSize", "14sp")) { onAttributeChange("android:textSize", it) }
+                    Row(Modifier.fillMaxWidth().clickable(onClick = onColor).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("textColor", Modifier.weight(1f), color = muted, fontSize = 9.sp)
+                        Box(Modifier.size(16.dp).background(Color(0xFF6750A4), RoundedCornerShape(3.dp)))
+                        Text("  ${attr("android:textColor", "#6750A4")}  ◉", color = fg, fontSize = 9.sp)
+                    }
+                    Property("gravity", attr("android:gravity", "center")) { onAttributeChange("android:gravity", it) }
+                    Property("visibility", attr("android:visibility", "visible")) { onAttributeChange("android:visibility", it) }
+                }
+                Section("All Attributes", open, { open = flip(open, it) }) {
+                    attributes.toSortedMap().filter { (key, _) -> key.contains(search, true) }.forEach { (key, value) ->
+                        Property(key, value) { onAttributeChange(key, it) }
+                    }
+                }
             }
         }
     }
