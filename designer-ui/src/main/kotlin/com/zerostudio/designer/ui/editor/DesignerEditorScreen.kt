@@ -96,7 +96,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         )
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             MobilePanelTabs(selected = panelMode, onSelect = { panelMode = it })
-                            MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onAddComponent, onSelectNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
+                            MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
                                 Modifier.weight(1f).fillMaxWidth())
                         }
                     }
@@ -717,6 +717,8 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
     }
 }
 
+private fun Color.toArgbHex(): String = "#%02X%02X%02X".format((red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt())
+
 @Composable private fun EditorSearchDialog(
     root: LayoutNode,
     onDismiss: () -> Unit,
@@ -791,19 +793,46 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
     var hue by remember { mutableFloatStateOf(265f) }
     var saturation by remember { mutableFloatStateOf(.48f) }
     var brightness by remember { mutableFloatStateOf(.64f) }
-    val color = Color.hsv(hue, saturation, brightness)
-    val hex = "#%02X%02X%02X".format((color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt())
+    var hexInput by remember { mutableStateOf("#8054A3") }
+    val sliderColor = Color.hsv(hue, saturation, brightness)
+    val parsedColor = remember(hexInput) {
+        runCatching {
+            val raw = hexInput.removePrefix("#")
+            require(raw.length == 6 || raw.length == 8)
+            val value = raw.toLong(16)
+            if (raw.length == 8) Color(
+                ((value shr 16) and 0xFF).toInt() / 255f,
+                ((value shr 8) and 0xFF).toInt() / 255f,
+                (value and 0xFF).toInt() / 255f,
+                ((value shr 24) and 0xFF).toInt() / 255f
+            ) else Color(
+                ((value shr 16) and 0xFF).toInt() / 255f,
+                ((value shr 8) and 0xFF).toInt() / 255f,
+                (value and 0xFF).toInt() / 255f
+            )
+        }.getOrNull()
+    }
+    val color = parsedColor ?: sliderColor
+    val hex = hexInput.uppercase()
     AlertDialog(onDismissRequest = onDismiss, containerColor = raised,
         title = { Text("Color Picker", color = fg, fontSize = 15.sp) },
         text = {
             Column {
                 Box(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(7.dp)).background(color))
-                Text("Hue", color = muted, fontSize = 9.sp); Slider(hue, { hue = it }, valueRange = 0f..360f)
-                Text("Saturation", color = muted, fontSize = 9.sp); Slider(saturation, { saturation = it })
-                Text("Brightness", color = muted, fontSize = 9.sp); Slider(brightness, { brightness = it })
-                Text("HEX    " + hex, color = fg, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                Text("HEX / ARGB", color = muted, fontSize = 9.sp, modifier = Modifier.padding(top = 9.dp))
+                BasicTextField(
+                    value = hexInput,
+                    onValueChange = { input -> hexInput = input.filter { it == '#' || it.digitToIntOrNull(16) != null }.take(9) },
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(Color(0xFF15171B)).padding(9.dp),
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = if (parsedColor != null) fg else DesignerColors.Error, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                )
+                if (parsedColor == null) Text("Enter #RRGGBB or #AARRGGBB", color = DesignerColors.Error, fontSize = 8.sp)
+                Text("Hue", color = muted, fontSize = 9.sp); Slider(hue, { hue = it; hexInput = Color.hsv(it, saturation, brightness).toArgbHex() }, valueRange = 0f..360f)
+                Text("Saturation", color = muted, fontSize = 9.sp); Slider(saturation, { saturation = it; hexInput = Color.hsv(hue, it, brightness).toArgbHex() })
+                Text("Brightness", color = muted, fontSize = 9.sp); Slider(brightness, { brightness = it; hexInput = Color.hsv(hue, saturation, it).toArgbHex() })
             }
         },
-        confirmButton = { TextButton(onClick = { onApply(hex) }) { Text("Apply") } },
+        confirmButton = { TextButton(onClick = { if (parsedColor != null) onApply(hex) }, enabled = parsedColor != null) { TextButtonLabel("Apply") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
