@@ -168,7 +168,9 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 if (!compact && !medium) DesktopToolWindowBar(
                     bottomVisible = bottomWindowVisible,
                     onToggleBottom = { bottomWindowVisible = !bottomWindowVisible },
-                    onShowBottom = { bottomWindowVisible = true; bottomWindowTab = it }
+                    onShowBottom = { bottomWindowVisible = true; bottomWindowTab = it },
+                    activeTab = bottomWindowTab,
+                    onFloatCurrent = { floatingToolsTab = bottomWindowTab; floatingToolsVisible = true }
                 )
                 if (compact) {
                     CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.weight(1f - mobilePanelFraction).fillMaxWidth())
@@ -354,7 +356,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
 @Composable private fun DesktopToolWindowBar(
     bottomVisible: Boolean,
     onToggleBottom: () -> Unit,
-    onShowBottom: (Int) -> Unit
+    onShowBottom: (Int) -> Unit,
+    activeTab: Int, onFloatCurrent: () -> Unit
 ) {
     Row(
         Modifier.fillMaxWidth().height(27.dp).background(Color(0xFF191B20))
@@ -367,7 +370,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             Text(
                 label,
                 Modifier.clip(RoundedCornerShape(3.dp))
-                    .background(if (bottomVisible) Color(0xFF293B56) else Color.Transparent)
+                    .background(if (bottomVisible && activeTab == index + 4) Color(0xFF344C70) else Color.Transparent)
                     .clickable { onShowBottom(index + 4) }
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 color = if (bottomVisible) fg else muted,
@@ -375,6 +378,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             )
         }
         Spacer(Modifier.weight(1f))
+        Text("Float active", Modifier.clickable(onClick = onFloatCurrent).padding(horizontal = 7.dp, vertical = 4.dp), color = accent, fontSize = 8.sp)
         Text(
             if (bottomVisible) "Hide bottom window  ×" else "Show bottom window  +",
             Modifier.clickable(onClick = onToggleBottom).padding(horizontal = 5.dp, vertical = 4.dp),
