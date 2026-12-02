@@ -453,7 +453,7 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
                     }
                 }
                 Section("Layout", open, { open = flip(open, it) }) {
-                    ConstraintWidget()
+                    ConstraintWidget(attributes, onAttributeChange)
                     Property("layout_margin", attr("android:layout_margin")) { onAttributeChange("android:layout_margin", it) }
                     Property("horizontal_bias", attr("app:layout_constraintHorizontal_bias", "0.5")) { onAttributeChange("app:layout_constraintHorizontal_bias", it) }
                     Property("vertical_bias", attr("app:layout_constraintVertical_bias", "0.5")) { onAttributeChange("app:layout_constraintVertical_bias", it) }
@@ -525,59 +525,46 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
         } else Text(value, Modifier.weight(1.1f), color = fg, fontSize = 8.sp, fontFamily = FontFamily.Monospace)
     }
 }
-@Composable private fun ConstraintWidget() {
-    var top by remember { mutableStateOf(true) }
-    var bottom by remember { mutableStateOf(true) }
-    var start by remember { mutableStateOf(true) }
-    var end by remember { mutableStateOf(false) }
-    var widthMode by remember { mutableStateOf("wrap_content") }
-    var heightMode by remember { mutableStateOf("wrap_content") }
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        ConstraintAnchor(top) { top = !top }
+@Composable private fun ConstraintWidget(
+    attributes: Map<String, String>,
+    onAttributeChange: (String, String?) -> Unit
+) {
+    val anchors = listOf(
+        "Top" to "app:layout_constraintTop_toTopOf",
+        "Start" to "app:layout_constraintStart_toStartOf",
+        "End" to "app:layout_constraintEnd_toEndOf",
+        "Bottom" to "app:layout_constraintBottom_toBottomOf"
+    )
+    Column(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        ConstraintAnchor(anchors[0].second in attributes) {
+            val key = anchors[0].second
+            onAttributeChange(key, if (key in attributes) null else "parent")
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ConstraintAnchor(start) { start = !start }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    Modifier.size(88.dp, 58.dp)
-                        .border(1.dp, accent, RoundedCornerShape(3.dp))
-                        .background(Color(0xFF202630), RoundedCornerShape(3.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("TextView", color = fg, fontSize = 8.sp)
-                        Text("H 0.5 · V 0.5", color = muted, fontSize = 7.sp)
-                    }
-                }
-                Text("↕  8dp  ↕", color = muted, fontSize = 7.sp)
+            ConstraintAnchor(anchors[1].second in attributes) {
+                val key = anchors[1].second
+                onAttributeChange(key, if (key in attributes) null else "parent")
             }
-            ConstraintAnchor(end) { end = !end }
-        }
-        ConstraintAnchor(bottom) { bottom = !bottom }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("W: $widthMode", "H: $heightMode").forEachIndexed { index, label ->
-                var expanded by remember { mutableStateOf(false) }
-                Box(Modifier.weight(1f)) {
-                    Text(label, Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp))
-                        .background(raised).clickable { expanded = true }.padding(5.dp),
-                        color = fg, fontSize = 7.sp)
-                    DropdownMenu(expanded, { expanded = false }) {
-                        listOf("wrap_content", "0dp", "match_parent").forEach { value ->
-                            DropdownMenuItem(text = { Text(value, fontSize = 9.sp) }, onClick = {
-                                if (index == 0) widthMode = value else heightMode = value
-                                expanded = false
-                            })
-                        }
-                    }
+            Box(Modifier.size(92.dp, 66.dp).border(1.dp, accent, RoundedCornerShape(3.dp))
+                .background(Color(0xFF202630), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Selected View", color = fg, fontSize = 8.sp)
+                    Text("ConstraintLayout", color = muted, fontSize = 7.sp)
                 }
             }
+            ConstraintAnchor(anchors[2].second in attributes) {
+                val key = anchors[2].second
+                onAttributeChange(key, if (key in attributes) null else "parent")
+            }
         }
-        Text(
-            "Constraints  T:${if (top) "●" else "○"}  B:${if (bottom) "●" else "○"}  S:${if (start) "●" else "○"}  E:${if (end) "●" else "○"}",
-            color = muted, fontSize = 7.sp, modifier = Modifier.padding(top = 4.dp)
-        )
+        ConstraintAnchor(anchors[3].second in attributes) {
+            val key = anchors[3].second
+            onAttributeChange(key, if (key in attributes) null else "parent")
+        }
+        Text("Tap an anchor to connect / disconnect it to parent", color = muted, fontSize = 7.sp,
+            modifier = Modifier.padding(top = 5.dp))
     }
 }
-
 @Composable private fun ConstraintAnchor(connected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(24.dp).clip(RoundedCornerShape(12.dp))
