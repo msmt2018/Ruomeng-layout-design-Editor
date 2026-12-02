@@ -324,10 +324,16 @@ private fun LeftDockArea(
         ) { index ->
             if (index == 0) Palette() else Tree(root, selectedId, onSelect)
         }
-        showPalette -> DockableWindowFrame(title = "Palette", modifier = modifier, active = true,
-            onClose = { showPalette = false }) { Palette() }
-        showTree -> DockableWindowFrame(title = "Component Tree", modifier = modifier, active = true,
-            onClose = { showTree = false }) { Tree(root, selectedId, onSelect) }
+        showPalette -> Row(modifier) {
+            DockableWindowFrame(title = "Palette", modifier = Modifier.weight(1f).fillMaxHeight(), active = true,
+                onClose = { showPalette = false }) { Palette() }
+            DesignerControlButton("Show Tree", modifier = Modifier.padding(5.dp)) { showTree = true }
+        }
+        showTree -> Row(modifier) {
+            DockableWindowFrame(title = "Component Tree", modifier = Modifier.weight(1f).fillMaxHeight(), active = true,
+                onClose = { showTree = false }) { Tree(root, selectedId, onSelect) }
+            DesignerControlButton("Show Palette", modifier = Modifier.padding(5.dp)) { showPalette = true }
+        }
         else -> Row(modifier.background(Color(0xFF1B1D22)), verticalAlignment = Alignment.Top) {
             Text("Tool Windows", Modifier.padding(8.dp), color = muted, fontSize = 9.sp)
             if (!showPalette) DesignerCatalogItem("Palette", "Restore widget catalog", onClick = { showPalette = true })
