@@ -225,7 +225,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                                 modifier = Modifier.width(if (medium) 260.dp else windowWidth * rightFraction).fillMaxHeight(),
                                 active = true
                             ) {
-                                Inspector(editorState.state.selectedNode, onAttributeChange, { colorDialog = true },
+                                Inspector(editorState.state.selectedNode, editorState.state.document.root, onAttributeChange, { colorDialog = true },
                                     Modifier.fillMaxSize())
                             }
                         }
@@ -407,7 +407,7 @@ private fun LeftDockArea(
         when (mode) {
             PanelMode.Palette -> Palette()
             PanelMode.Tree -> Tree(root, selectedId, onSelect, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode)
-            PanelMode.Attributes -> Inspector(root.findById(selectedId), onAttributeChange, onColor, Modifier.fillMaxSize())
+            PanelMode.Attributes -> Inspector(root.findById(selectedId), root, onAttributeChange, onColor, Modifier.fillMaxSize())
             PanelMode.Devices -> DeviceMatrix(selectedDevice, onDeviceSelected)
         }
     }
@@ -594,6 +594,7 @@ private fun nextNodeId(root: LayoutNode): String {
 
 @Composable private fun Inspector(
     node: LayoutNode?,
+    root: LayoutNode,
     onAttributeChange: (String, String?) -> Unit,
     onColor: () -> Unit,
     modifier: Modifier = Modifier
@@ -693,7 +694,7 @@ private fun nextNodeId(root: LayoutNode): String {
                     }
                 }
                 Section("Layout", open, { open = flip(open, it) }) {
-                    ConstraintWidget(attributes, onAttributeChange)
+                    ConstraintWidget(attributes, node, root, onAttributeChange)
                     Property("android:layout_width", attr("android:layout_width", "wrap_content")) { onAttributeChange("android:layout_width", it) }
                     Property("android:layout_height", attr("android:layout_height", "wrap_content")) { onAttributeChange("android:layout_height", it) }
                     Property("horizontal_bias", attr("app:layout_constraintHorizontal_bias", "0.5")) { onAttributeChange("app:layout_constraintHorizontal_bias", it) }
@@ -779,8 +780,20 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
 }
 @Composable private fun ConstraintWidget(
     attributes: Map<String, String>,
+    selectedNode: LayoutNode,
+    root: LayoutNode,
     onAttributeChange: (String, String?) -> Unit
 ) {
+    val candidates = remember(root, selectedNode.id) {
+        buildList {
+            fun visit(node: LayoutNode) {
+                if (node.id == selectedNode.id) return
+                add(node)
+                node.children.forEach(::visit)
+            }
+            visit(root)
+        }
+    }
     val anchors = listOf(
         "Top" to "app:layout_constraintTop_toTopOf",
         "Start" to "app:layout_constraintStart_toStartOf",
@@ -788,15 +801,21 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
         "Bottom" to "app:layout_constraintBottom_toBottomOf"
     )
     Column(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        ConstraintAnchor(anchors[0].second in attributes) {
-            val key = anchors[0].second
-            onAttributeChange(key, if (key in attributes) null else "parent")
-        }
+        ConstraintAnchor(
+            label = "Top",
+            target = attributes[anchors[0].second],
+            targets = candidates,
+            onSelect = { onAttributeChange(anchors[0].second, it) },
+            onClear = { onAttributeChange(anchors[0].second, null) }
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ConstraintAnchor(anchors[1].second in attributes) {
-                val key = anchors[1].second
-                onAttributeChange(key, if (key in attributes) null else "parent")
-            }
+            ConstraintAnchor(
+                label = "Start",
+                target = attributes[anchors[1].second],
+                targets = candidates,
+                onSelect = { onAttributeChange(anchors[1].second, it) },
+                onClear = { onAttributeChange(anchors[1].second, null) }
+            )
             Box(Modifier.size(92.dp, 66.dp).border(1.dp, accent, RoundedCornerShape(3.dp))
                 .background(Color(0xFF202630), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -804,29 +823,71 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
                     Text("ConstraintLayout", color = muted, fontSize = 7.sp)
                 }
             }
-            ConstraintAnchor(anchors[2].second in attributes) {
-                val key = anchors[2].second
-                onAttributeChange(key, if (key in attributes) null else "parent")
-            }
+            ConstraintAnchor(
+                label = "End",
+                target = attributes[anchors[2].second],
+                targets = candidates,
+                onSelect = { onAttributeChange(anchors[2].second, it) },
+                onClear = { onAttributeChange(anchors[2].second, null) }
+            )
         }
-        ConstraintAnchor(anchors[3].second in attributes) {
-            val key = anchors[3].second
-            onAttributeChange(key, if (key in attributes) null else "parent")
-        }
-        Text("Tap an anchor to connect / disconnect it to parent", color = muted, fontSize = 7.sp,
-            modifier = Modifier.padding(top = 5.dp))
-    }
-}
-@Composable private fun ConstraintAnchor(connected: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.size(24.dp).clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(if (connected) "●" else "○", color = if (connected) accent else muted, fontSize = 13.sp)
+        ConstraintAnchor(
+            label = "Bottom",
+            target = attributes[anchors[3].second],
+            targets = candidates,
+            onSelect = { onAttributeChange(anchors[3].second, it) },
+            onClear = { onAttributeChange(anchors[3].second, null) }
+        )
+        Text(
+            "Select an anchor to connect it to the parent or another component",
+            color = muted, fontSize = 7.sp, modifier = Modifier.padding(top = 5.dp)
+        )
     }
 }
 
+@Composable private fun ConstraintAnchor(
+    label: String,
+    target: String?,
+    targets: List<LayoutNode>,
+    onSelect: (String) -> Unit,
+    onClear: () -> Unit
+) {
+    var expanded by remember(label) { mutableStateOf(false) }
+    val connected = target != null
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(24.dp).clip(RoundedCornerShape(12.dp)).clickable { expanded = true },
+            contentAlignment = Alignment.Center) {
+            Text(if (connected) "●" else "○", color = if (connected) accent else muted, fontSize = 13.sp)
+        }
+        Text(label, color = if (connected) accent else muted, fontSize = 7.sp,
+            modifier = Modifier.clickable { expanded = true }.padding(end = 3.dp))
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(text = { Text("parent", fontSize = 10.sp) }, onClick = {
+                onSelect("parent")
+                expanded = false
+            })
+            targets.forEach { candidate ->
+                val reference = candidate.attributes["android:id"]
+                    ?.removePrefix("@+id/")?.removePrefix("@id/")
+                    ?.takeIf { it.isNotBlank() }
+                    ?: candidate.id.replace(Regex("[^A-Za-z0-9_]"), "_")
+                val value = "@id/$reference"
+                val title = candidate.attributes["android:id"]?.substringAfterLast('/') ?: candidate.type
+                DropdownMenuItem(text = { Text("$title  ($value)", fontSize = 10.sp) }, onClick = {
+                    onSelect(value)
+                    expanded = false
+                })
+            }
+            if (connected) {
+                HorizontalDivider()
+                DropdownMenuItem(text = { Text("Disconnect", color = DesignerColors.Error, fontSize = 10.sp) }, onClick = {
+                    onClear()
+                    expanded = false
+                })
+            }
+        }
+    }
+}
 @Composable private fun CanvasArea(mode: SurfaceMode, landscape: Boolean, zoom: Float, device: String, selectedId: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.background(bg), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         if (mode == SurfaceMode.Design || mode == SurfaceMode.Both) DevicePreview(landscape, zoom, device, selectedId, onSelect, false, Modifier.weight(1f).fillMaxHeight().padding(7.dp))
