@@ -24,6 +24,8 @@ import com.zerostudio.designer.ui.editor.state.EditorStateHolder
 import com.zerostudio.designer.ui.editor.model.LayoutNode
 import com.zerostudio.designer.ui.editor.model.LayoutDocument
 import com.zerostudio.designer.ui.editor.model.toDemoXml
+import com.zerostudio.designer.ui.editor.controls.DesignerCatalogItem
+import com.zerostudio.designer.ui.editor.controls.DesignerPropertyControl
 import com.zerostudio.designer.ui.editor.workspace.DockableWindowFrame
 import com.zerostudio.designer.ui.editor.workspace.DockableWindowTabGroup
 import com.zerostudio.designer.ui.editor.workspace.DockableResizeHandle
@@ -297,30 +299,41 @@ private fun LeftDockArea(
     modifier: Modifier = Modifier
 ) {
     var splitRatio by rememberSaveable { mutableFloatStateOf(.46f) }
-    DockableSplitPane(
-        modifier = modifier,
-        vertical = false,
-        ratio = splitRatio,
-        onRatioChange = { splitRatio = it },
-        first = {
-            DockableWindowFrame(
-                title = "Palette",
-                modifier = this,
-                active = false
-            ) {
-                Palette()
+    var showPalette by rememberSaveable { mutableStateOf(true) }
+    var showTree by rememberSaveable { mutableStateOf(true) }
+    var tabbed by rememberSaveable { mutableStateOf(false) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    when {
+        showPalette && showTree && !tabbed -> DockableSplitPane(
+            modifier = modifier, vertical = false, ratio = splitRatio,
+            onRatioChange = { splitRatio = it },
+            first = {
+                DockableWindowFrame(title = "Palette", modifier = this, active = false,
+                    onClose = { showPalette = false }, onMoveToTabGroup = { tabbed = true; selectedTab = 0 }) { Palette() }
+            },
+            second = {
+                DockableWindowFrame(title = "Component Tree", modifier = this, active = true,
+                    onClose = { showTree = false }, onMoveToTabGroup = { tabbed = true; selectedTab = 1 }) {
+                    Tree(root, selectedId, onSelect)
+                }
             }
-        },
-        second = {
-            DockableWindowFrame(
-                title = "Component Tree",
-                modifier = this,
-                active = true
-            ) {
-                Tree(root, selectedId, onSelect)
-            }
+        )
+        showPalette && showTree -> DockableWindowTabGroup(
+            title = "Project Tools", tabs = listOf("Palette", "Component Tree"),
+            selectedIndex = selectedTab, onSelectTab = { selectedTab = it }, modifier = modifier
+        ) { index ->
+            if (index == 0) Palette() else Tree(root, selectedId, onSelect)
         }
-    )
+        showPalette -> DockableWindowFrame(title = "Palette", modifier = modifier, active = true,
+            onClose = { showPalette = false }) { Palette() }
+        showTree -> DockableWindowFrame(title = "Component Tree", modifier = modifier, active = true,
+            onClose = { showTree = false }) { Tree(root, selectedId, onSelect) }
+        else -> Row(modifier.background(Color(0xFF1B1D22)), verticalAlignment = Alignment.Top) {
+            Text("Tool Windows", Modifier.padding(8.dp), color = muted, fontSize = 9.sp)
+            if (!showPalette) DesignerCatalogItem("Palette", "Restore widget catalog", onClick = { showPalette = true })
+            if (!showTree) DesignerCatalogItem("Component Tree", "Restore hierarchy", onClick = { showTree = true })
+        }
+    }
 }
 
 @Composable private fun LeftPanel(mode: PanelMode, root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onMode: (PanelMode) -> Unit, width: Dp) {
@@ -437,16 +450,7 @@ private data class PaletteDemoItem(val name: String, val description: String, va
             color = muted, fontSize = 7.sp, letterSpacing = .5.sp)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {
             filtered.forEach { item ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(25.dp).background(raised, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
-                        Text(item.name.take(1), color = accent, fontSize = 11.sp)
-                    }
-                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                        Text(item.name, color = fg, fontSize = 9.sp)
-                        Text(item.description, color = muted, fontSize = 7.sp)
-                    }
-                    Text("View", color = muted, fontSize = 7.sp)
-                }
+                DesignerCatalogItem(item.name, item.description, modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp))
                 HorizontalDivider(color = divider.copy(alpha = .45f))
             }
             if (filtered.isEmpty()) Text("No demo widgets match this search.", Modifier.padding(12.dp), color = muted, fontSize = 8.sp)
@@ -607,27 +611,12 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
         "app:layout_constraintHorizontal_bias", "app:layout_constraintVertical_bias" -> listOf("0.0", "0.25", "0.5", "0.75", "1.0")
         else -> emptyList()
     }
-    var expanded by remember(name) { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(name, Modifier.weight(.9f), color = muted, fontSize = 8.sp)
-        if (onChange != null && choices.isNotEmpty()) {
-            Box(Modifier.weight(1.1f)) {
-                Text(value + "  ▾", Modifier.fillMaxWidth().clickable { expanded = true }
-                    .background(Color(0xFF15171B), RoundedCornerShape(3.dp)).padding(5.dp),
-                    color = fg, fontSize = 8.sp, fontFamily = FontFamily.Monospace)
-                DropdownMenu(expanded, { expanded = false }) {
-                    choices.forEach { choice ->
-                        DropdownMenuItem(text = { Text(choice, fontSize = 9.sp) }, onClick = { onChange(choice); expanded = false })
-                    }
-                }
-            }
-        } else if (onChange != null) {
-            var input by remember(value) { mutableStateOf(value) }
-            BasicTextField(input, { input = it; onChange(it) }, Modifier.weight(1.1f)
-                .background(Color(0xFF15171B), RoundedCornerShape(3.dp)).padding(5.dp),
-                textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 8.sp, fontFamily = FontFamily.Monospace), singleLine = true)
-        } else Text(value, Modifier.weight(1.1f), color = fg, fontSize = 8.sp, fontFamily = FontFamily.Monospace)
-    }
+    if (onChange == null) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(name, Modifier.weight(.9f), color = muted, fontSize = 8.sp)
+            Text(value, Modifier.weight(1.1f), color = fg, fontSize = 8.sp, fontFamily = FontFamily.Monospace)
+        }
+    } else DesignerPropertyControl(name, value, choices, onValueChange = onChange)
 }
 @Composable private fun ConstraintWidget(
     attributes: Map<String, String>,
