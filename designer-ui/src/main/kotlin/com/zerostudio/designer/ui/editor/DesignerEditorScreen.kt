@@ -19,6 +19,8 @@ import com.zerostudio.designer.ui.design.DesignerColors
 import com.zerostudio.designer.ui.editor.state.EditorCommand
 import com.zerostudio.designer.ui.editor.state.EditorStateHolder
 import com.zerostudio.designer.ui.editor.model.LayoutNode
+import com.zerostudio.designer.ui.editor.model.LayoutDocument
+import com.zerostudio.designer.ui.editor.model.toDemoXml
 
 private val bg = DesignerColors.WorkbenchBackground
 private val panel = DesignerColors.PanelBackground
@@ -102,11 +104,11 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         Box(Modifier.weight(1f).fillMaxHeight()) {
                             when (view) {
                                 ViewMode.Design -> CanvasArea(surfaceMode, landscape, zoom, selected, onSelectNode, Modifier.fillMaxSize())
-                                ViewMode.Code -> DemoCode(Modifier.fillMaxSize())
+                                ViewMode.Code -> DemoCode(editorState.state.document, Modifier.fillMaxSize())
                                 ViewMode.Split -> Column(Modifier.fillMaxSize()) {
                                     CanvasArea(surfaceMode, landscape, zoom, selected, onSelectNode, Modifier.weight(1f).fillMaxWidth())
                                     HorizontalDivider(color = divider)
-                                    DemoCode(Modifier.weight(.8f).fillMaxWidth())
+                                    DemoCode(editorState.state.document, Modifier.weight(.8f).fillMaxWidth())
                                 }
                             }
                         }
@@ -490,27 +492,17 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
     }
 }
 
-@Composable private fun DemoCode(modifier: Modifier = Modifier) {
-    val lines = listOf(
-        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
-        "<androidx.constraintlayout.widget.ConstraintLayout",
-        "    xmlns:android=\"http://schemas.android.com/apk/res/android\"",
-        "    android:layout_width=\"match_parent\"",
-        "    android:layout_height=\"match_parent\">",
-        "    <TextView",
-        "        android:id=\"@+id/title\"",
-        "        android:text=\"Welcome\"",
-        "        android:textSize=\"20sp\" />",
-        "</androidx.constraintlayout.widget.ConstraintLayout>"
-    )
+@Composable private fun DemoCode(document: LayoutDocument, modifier: Modifier = Modifier) {
+    val lines = remember(document) { document.toDemoXml().lines() }
     Column(modifier.background(Color(0xFF17191E)).verticalScroll(rememberScrollState()).padding(10.dp)) {
-        lines.forEachIndexed { index, text ->
+        lines.forEachIndexed { index, line ->
             Row {
                 Text((index + 1).toString(), Modifier.width(24.dp), color = Color(0xFF697386), fontSize = 8.sp, fontFamily = FontFamily.Monospace)
-                Text(text, color = if (text.contains("android:")) Color(0xFF9FC6FF) else Color(0xFFD7DCE5), fontSize = 8.sp, fontFamily = FontFamily.Monospace)
+                Text(line, color = if (line.contains("android:") || line.contains("app:")) Color(0xFF9FC6FF) else Color(0xFFD7DCE5),
+                    fontSize = 8.sp, fontFamily = FontFamily.Monospace)
             }
         }
-        Text("XML SOURCE · DEMO", color = muted, fontSize = 8.sp, modifier = Modifier.padding(top = 12.dp))
+        Text("XML SOURCE · DEMO ADAPTER", color = muted, fontSize = 8.sp, modifier = Modifier.padding(top = 12.dp))
     }
 }
 
