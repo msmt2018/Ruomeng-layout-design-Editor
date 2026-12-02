@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   assemble:
-    name: Build AAPT Compiler and XML PSI/Analysis/DOM Android Libraries
+    name: Build Designer UI, AAPT Compiler and XML PSI/Analysis/DOM Android Libraries
     runs-on: ubuntu-latest
     steps:
       - name: Configure Git SHA-256 object format
@@ -29,9 +29,9 @@ jobs:
           # checkout v4 interprets SHA-256 object IDs as ref names rather than commit IDs.
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           fetch-depth: 1
-          # The settings file includes :app even though this workflow only builds Android libraries.
           sparse-checkout: |
             app
+            designer-ui
             build-logic
             core/syntax-i18n
             gradle
@@ -78,14 +78,14 @@ jobs:
         with:
           gradle-version: '9.7.0'
 
-      - name: Compile AAPT Compiler and XML/DOM Android Libraries
+      - name: Compile Designer UI, AAPT Compiler and XML/DOM Android Libraries
         run: |
           chmod +x ./gradlew
           ./gradlew --version
           # Maven Central occasionally rate-limits parallel artifact downloads (HTTP 429).
           # Retry only that transient failure; fail immediately for source/configuration errors.
           for attempt in 1 2 3; do
-            if ./gradlew --max-workers=2 --configure-on-demand :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug :xml-analysis-api:assembleDebug :xml-structure-view-api:assembleDebug :xml-psi-impl:assembleDebug :xml-dom-openapi:assembleDebug --stacktrace > gradle-build.log 2>&1; then
+            if ./gradlew --max-workers=2 --configure-on-demand :designer-ui:assembleDebug :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug :xml-analysis-api:assembleDebug :xml-structure-view-api:assembleDebug :xml-psi-impl:assembleDebug :xml-dom-openapi:assembleDebug --stacktrace > gradle-build.log 2>&1; then
               cat gradle-build.log
               exit 0
             else
@@ -101,11 +101,12 @@ jobs:
             sleep $((attempt * 20))
           done
 
-      - name: Upload AAPT Compiler and XML/DOM AARs
+      - name: Upload Designer UI, AAPT Compiler and XML/DOM AARs
         uses: actions/upload-artifact@v4
         with:
-          name: ruomeng-xml-libraries-debug-aar
+          name: ruomeng-android-libraries-debug-aar
           path: |
+            designer-ui/build/outputs/aar/designer-ui-debug.aar
             xml/aaptcompiler/build/outputs/aar/aaptcompiler-debug.aar
             xml/xml-parser/build/outputs/aar/xml-parser-debug.aar
             xml/xml-psi-api/build/outputs/aar/xml-psi-api-debug.aar
