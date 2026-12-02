@@ -403,14 +403,17 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
                 Box {
                     Section("Declared Attributes", open, { open = flip(open, it) }) {
-                        attributes.toSortedMap().forEach { (key, value) ->
+                        val declared = attributes.toSortedMap().filter { (key, value) ->
+                            search.isBlank() || key.contains(search, true) || value.contains(search, true)
+                        }
+                        declared.forEach { (key, value) ->
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f)) { Property(key, value) { onAttributeChange(key, it) } }
                                 Text("×", Modifier.clickable { onAttributeChange(key, null) }.padding(horizontal = 5.dp),
                                     color = DesignerColors.Error, fontSize = 12.sp)
                             }
                         }
-                        if (attributes.isEmpty()) Text("No declared attributes", color = muted, fontSize = 8.sp)
+                        if (declared.isEmpty()) Text(if (attributes.isEmpty()) "No declared attributes" else "No attributes match this search", color = muted, fontSize = 8.sp)
                     }
                     Box(Modifier.align(Alignment.TopEnd).padding(end = 2.dp, top = 2.dp)) {
                         Text("+", Modifier.clickable { addAttributeExpanded = true }.padding(4.dp), color = accent, fontSize = 12.sp)
