@@ -23,7 +23,11 @@ android {
                             "com/intellij/xml/util/XmlIconProvider.java",
                         )
                     },
-                    fileTree("gen"),
+                    fileTree("gen") {
+                        // The generated IntelliJ icon class uses Swing IconManager; Android documentation
+                        // renders the baseline status text without the desktop-only decorative icon.
+                        exclude("com/intellij/xml/psi/impl/icons/XmlPsiImplIcons.java")
+                    },
                 )
             )
             kotlin.setSrcDirs(listOf("src", "gen"))
