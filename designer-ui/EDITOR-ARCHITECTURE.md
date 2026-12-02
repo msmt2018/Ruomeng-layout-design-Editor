@@ -56,3 +56,26 @@ Represent device selection as a stable device identifier plus a separate preview
 | XML editor | Fixed sample text | Incremental source editor / AST synchronization |
 
 The UI should remain usable with the demo adapters while each backend is migrated independently.
+
+
+## 7. Current Compose implementation
+
+The current UI now uses the following seams:
+
+- `EditorStateHolder`: a single UDF state owner for selection, device, orientation, night mode, zoom, document edits and bounded undo/redo.
+- `LayoutDocument` / `LayoutNode`: immutable source hierarchy and attributes. The Component Tree and Attributes Inspector read this model; edits dispatch typed commands.
+- `toDemoXml()`: generates the Code/Split sample from the same document tree, so model edits are reflected consistently. It is not a parser and does not write a project file.
+- `SceneSnapshot`: geometry-only normalized bounds with hit testing. `toDemoSceneSnapshot()` is placeholder geometry only; it must be replaced by renderer-provided ViewInfo bounds.
+- `DeviceMatrix`: selects sample phone, foldable and tablet profiles. These are UI presets, not yet loaded from the SDK device catalog.
+- `ColorPickerDialog`: native Compose HSV/HEX picker that writes the selected node's `android:textColor` through an editor command.
+
+The current canvas nodes are clickable and update Component Tree selection. The search dialog finds nodes by type, id and attribute text. The Code/Split surface is generated from the document model and remains marked Demo.
+
+## 8. Remaining integration work
+
+1. Replace the demo document provider with the Android XML AST repository and source synchronization.
+2. Replace demo scene geometry with asynchronous renderer snapshots; include scene revision checks to reject stale results.
+3. Connect ConstraintWidget controls to actual constraint attributes and implement anchor drag, snapping, bias, chains and dimension ratio editing.
+4. Replace sample device profiles with SDK device definitions and real hardware configuration overrides.
+5. Add drag/drop transactions, accessibility semantics, keyboard shortcuts and deterministic Compose UI tests.
+6. Integrate device-art resources and the full skin composition pipeline only after the Android-compatible resource/artwork adapters are ready.
