@@ -100,8 +100,8 @@ open class ExternalResourceManagerExBase(coroutineScope: CoroutineScope) : Exter
     }
   }
 
-  @JvmName("computeStdResources")
-  internal open fun computeStdResources(): Map<String, MutableMap<String, ExternalResource>> {
+  @ApiStatus.Internal
+  open fun computeStdResources(): Map<String, MutableMap<String, ExternalResource>> {
     val registrar = ResourceRegistrarImpl()
     for (provider in StandardResourceProvider.EP_NAME.lazySequence()) {
       provider.registerResources(registrar)
