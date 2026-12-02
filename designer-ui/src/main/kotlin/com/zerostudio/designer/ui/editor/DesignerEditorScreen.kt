@@ -54,7 +54,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var device by remember { mutableStateOf("Pixel 8 Pro · API 35") }
     var landscape by remember { mutableStateOf(false) }
     var night by remember { mutableStateOf(true) }
-    var zoom by remember { mutableFloatStateOf(.72f) }
+    var zoom by remember { mutableFloatStateOf(editorState.state.zoom) }
     var leftFraction by remember { mutableFloatStateOf(.22f) }
     var rightFraction by remember { mutableFloatStateOf(.27f) }
     var colorDialog by remember { mutableStateOf(false) }
@@ -69,15 +69,15 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             val medium = windowWidth < 840.dp
             Column(Modifier.fillMaxSize()) {
                 ProjectTabs()
-                GlobalToolbar(device, { device = it }, landscape, { landscape = !landscape },
-                    night, { night = !night }, view, { view = it }, compact,
+                GlobalToolbar(device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, landscape, { landscape = !landscape; editorState.dispatch(EditorCommand.SetOrientation(landscape)) },
+                    night, { night = !night; editorState.dispatch(EditorCommand.SetNightMode(night)) }, view, { view = it }, compact,
                     editorState.canUndo, editorState.canRedo, editorState::undo, editorState::redo)
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
-                    { zoom = it.coerceIn(.25f, 2f) }, compact)
+                    { zoom = it.coerceIn(.25f, 2f); editorState.dispatch(EditorCommand.SetZoom(zoom)) }, compact)
                 if (compact) {
                     CanvasArea(surfaceMode, landscape, zoom, selected, onSelectNode, Modifier.weight(1.08f).fillMaxWidth())
                     MobilePanelTabs(panelMode) { panelMode = it }
-                    MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onAddComponent, onSelectNode, onAttributeChange, { colorDialog = true },
+                    MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onAddComponent, onSelectNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
                         Modifier.weight(.92f).fillMaxWidth())
                 } else if (medium) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -203,7 +203,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     }
 }
 
-@Composable private fun MobilePanel(mode: PanelMode, root: LayoutNode, selectedId: String, onAdd: (String) -> Unit, onSelect: (String) -> Unit, onAttributeChange: (String, String?) -> Unit, onColor: () -> Unit, modifier: Modifier) {
+@Composable private fun MobilePanel(mode: PanelMode, root: LayoutNode, selectedId: String, onAdd: (String) -> Unit, onSelect: (String) -> Unit, onAttributeChange: (String, String?) -> Unit, selectedDevice: String, onDeviceSelected: (String) -> Unit, onColor: () -> Unit, modifier: Modifier) {
     Column(modifier.background(panel)) {
         Text(mode.name, Modifier.padding(10.dp), color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         HorizontalDivider(color = divider)
@@ -211,7 +211,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             PanelMode.Palette -> Palette(onAdd)
             PanelMode.Tree -> Tree(root, selectedId, onSelect)
             PanelMode.Attributes -> Inspector(root.findById(selectedId), onAttributeChange, onColor, Modifier.fillMaxSize())
-            PanelMode.Devices -> DeviceMatrix()
+            PanelMode.Devices -> DeviceMatrix(selectedDevice, onDeviceSelected)
         }
     }
 }
@@ -233,7 +233,14 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Common") }
     val categories = listOf("Common", "Text", "Buttons", "Widgets", "Layouts", "Containers")
-    val widgets = listOf("TextView", "Button", "ImageView", "EditText", "CheckBox", "RadioButton", "Switch", "RecyclerView", "LinearLayout", "ConstraintLayout", "ScrollView", "CardView")
+    val widgetsByCategory = mapOf(
+        "Common" to listOf("TextView", "Button", "ImageView", "EditText", "CheckBox", "RadioButton", "Switch"),
+        "Text" to listOf("TextView", "EditText", "AutoCompleteTextView", "TextInputLayout"),
+        "Buttons" to listOf("Button", "ImageButton", "CheckBox", "RadioButton", "Switch", "ToggleButton"),
+        "Widgets" to listOf("ProgressBar", "SeekBar", "RatingBar", "RecyclerView", "WebView"),
+        "Layouts" to listOf("LinearLayout", "ConstraintLayout", "FrameLayout", "RelativeLayout", "GridLayout"),
+        "Containers" to listOf("ScrollView", "HorizontalScrollView", "CardView", "NestedScrollView")
+    )
     Column(Modifier.fillMaxSize()) {
         Search(query, { query = it }, "Search widgets…", Modifier.fillMaxWidth().padding(7.dp))
         Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -243,7 +250,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(6.dp)) {
-            widgets.filter { it.contains(query, true) }.forEach {
+            widgetsByCategory[category].orEmpty().filter { it.contains(query, true) }.forEach {
                 Row(Modifier.fillMaxWidth().clickable { onSelect(it) }.padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(23.dp).background(raised, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
                         Text(it.take(1), color = accent, fontSize = 11.sp)
@@ -506,11 +513,34 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
     }
 }
 
-@Composable private fun DeviceMatrix() {
+@Composable private fun DeviceMatrix(device: String, onDevice: (String) -> Unit) {
+    val devices = listOf(
+        "Pixel 8 Pro · API 35" to "412 × 915 · Google Pixel",
+        "Pixel 9 · API 35" to "393 × 852 · Google Pixel",
+        "Pixel Fold · API 34" to "673 × 841 · Foldable",
+        "Pixel Tablet · API 35" to "1280 × 800 · Tablet",
+        "Resizable · API 35" to "Custom dimensions"
+    )
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp)) {
         Text("Preview configurations", color = muted, fontSize = 9.sp)
-        listOf("Phone · 412 × 915", "Foldable · 673 × 841", "Tablet · 1280 × 800", "Font scale · 100%", "Layout direction · LTR", "Night mode · On").forEach {
-            Text("□  " + it, Modifier.fillMaxWidth().padding(vertical = 7.dp), color = fg, fontSize = 9.sp)
+        devices.forEach { (name, details) ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp))
+                    .background(if (device == name) Color(0xFF263B58) else Color.Transparent)
+                    .clickable { onDevice(name) }.padding(9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(if (device == name) "◉" else "○", color = if (device == name) accent else muted, fontSize = 12.sp)
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    Text(name, color = fg, fontSize = 9.sp)
+                    Text(details, color = muted, fontSize = 7.sp)
+                }
+            }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = divider)
+        Text("Configuration overrides", color = fg, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+        listOf("Font scale · 100%", "Layout direction · LTR", "Night mode · On", "Locale · en-US", "Display cutout · Default").forEach {
+            Text("□  $it", Modifier.fillMaxWidth().padding(vertical = 7.dp), color = muted, fontSize = 9.sp)
         }
     }
 }
