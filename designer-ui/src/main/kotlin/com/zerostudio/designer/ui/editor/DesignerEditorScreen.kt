@@ -406,6 +406,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 Text("▣", Modifier.padding(start = 10.dp), color = accent, fontSize = 12.sp)
                 Text("Floating Tool Window", Modifier.weight(1f).padding(start = 7.dp),
                     color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text("Dock ↓", Modifier.clickable(onClick = onDockToBottom).padding(horizontal = 7.dp, vertical = 5.dp), color = accent, fontSize = 8.sp)
                 Text(if (minimized) "□" else "—", Modifier.clickable { minimized = !minimized }.padding(horizontal = 8.dp), color = muted, fontSize = 13.sp)
                 Text("×", Modifier.clickable(onClick = onClose).padding(horizontal = 10.dp), color = muted, fontSize = 15.sp)
             }
