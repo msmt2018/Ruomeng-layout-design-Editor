@@ -58,6 +58,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var leftFraction by remember { mutableFloatStateOf(.22f) }
     var rightFraction by remember { mutableFloatStateOf(.27f) }
     var colorDialog by remember { mutableStateOf(false) }
+    var searchDialog by remember { mutableStateOf(false) }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = accent, background = bg, surface = panel, surfaceVariant = raised,
@@ -71,7 +72,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 ProjectTabs()
                 GlobalToolbar(device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, landscape, { landscape = !landscape; editorState.dispatch(EditorCommand.SetOrientation(landscape)) },
                     night, { night = !night; editorState.dispatch(EditorCommand.SetNightMode(night)) }, view, { view = it }, compact,
-                    editorState.canUndo, editorState.canRedo, editorState::undo, editorState::redo)
+                    editorState.canUndo, editorState.canRedo, editorState::undo, editorState::redo, { searchDialog = true })
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
                     { zoom = it.coerceIn(.25f, 2f); editorState.dispatch(EditorCommand.SetZoom(zoom)) }, compact)
                 if (compact) {
@@ -127,6 +128,11 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 onDismiss = { colorDialog = false },
                 onApply = { hex -> onAttributeChange("android:textColor", hex); colorDialog = false }
             )
+            if (searchDialog) EditorSearchDialog(
+                root = editorState.state.document.root,
+                onDismiss = { searchDialog = false },
+                onSelect = { nodeId -> onSelectNode(nodeId); searchDialog = false }
+            )
         }
     }
 }
@@ -145,7 +151,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
 @Composable private fun GlobalToolbar(
     device: String, onDevice: (String) -> Unit, landscape: Boolean, onOrientation: () -> Unit,
     night: Boolean, onTheme: () -> Unit, view: ViewMode, onView: (ViewMode) -> Unit, compact: Boolean,
-    canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit
+    canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit, onSearch: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().height(42.dp).background(panel).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         var expanded by remember { mutableStateOf(false) }
@@ -171,7 +177,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                     color = if (view == it) fg else muted, fontSize = 9.sp)
             }
         }
-        ToolChip("⌕"); ToolChip("⋮")
+        ToolChip("⌕", Modifier.clickable(onClick = onSearch)); ToolChip("⋮")
     }
 }
 
@@ -565,6 +571,46 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
             Text("□  $it", Modifier.fillMaxWidth().padding(vertical = 7.dp), color = muted, fontSize = 9.sp)
         }
     }
+}
+
+@Composable private fun EditorSearchDialog(
+    root: LayoutNode,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    val matches = remember(root, query) {
+        fun collect(node: LayoutNode): List<LayoutNode> =
+            (if (query.isBlank() || node.type.contains(query, true) || node.id.contains(query, true) ||
+                node.attributes.any { (key, value) -> key.contains(query, true) || value.contains(query, true) }
+            ) listOf(node) else emptyList()) + node.children.flatMap(::collect)
+        if (query.isBlank()) emptyList() else collect(root).take(30)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = raised,
+        title = { Text("Search in Layout", color = fg, fontSize = 14.sp) },
+        text = {
+            Column {
+                Search(query, { query = it }, "Component, id or attribute…", Modifier.fillMaxWidth())
+                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                    matches.forEach { node ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onSelect(node.id) }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(node.type, Modifier.weight(1f), color = fg, fontSize = 10.sp)
+                            Text("@+id/${node.id}", color = muted, fontSize = 8.sp)
+                        }
+                    }
+                    if (query.isNotBlank() && matches.isEmpty()) {
+                        Text("No matching components or attributes", color = muted, fontSize = 9.sp, modifier = Modifier.padding(8.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+    )
 }
 
 @Composable private fun Search(value: String, onValue: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
