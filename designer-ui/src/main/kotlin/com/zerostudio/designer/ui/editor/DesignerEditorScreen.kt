@@ -35,6 +35,9 @@ import com.zerostudio.designer.ui.editor.workspace.DockableWindowFrame
 import com.zerostudio.designer.ui.editor.workspace.DockableWindowTabGroup
 import com.zerostudio.designer.ui.editor.workspace.DockableResizeHandle
 import com.zerostudio.designer.ui.editor.workspace.DockableSplitPane
+import com.zerostudio.designer.ui.editor.workspace.DesignerProblemsToolWindow
+import com.zerostudio.designer.ui.editor.workspace.DesignerBuildToolWindow
+import com.zerostudio.designer.ui.editor.workspace.DesignerLogcatToolWindow
 
 private val bg = DesignerColors.WorkbenchBackground
 private val panel = DesignerColors.PanelBackground
@@ -471,40 +474,9 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
 
 @Composable private fun DesktopBottomToolContent(tab: Int) {
     when (tab) {
-        0 -> Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Inspection results", color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.weight(1f))
-                Text("Demo diagnostics", color = muted, fontSize = 8.sp)
-            }
-            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = divider)
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("●", color = DesignerColors.Warning, fontSize = 8.sp)
-                Text("  Preview renderer is using the Demo adapter", color = fg, fontSize = 9.sp)
-                Spacer(Modifier.weight(1f))
-                Text("Informational", color = muted, fontSize = 8.sp)
-            }
-            Text("No XML resource or SDK validation diagnostics are connected yet.", color = muted, fontSize = 8.sp)
-        }
-        1 -> Column(Modifier.fillMaxSize().padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Build output", color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.weight(1f))
-                Text("No build task running", color = muted, fontSize = 8.sp)
-            }
-            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = divider)
-            Text("> Waiting for a project build task", color = Color(0xFF9FC6FF), fontSize = 9.sp,
-                fontFamily = FontFamily.Monospace)
-        }
-        else -> Column(Modifier.fillMaxSize().padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Logcat", color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.weight(1f))
-                Text("Demo session", color = muted, fontSize = 8.sp)
-            }
-            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = divider)
-            Text("No Android process is attached to this preview session.", color = muted, fontSize = 9.sp)
-        }
+        0 -> DesignerProblemsToolWindow()
+        1 -> DesignerBuildToolWindow()
+        else -> DesignerLogcatToolWindow()
     }
 }
 
