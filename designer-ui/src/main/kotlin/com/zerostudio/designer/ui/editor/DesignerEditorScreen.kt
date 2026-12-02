@@ -400,12 +400,22 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
     val attributes = node?.attributes.orEmpty()
     val displayName = node?.type ?: "No selection"
     fun attr(name: String, fallback: String = "—") = attributes[name] ?: fallback
-    Column(modifier.background(panel)) {
-        Row(Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier.background(Color(0xFF1B1D22))) {
+        Row(Modifier.fillMaxWidth().height(30.dp).background(Color(0xFF202329)).padding(horizontal = 9.dp),
+            verticalAlignment = Alignment.CenterVertically) {
             Text("Attributes", color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f)); Text(displayName, color = accent, fontSize = 8.sp)
+            Spacer(Modifier.weight(1f))
+            Text(displayName, color = accent, fontSize = 8.sp)
+            Text("  ⋮", color = muted, fontSize = 13.sp)
         }
-        Search(search, { search = it }, "Search attributes…", Modifier.fillMaxWidth().padding(horizontal = 7.dp))
+        Row(Modifier.fillMaxWidth().height(26.dp).background(Color(0xFF17191E)).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Declared", color = fg, fontSize = 8.sp)
+            Text("    All", color = muted, fontSize = 8.sp)
+            Spacer(Modifier.weight(1f))
+            Text("⚙", color = muted, fontSize = 10.sp)
+        }
+        Search(search, { search = it }, "Search attributes…", Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 4.dp))
         if (node == null) {
             Text("Select a component in Component Tree or Palette", Modifier.padding(12.dp), color = muted, fontSize = 9.sp)
         } else {
