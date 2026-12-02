@@ -58,10 +58,23 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
                     { zoom = it.coerceIn(.25f, 2f) }, compact)
                 if (compact) {
-                    CanvasArea(surfaceMode, landscape, zoom, selected, Modifier.weight(1f).fillMaxWidth())
-                    MobilePanel(panelMode, selected, { selected = it }, { colorDialog = true },
-                        Modifier.weight(1.08f).fillMaxWidth())
+                    CanvasArea(surfaceMode, landscape, zoom, selected, Modifier.weight(1.08f).fillMaxWidth())
                     MobilePanelTabs(panelMode) { panelMode = it }
+                    MobilePanel(panelMode, selected, { selected = it }, { colorDialog = true },
+                        Modifier.weight(.92f).fillMaxWidth())
+                } else if (medium) {
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        CanvasArea(surfaceMode, landscape, zoom, selected, Modifier.weight(1.18f).fillMaxHeight())
+                        HorizontalDivider(
+                            modifier = Modifier.fillMaxHeight().width(1.dp),
+                            color = divider
+                        )
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            MobilePanelTabs(panelMode) { panelMode = it }
+                            MobilePanel(panelMode, selected, { selected = it }, { colorDialog = true },
+                                Modifier.weight(1f).fillMaxWidth())
+                        }
+                    }
                 } else {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         if (view != ViewMode.Code) {
