@@ -38,7 +38,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var surfaceMode by remember { mutableStateOf(SurfaceMode.Both) }
     var panelMode by remember { mutableStateOf(PanelMode.Tree) }
     val editorState = remember { EditorStateHolder() }
-    val selected = editorState.state.selectedNode?.type ?: "TextView"
+    val selected = editorState.state.selectedNodeId
     val onSelectNode: (String) -> Unit = { nodeId ->
         editorState.dispatch(EditorCommand.SelectNode(nodeId))
     }
@@ -73,13 +73,13 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
                     { zoom = it.coerceIn(.25f, 2f) }, compact)
                 if (compact) {
-                    CanvasArea(surfaceMode, landscape, zoom, selected, Modifier.weight(1.08f).fillMaxWidth())
+                    CanvasArea(surfaceMode, landscape, zoom, selected, onSelectNode, Modifier.weight(1.08f).fillMaxWidth())
                     MobilePanelTabs(panelMode) { panelMode = it }
                     MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onAddComponent, onSelectNode, onAttributeChange, { colorDialog = true },
                         Modifier.weight(.92f).fillMaxWidth())
                 } else if (medium) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
-                        CanvasArea(surfaceMode, landscape, zoom, selected, Modifier.weight(1.18f).fillMaxHeight())
+                        CanvasArea(surfaceMode, landscape, zoom, selected, onSelectNode, Modifier.weight(1.18f).fillMaxHeight())
                         VerticalDivider(
                             modifier = Modifier.fillMaxHeight(),
                             color = divider
@@ -101,10 +101,10 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         }
                         Box(Modifier.weight(1f).fillMaxHeight()) {
                             when (view) {
-                                ViewMode.Design -> CanvasArea(surfaceMode, landscape, zoom, selected, Modifier.fillMaxSize())
+                                ViewMode.Design -> CanvasArea(surfaceMode, landscape, zoom, selected, onSelectNode, Modifier.fillMaxSize())
                                 ViewMode.Code -> DemoCode(Modifier.fillMaxSize())
                                 ViewMode.Split -> Column(Modifier.fillMaxSize()) {
-                                    CanvasArea(surfaceMode, landscape, zoom, selected, Modifier.weight(1f).fillMaxWidth())
+                                    CanvasArea(surfaceMode, landscape, zoom, selected, onSelectNode, Modifier.weight(1f).fillMaxWidth())
                                     HorizontalDivider(color = divider)
                                     DemoCode(Modifier.weight(.8f).fillMaxWidth())
                                 }
@@ -433,15 +433,15 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
     }
 }
 
-@Composable private fun CanvasArea(mode: SurfaceMode, landscape: Boolean, zoom: Float, selected: String, modifier: Modifier = Modifier) {
+@Composable private fun CanvasArea(mode: SurfaceMode, landscape: Boolean, zoom: Float, selectedId: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.background(bg), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        if (mode == SurfaceMode.Design || mode == SurfaceMode.Both) DevicePreview(landscape, zoom, selected, false, Modifier.weight(1f).fillMaxHeight().padding(7.dp))
-        if (mode == SurfaceMode.Blueprint || mode == SurfaceMode.Both) DevicePreview(landscape, zoom, selected, true, Modifier.weight(1f).fillMaxHeight().padding(7.dp))
+        if (mode == SurfaceMode.Design || mode == SurfaceMode.Both) DevicePreview(landscape, zoom, selectedId, onSelect, false, Modifier.weight(1f).fillMaxHeight().padding(7.dp))
+        if (mode == SurfaceMode.Blueprint || mode == SurfaceMode.Both) DevicePreview(landscape, zoom, selectedId, onSelect, true, Modifier.weight(1f).fillMaxHeight().padding(7.dp))
         if (mode == SurfaceMode.ThreeD) ThreeDPreview(Modifier.fillMaxSize().padding(16.dp))
     }
 }
 
-@Composable private fun DevicePreview(landscape: Boolean, zoom: Float, selected: String, blueprint: Boolean, modifier: Modifier = Modifier) {
+@Composable private fun DevicePreview(landscape: Boolean, zoom: Float, selectedId: String, onSelect: (String) -> Unit, blueprint: Boolean, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val dw = (if (landscape) maxWidth * .82f else maxHeight * .43f).coerceAtMost(maxWidth * .9f).coerceAtLeast(90.dp) * zoom.coerceIn(.5f, 1.2f)
         val dh = (if (landscape) maxHeight * .64f else maxHeight * .88f).coerceAtMost(maxHeight * .92f).coerceAtLeast(145.dp) * zoom.coerceIn(.5f, 1.2f)
@@ -453,12 +453,12 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().padding(8.dp)) {
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PreviewNode("Top App Bar", false, blueprint, Modifier.fillMaxWidth().height(22.dp))
-                        PreviewNode("Welcome", selected == "TextView", blueprint, Modifier.fillMaxWidth().height(42.dp))
-                        PreviewNode("Image", selected == "ImageView", blueprint, Modifier.fillMaxWidth().weight(1f))
+                        PreviewNode("Top App Bar", "root", selectedId, onSelect, blueprint, Modifier.fillMaxWidth().height(22.dp))
+                        PreviewNode("Welcome", "title", selectedId, onSelect, blueprint, Modifier.fillMaxWidth().height(42.dp))
+                        PreviewNode("Image", "hero_image", selectedId, onSelect, blueprint, Modifier.fillMaxWidth().weight(1f))
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            PreviewNode("Cancel", false, blueprint, Modifier.weight(1f).height(25.dp))
-                            PreviewNode("Continue", selected == "Button", blueprint, Modifier.weight(1f).height(25.dp))
+                            PreviewNode("Cancel", "cancel", selectedId, onSelect, blueprint, Modifier.weight(1f).height(25.dp))
+                            PreviewNode("Continue", "continue", selectedId, onSelect, blueprint, Modifier.weight(1f).height(25.dp))
                         }
                     }
                 }
@@ -470,9 +470,9 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
     }
 }
 
-@Composable private fun PreviewNode(label: String, selected: Boolean, blueprint: Boolean, modifier: Modifier = Modifier) {
-    Box(modifier.border(if (blueprint || selected) 1.dp else .5.dp,
-        if (blueprint) DesignerColors.BlueprintLine else if (selected) accent else Color(0xFFCBC7D2), RoundedCornerShape(4.dp))
+@Composable private fun PreviewNode(label: String, nodeId: String, selectedId: String, onSelect: (String) -> Unit, blueprint: Boolean, modifier: Modifier = Modifier) {
+    Box(modifier.clickable { onSelect(nodeId) }.border(if (blueprint || selectedId == nodeId) 1.dp else .5.dp,
+        if (blueprint) DesignerColors.BlueprintLine else if (selectedId == nodeId) accent else Color(0xFFCBC7D2), RoundedCornerShape(4.dp))
         .background(if (blueprint) Color.Transparent else if (label == "Image") Color(0xFFD8D5DE) else Color.White, RoundedCornerShape(4.dp)),
         contentAlignment = Alignment.Center) {
         if (!blueprint) Text(label, color = Color(0xFF4A4652), fontSize = 7.sp)
