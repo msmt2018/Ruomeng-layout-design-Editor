@@ -296,18 +296,39 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     }
 }
 
+private data class PaletteDemoItem(val name: String, val description: String, val category: String)
+
 @Composable private fun Palette(onSelect: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Common") }
     val categories = listOf("Common", "Text", "Buttons", "Widgets", "Layouts", "Containers")
-    val widgetsByCategory = mapOf(
-        "Common" to listOf("TextView", "Button", "ImageView", "EditText", "CheckBox", "RadioButton", "Switch"),
-        "Text" to listOf("TextView", "EditText", "AutoCompleteTextView", "TextInputLayout"),
-        "Buttons" to listOf("Button", "ImageButton", "CheckBox", "RadioButton", "Switch", "ToggleButton"),
-        "Widgets" to listOf("ProgressBar", "SeekBar", "RatingBar", "RecyclerView", "WebView"),
-        "Layouts" to listOf("LinearLayout", "ConstraintLayout", "FrameLayout", "RelativeLayout", "GridLayout"),
-        "Containers" to listOf("ScrollView", "HorizontalScrollView", "CardView", "NestedScrollView")
+    // Static catalog preview only. Actual widget metadata and insertion are supplied by the migrated designer module.
+    val demoItems = listOf(
+        PaletteDemoItem("TextView", "Displays text content", "Text"),
+        PaletteDemoItem("EditText", "Editable text field", "Text"),
+        PaletteDemoItem("Button", "Standard action button", "Buttons"),
+        PaletteDemoItem("ImageButton", "Image-based action", "Buttons"),
+        PaletteDemoItem("CheckBox", "Independent selection", "Buttons"),
+        PaletteDemoItem("RadioButton", "Single-choice selection", "Buttons"),
+        PaletteDemoItem("Switch", "Binary setting control", "Buttons"),
+        PaletteDemoItem("ImageView", "Displays image resources", "Common"),
+        PaletteDemoItem("ProgressBar", "Progress indication", "Widgets"),
+        PaletteDemoItem("SeekBar", "Adjustable value", "Widgets"),
+        PaletteDemoItem("RecyclerView", "Recycling item container", "Widgets"),
+        PaletteDemoItem("WebView", "Web content surface", "Widgets"),
+        PaletteDemoItem("LinearLayout", "Linear child arrangement", "Layouts"),
+        PaletteDemoItem("ConstraintLayout", "Constraint-based arrangement", "Layouts"),
+        PaletteDemoItem("FrameLayout", "Stacked child container", "Layouts"),
+        PaletteDemoItem("GridLayout", "Grid child arrangement", "Layouts"),
+        PaletteDemoItem("ScrollView", "Vertical scrolling container", "Containers"),
+        PaletteDemoItem("HorizontalScrollView", "Horizontal scrolling container", "Containers"),
+        PaletteDemoItem("CardView", "Elevated content container", "Containers"),
+        PaletteDemoItem("NestedScrollView", "Nested scrolling container", "Containers")
     )
+    val filtered = demoItems.filter {
+        (category == "Common" && it.category == "Common" || category != "Common" && it.category == category) &&
+            (query.isBlank() || it.name.contains(query, true) || it.description.contains(query, true))
+    }
     Column(Modifier.fillMaxSize()) {
         Search(query, { query = it }, "Search widgets…", Modifier.fillMaxWidth().padding(7.dp))
         Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -316,17 +337,26 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                     .clickable { category = it }.padding(6.dp), color = fg, fontSize = 8.sp)
             }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(6.dp)) {
-            widgetsByCategory[category].orEmpty().filter { it.contains(query, true) }.forEach {
-                Row(Modifier.fillMaxWidth().clickable { onSelect(it) }.padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(23.dp).background(raised, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
-                        Text(it.take(1), color = accent, fontSize = 11.sp)
+        Text("WIDGET CATALOG · DEMO DATA", Modifier.padding(start = 9.dp, top = 7.dp, bottom = 3.dp),
+            color = muted, fontSize = 7.sp, letterSpacing = .5.sp)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {
+            filtered.forEach { item ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(25.dp).background(raised, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+                        Text(item.name.take(1), color = accent, fontSize = 11.sp)
                     }
-                    Text(it, Modifier.padding(start = 8.dp), color = fg, fontSize = 9.sp)
-                    Spacer(Modifier.weight(1f)); Text("⠿", color = muted)
+                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                        Text(item.name, color = fg, fontSize = 9.sp)
+                        Text(item.description, color = muted, fontSize = 7.sp)
+                    }
+                    Text("View", color = muted, fontSize = 7.sp)
                 }
+                HorizontalDivider(color = divider.copy(alpha = .45f))
             }
+            if (filtered.isEmpty()) Text("No demo widgets match this search.", Modifier.padding(12.dp), color = muted, fontSize = 8.sp)
         }
+        Text("Widget creation and wrapper binding are provided by the designer integration.",
+            Modifier.fillMaxWidth().padding(8.dp), color = muted, fontSize = 7.sp)
     }
 }
 
@@ -632,6 +662,13 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
         "Pixel Tablet · API 35" to "1280 × 800 · Tablet",
         "Resizable · API 35" to "Custom dimensions"
     )
+    var fontScale by remember { mutableFloatStateOf(1f) }
+    var direction by remember { mutableStateOf("LTR") }
+    var locale by remember { mutableStateOf("en-US") }
+    var nightMode by remember { mutableStateOf(true) }
+    var cutout by remember { mutableStateOf("Default") }
+    var localeExpanded by remember { mutableStateOf(false) }
+    var cutoutExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp)) {
         Text("Preview configurations", color = muted, fontSize = 9.sp)
         devices.forEach { (name, details) ->
@@ -649,10 +686,51 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
             }
         }
         HorizontalDivider(Modifier.padding(vertical = 8.dp), color = divider)
-        Text("Configuration overrides", color = fg, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-        listOf("Font scale · 100%", "Layout direction · LTR", "Night mode · On", "Locale · en-US", "Display cutout · Default").forEach {
-            Text("□  $it", Modifier.fillMaxWidth().padding(vertical = 7.dp), color = muted, fontSize = 9.sp)
+        Text("Configuration overrides · DEMO", color = fg, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+        Text("Font scale     ${(fontScale * 100).toInt()}%", color = muted, fontSize = 8.sp, modifier = Modifier.padding(top = 9.dp))
+        Slider(value = fontScale, onValueChange = { fontScale = it }, valueRange = .85f..1.5f)
+        Text("Layout direction", color = muted, fontSize = 8.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(vertical = 5.dp)) {
+            listOf("LTR", "RTL").forEach { value ->
+                Text(value, Modifier.clip(RoundedCornerShape(4.dp))
+                    .background(if (direction == value) Color(0xFF344C70) else raised)
+                    .clickable { direction = value }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    color = fg, fontSize = 8.sp)
+            }
         }
+        Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Night mode", color = fg, fontSize = 9.sp)
+                Text(if (nightMode) "Dark resource qualifier" else "Light resource qualifier", color = muted, fontSize = 7.sp)
+            }
+            Switch(checked = nightMode, onCheckedChange = { nightMode = it })
+        }
+        Text("Locale", color = muted, fontSize = 8.sp)
+        Box {
+            Text(locale + "   ▾", Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(raised)
+                .clickable { localeExpanded = true }.padding(8.dp), color = fg, fontSize = 9.sp)
+            DropdownMenu(localeExpanded, { localeExpanded = false }) {
+                listOf("en-US", "zh-CN", "zh-TW", "ja-JP", "ko-KR", "fr-FR", "de-DE").forEach { value ->
+                    DropdownMenuItem(text = { Text(value, fontSize = 9.sp) }, onClick = { locale = value; localeExpanded = false })
+                }
+            }
+        }
+        Text("Display cutout", color = muted, fontSize = 8.sp, modifier = Modifier.padding(top = 9.dp))
+        Box {
+            Text(cutout + "   ▾", Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(raised)
+                .clickable { cutoutExpanded = true }.padding(8.dp), color = fg, fontSize = 9.sp)
+            DropdownMenu(cutoutExpanded, { cutoutExpanded = false }) {
+                listOf("Default", "None", "Punch hole", "Waterfall", "Double cutout").forEach { value ->
+                    DropdownMenuItem(text = { Text(value, fontSize = 9.sp) }, onClick = { cutout = value; cutoutExpanded = false })
+                }
+            }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 9.dp), color = divider)
+        Text("Active demo overrides", color = fg, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+        Text("${(fontScale * 100).toInt()}% · $direction · ${if (nightMode) "Night" else "Day"} · $locale · $cutout",
+            color = muted, fontSize = 8.sp, modifier = Modifier.padding(top = 5.dp))
+        Text("Overrides are local preview state until the SDK device adapter is connected.",
+            color = muted, fontSize = 7.sp, modifier = Modifier.padding(top = 7.dp))
     }
 }
 
