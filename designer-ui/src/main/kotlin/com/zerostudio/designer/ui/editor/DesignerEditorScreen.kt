@@ -48,8 +48,9 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
         onBackground = fg, onSurface = fg, outline = divider
     )) {
         BoxWithConstraints(modifier.fillMaxSize().background(bg)) {
-            val compact = maxWidth < 600.dp
-            val medium = maxWidth < 840.dp
+            val windowWidth = maxWidth
+            val compact = windowWidth < 600.dp
+            val medium = windowWidth < 840.dp
             Column(Modifier.fillMaxSize()) {
                 ProjectTabs()
                 GlobalToolbar(device, { device = it }, landscape, { landscape = !landscape },
@@ -65,9 +66,9 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         if (view != ViewMode.Code) {
                             LeftPanel(panelMode, selected, { selected = it }, { panelMode = it },
-                                if (medium) 190.dp else maxWidth * leftFraction)
+                                if (medium) 190.dp else windowWidth * leftFraction)
                             DragDivider(Modifier.fillMaxHeight().width(7.dp)) {
-                                leftFraction = (leftFraction + it / maxWidth.value).coerceIn(.16f, .34f)
+                                leftFraction = (leftFraction + it / windowWidth.value).coerceIn(.16f, .34f)
                             }
                         }
                         Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -86,7 +87,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                                 rightFraction = (rightFraction - it / maxWidth.value).coerceIn(.2f, .38f)
                             }
                             Inspector(selected, { colorDialog = true },
-                                Modifier.width(if (medium) 224.dp else maxWidth * rightFraction).fillMaxHeight())
+                                Modifier.width(if (medium) 224.dp else windowWidth * rightFraction).fillMaxHeight())
                         }
                     }
                 }
