@@ -288,8 +288,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 onDrag = { dx, dy ->
                     val minX = (floatingToolsWidth - windowWidth.value + 24f) * density
                     floatingToolsX = (floatingToolsX + dx).coerceIn(minX, 24f * density)
-                    val maxY = (windowHeight.value - floatingToolsHeight - 108f).coerceAtLeast(0f) * density
-                    floatingToolsY = (floatingToolsY + dy).coerceIn(-108f * density, maxY - 108f * density)
+                    val maxY = (windowHeight.value - floatingToolsHeight - 108f).coerceAtLeast(-108f) * density
+                    floatingToolsY = (floatingToolsY + dy).coerceIn(-108f * density, maxY)
                 },
                 onResize = { dx, dy ->
                     floatingToolsWidth = (floatingToolsWidth + dx / density).coerceIn(300f, (windowWidth.value - 32f).coerceAtLeast(300f))
