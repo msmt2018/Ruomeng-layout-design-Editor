@@ -66,8 +66,12 @@ fun DockableWindowFrame(
                 Text("⋮", Modifier.clickable { menuExpanded = true; onActivate() }.padding(horizontal = 8.dp, vertical = 5.dp),
                     color = windowMuted, fontSize = 13.sp)
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(text = { Text("Move to tab group") }, onClick = { menuExpanded = false; onMoveToTabGroup?.invoke() })
-                    DropdownMenuItem(text = { Text("Move to opposite side") }, onClick = { menuExpanded = false; onMoveToOtherSide?.invoke() })
+                    if (onMoveToTabGroup != null) {
+                        DropdownMenuItem(text = { Text("Move to tab group") }, onClick = { menuExpanded = false; onMoveToTabGroup() })
+                    }
+                    if (onMoveToOtherSide != null) {
+                        DropdownMenuItem(text = { Text("Move to opposite side") }, onClick = { menuExpanded = false; onMoveToOtherSide() })
+                    }
                     if (onClose != null) DropdownMenuItem(text = { Text("Hide window") }, onClick = { menuExpanded = false; onClose() })
                 }
             }
