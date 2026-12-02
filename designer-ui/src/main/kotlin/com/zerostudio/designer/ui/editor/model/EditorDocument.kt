@@ -1,0 +1,85 @@
+package com.zerostudio.designer.ui.editor.model
+
+/**
+ * Platform-neutral representation of an Android layout document.
+ *
+ * This is deliberately independent from IntelliJ PSI and Layoutlib. The XML
+ * parser and renderer migrations can provide adapters without changing UI code.
+ */
+data class LayoutNode(
+    val id: String,
+    val type: String,
+    val attributes: Map<String, String> = emptyMap(),
+    val children: List<LayoutNode> = emptyList(),
+    val warnings: List<LayoutWarning> = emptyList()
+)
+
+data class LayoutWarning(
+    val code: String,
+    val message: String,
+    val severity: Severity = Severity.Warning
+) {
+    enum class Severity { Info, Warning, Error }
+}
+
+data class LayoutDocument(
+    val fileName: String,
+    val root: LayoutNode,
+    val sourceText: String,
+    val isDemo: Boolean = true
+) {
+    fun findNode(nodeId: String): LayoutNode? = root.find(nodeId)
+
+    private fun LayoutNode.find(nodeId: String): LayoutNode? {
+        if (id == nodeId) return this
+        return children.firstNotNullOfOrNull { it.find(nodeId) }
+    }
+}
+
+/** Small sample document used until the XML PSI/AST adapter is connected. */
+fun demoLayoutDocument(): LayoutDocument {
+    val title = LayoutNode(
+        id = "title",
+        type = "TextView",
+        attributes = mapOf(
+            "android:text" to "Welcome",
+            "android:textSize" to "20sp",
+            "android:textColor" to "#6750A4"
+        )
+    )
+    val image = LayoutNode(
+        id = "hero_image",
+        type = "ImageView",
+        attributes = mapOf("android:contentDescription" to "Sample image")
+    )
+    val button = LayoutNode(
+        id = "continue",
+        type = "Button",
+        attributes = mapOf("android:text" to "Continue")
+    )
+    val root = LayoutNode(
+        id = "root",
+        type = "ConstraintLayout",
+        attributes = mapOf(
+            "android:layout_width" to "match_parent",
+            "android:layout_height" to "match_parent"
+        ),
+        children = listOf(title, image, button)
+    )
+    return LayoutDocument(
+        fileName = "activity_main.xml",
+        root = root,
+        sourceText = """<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <TextView
+        android:id="@+id/title"
+        android:text="Welcome"
+        android:textSize="20sp" />
+    <ImageView android:id="@+id/hero_image" />
+    <Button android:id="@+id/continue" android:text="Continue" />
+</androidx.constraintlayout.widget.ConstraintLayout>"""
+    )
+}
