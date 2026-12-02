@@ -27,6 +27,7 @@ import com.zerostudio.designer.ui.editor.model.toDemoXml
 import com.zerostudio.designer.ui.editor.controls.DesignerCatalogItem
 import com.zerostudio.designer.ui.editor.controls.DesignerControlButton
 import com.zerostudio.designer.ui.editor.controls.DesignerPropertyControl
+import com.zerostudio.designer.ui.editor.catalog.DemoDesignerComponentRegistry
 import com.zerostudio.designer.ui.editor.workspace.DockableWindowFrame
 import com.zerostudio.designer.ui.editor.workspace.DockableWindowTabGroup
 import com.zerostudio.designer.ui.editor.workspace.DockableResizeHandle
@@ -412,39 +413,11 @@ private fun LeftDockArea(
     }
 }
 
-private data class PaletteDemoItem(val name: String, val description: String, val category: String)
-
 @Composable private fun Palette() {
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Common") }
-    val categories = listOf("Common", "Text", "Buttons", "Widgets", "Layouts", "Containers")
-    // Static catalog preview only. Actual widget metadata and insertion are supplied by the migrated designer module.
-    val demoItems = listOf(
-        PaletteDemoItem("TextView", "Displays text content", "Text"),
-        PaletteDemoItem("EditText", "Editable text field", "Text"),
-        PaletteDemoItem("Button", "Standard action button", "Buttons"),
-        PaletteDemoItem("ImageButton", "Image-based action", "Buttons"),
-        PaletteDemoItem("CheckBox", "Independent selection", "Buttons"),
-        PaletteDemoItem("RadioButton", "Single-choice selection", "Buttons"),
-        PaletteDemoItem("Switch", "Binary setting control", "Buttons"),
-        PaletteDemoItem("ImageView", "Displays image resources", "Common"),
-        PaletteDemoItem("ProgressBar", "Progress indication", "Widgets"),
-        PaletteDemoItem("SeekBar", "Adjustable value", "Widgets"),
-        PaletteDemoItem("RecyclerView", "Recycling item container", "Widgets"),
-        PaletteDemoItem("WebView", "Web content surface", "Widgets"),
-        PaletteDemoItem("LinearLayout", "Linear child arrangement", "Layouts"),
-        PaletteDemoItem("ConstraintLayout", "Constraint-based arrangement", "Layouts"),
-        PaletteDemoItem("FrameLayout", "Stacked child container", "Layouts"),
-        PaletteDemoItem("GridLayout", "Grid child arrangement", "Layouts"),
-        PaletteDemoItem("ScrollView", "Vertical scrolling container", "Containers"),
-        PaletteDemoItem("HorizontalScrollView", "Horizontal scrolling container", "Containers"),
-        PaletteDemoItem("CardView", "Elevated content container", "Containers"),
-        PaletteDemoItem("NestedScrollView", "Nested scrolling container", "Containers")
-    )
-    val filtered = demoItems.filter {
-        (category == "Common" && it.category == "Common" || category != "Common" && it.category == category) &&
-            (query.isBlank() || it.name.contains(query, true) || it.description.contains(query, true))
-    }
+    val categories = DemoDesignerComponentRegistry.categories()
+    val filtered = DemoDesignerComponentRegistry.query(category, query)
     Column(Modifier.fillMaxSize()) {
         Search(query, { query = it }, "Search widgets…", Modifier.fillMaxWidth().padding(7.dp))
         Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -453,16 +426,16 @@ private data class PaletteDemoItem(val name: String, val description: String, va
                     .clickable { category = it }.padding(6.dp), color = fg, fontSize = 8.sp)
             }
         }
-        Text("WIDGET CATALOG · DEMO DATA", Modifier.padding(start = 9.dp, top = 7.dp, bottom = 3.dp),
+        Text("WIDGET CATALOG · READ-ONLY DEMO REGISTRY", Modifier.padding(start = 9.dp, top = 7.dp, bottom = 3.dp),
             color = muted, fontSize = 7.sp, letterSpacing = .5.sp)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {
             filtered.forEach { item ->
-                DesignerCatalogItem(item.name, item.description, modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp))
+                DesignerCatalogItem(item.type, item.description, modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp))
                 HorizontalDivider(color = divider.copy(alpha = .45f))
             }
-            if (filtered.isEmpty()) Text("No demo widgets match this search.", Modifier.padding(12.dp), color = muted, fontSize = 8.sp)
+            if (filtered.isEmpty()) Text("No catalog components match this search.", Modifier.padding(12.dp), color = muted, fontSize = 8.sp)
         }
-        Text("Widget creation and wrapper binding are provided by the designer integration.",
+        Text("Metadata is replaceable. Widget creation and wrapper binding are not enabled in this demo.",
             Modifier.fillMaxWidth().padding(8.dp), color = muted, fontSize = 7.sp)
     }
 }
@@ -564,6 +537,18 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
                                     addAttributeExpanded = false
                                 })
                             }
+                        }
+                    }
+                }
+                Section("Component Properties", open, { open = flip(open, it) }) {
+                    val definition = DemoDesignerComponentRegistry.find(node.type)
+                    if (definition?.properties.isNullOrEmpty()) {
+                        Text("No component-specific property metadata", color = muted, fontSize = 8.sp,
+                            modifier = Modifier.padding(vertical = 5.dp))
+                    } else {
+                        definition!!.properties.forEach { property ->
+                            val current = attributes[property.name] ?: property.defaultValue
+                            Property(property.name, current) { onAttributeChange(property.name, it) }
                         }
                     }
                 }
