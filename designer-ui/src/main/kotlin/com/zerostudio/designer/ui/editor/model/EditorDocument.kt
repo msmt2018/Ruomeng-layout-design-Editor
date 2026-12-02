@@ -83,3 +83,44 @@ fun demoLayoutDocument(): LayoutDocument {
 </androidx.constraintlayout.widget.ConstraintLayout>"""
     )
 }
+
+
+/** Demo serializer used by Code/Split until the Android XML AST adapter is connected. */
+fun LayoutDocument.toDemoXml(): String = buildString {
+    appendLine("<?xml version=\"1.0\" encoding=\"utf-8\"?>")
+    appendLine("<${root.xmlTagName()}")
+    appendLine("    xmlns:android=\"http://schemas.android.com/apk/res/android\"")
+    appendLine("    xmlns:app=\"http://schemas.android.com/apk/res-auto\"")
+    root.attributes.toSortedMap().forEach { (name, value) ->
+        appendLine("    $name=\"${value.xmlEscape()}\"")
+    }
+    if (root.children.isEmpty()) appendLine("/>") else {
+        appendLine(">")
+        root.children.forEach { child -> appendNode(child, 1) }
+        appendLine("</${root.xmlTagName()}>")
+    }
+}
+
+private fun StringBuilder.appendNode(node: LayoutNode, depth: Int) {
+    val indent = "    ".repeat(depth)
+    append(indent).append("<").append(node.xmlTagName())
+    node.attributes.toSortedMap().forEach { (name, value) ->
+        appendLine()
+        append(indent).append("    ").append(name).append("=\"").append(value.xmlEscape()).append("\"")
+    }
+    if (node.children.isEmpty()) appendLine(" />") else {
+        appendLine(">")
+        node.children.forEach { appendNode(it, depth + 1) }
+        append(indent).append("</").append(node.xmlTagName()).appendLine(">")
+    }
+}
+
+private fun LayoutNode.xmlTagName(): String = when (type) {
+    "ConstraintLayout" -> "androidx.constraintlayout.widget.ConstraintLayout"
+    else -> type
+}
+
+private fun String.xmlEscape(): String = replace("&", "&amp;")
+    .replace("\"", "&quot;")
+    .replace("<", "&lt;")
+    .replace(">", "&gt;")
