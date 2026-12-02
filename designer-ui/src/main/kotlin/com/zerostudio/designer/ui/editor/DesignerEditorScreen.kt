@@ -402,7 +402,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             }
             if (!minimized) Row(Modifier.fillMaxWidth().height(22.dp).background(Color(0xFF202329)),
                 horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                Text("\${width.toInt()} × \${height.toInt()} dp", color = muted, fontSize = 7.sp, modifier = Modifier.padding(end = 8.dp))
+                Text("${width.toInt()} × ${height.toInt()} dp", color = muted, fontSize = 7.sp, modifier = Modifier.padding(end = 8.dp))
                 Box(Modifier.size(22.dp).pointerInput(Unit) {
                     detectDragGestures { change, drag ->
                         change.consume()
