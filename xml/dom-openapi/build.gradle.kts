@@ -14,6 +14,18 @@ android {
             java.setSrcDirs(listOf("src"))
             kotlin.setSrcDirs(listOf("src"))
             resources.setSrcDirs(listOf("resources"))
+
+            // These classes implement IntelliJ's Swing editor widgets. They are
+            // intentionally kept in the upstream tree, but are not part of the
+            // Android runtime source set.
+            java.exclude(
+                "com/intellij/util/xml/ui/**",
+                "com/intellij/codeInsight/navigation/DomGotoRelatedItem.java",
+            )
+            kotlin.exclude(
+                "com/intellij/util/xml/ui/**",
+                "com/intellij/codeInsight/navigation/DomGotoRelatedItem.kt",
+            )
         }
     }
 }
