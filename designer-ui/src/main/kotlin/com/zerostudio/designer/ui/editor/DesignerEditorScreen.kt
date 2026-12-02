@@ -358,7 +358,7 @@ private fun LeftDockArea(
             title = "Project Tools", tabs = listOf("Palette", "Component Tree"),
             selectedIndex = selectedTab, onSelectTab = { selectedTab = it }, modifier = modifier
         ) { index ->
-            if (index == 0) Palette() else Tree(root, selectedId, onSelect, onAddChild, onRemoveNode, onMoveNode)
+            if (index == 0) Palette() else Tree(root, selectedId, onSelect, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode)
         }
         showPalette -> Row(modifier) {
             DockableWindowFrame(title = "Palette", modifier = Modifier.weight(1f).fillMaxHeight(), active = true,
@@ -397,16 +397,16 @@ private fun LeftDockArea(
             }
         }
         HorizontalDivider(color = divider)
-        Box(Modifier.fillMaxSize().padding(top = 3.dp)) { if (mode == PanelMode.Palette) Palette() else Tree(root, selectedId, onSelect, {}, {}, { _, _ -> }) }
+        Box(Modifier.fillMaxSize().padding(top = 3.dp)) { if (mode == PanelMode.Palette) Palette() else Tree(root, selectedId, onSelect, {}, {}, {}, { _, _ -> }) }
     }
 }
-@Composable private fun MobilePanel(mode: PanelMode, root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onAddChild: (String) -> Unit, onRemoveNode: (String) -> Unit, onMoveNode: (String, Int) -> Unit, onAttributeChange: (String, String?) -> Unit, selectedDevice: String, onDeviceSelected: (String) -> Unit, onColor: () -> Unit, modifier: Modifier) {
+@Composable private fun MobilePanel(mode: PanelMode, root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onAddChild: (String) -> Unit, onRemoveNode: (String) -> Unit, onDuplicateNode: (String) -> Unit, onMoveNode: (String, Int) -> Unit, onAttributeChange: (String, String?) -> Unit, selectedDevice: String, onDeviceSelected: (String) -> Unit, onColor: () -> Unit, modifier: Modifier) {
     Column(modifier.background(panel)) {
         Text(mode.name, Modifier.padding(10.dp), color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         HorizontalDivider(color = divider)
         when (mode) {
             PanelMode.Palette -> Palette()
-            PanelMode.Tree -> Tree(root, selectedId, onSelect, onAddChild, onRemoveNode, onMoveNode)
+            PanelMode.Tree -> Tree(root, selectedId, onSelect, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode)
             PanelMode.Attributes -> Inspector(root.findById(selectedId), onAttributeChange, onColor, Modifier.fillMaxSize())
             PanelMode.Devices -> DeviceMatrix(selectedDevice, onDeviceSelected)
         }
