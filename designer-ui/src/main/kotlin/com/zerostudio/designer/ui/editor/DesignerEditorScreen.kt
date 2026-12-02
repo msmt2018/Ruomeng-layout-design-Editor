@@ -1,0 +1,461 @@
+package com.zerostudio.designer.ui.editor
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import com.zerostudio.designer.ui.design.DesignerColors
+
+private val bg = DesignerColors.WorkbenchBackground
+private val panel = DesignerColors.PanelBackground
+private val raised = DesignerColors.ElevatedSurface
+private val divider = DesignerColors.Divider
+private val fg = Color(0xFFE2E4E9)
+private val muted = Color(0xFF9AA2B1)
+private val accent = DesignerColors.Primary
+
+private enum class ViewMode { Design, Split, Code }
+private enum class SurfaceMode { Design, Blueprint, Both, ThreeD }
+private enum class PanelMode { Palette, Tree, Attributes, Devices }
+
+@Composable
+fun DesignerEditorScreen(modifier: Modifier = Modifier) {
+    var view by remember { mutableStateOf(ViewMode.Design) }
+    var surfaceMode by remember { mutableStateOf(SurfaceMode.Both) }
+    var panelMode by remember { mutableStateOf(PanelMode.Tree) }
+    var selected by remember { mutableStateOf("TextView") }
+    var device by remember { mutableStateOf("Pixel 8 Pro · API 35") }
+    var landscape by remember { mutableStateOf(false) }
+    var night by remember { mutableStateOf(true) }
+    var zoom by remember { mutableFloatStateOf(.72f) }
+    var leftFraction by remember { mutableFloatStateOf(.22f) }
+    var rightFraction by remember { mutableFloatStateOf(.27f) }
+    var colorDialog by remember { mutableStateOf(false) }
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = accent, background = bg, surface = panel, surfaceVariant = raised,
+        onBackground = fg, onSurface = fg, outline = divider
+    )) {
+        BoxWithConstraints(modifier.fillMaxSize().background(bg)) {
+            val compact = maxWidth < 600.dp
+            val medium = maxWidth < 840.dp
+            Column(Modifier.fillMaxSize()) {
+                ProjectTabs()
+                GlobalToolbar(device, { device = it }, landscape, { landscape = !landscape },
+                    night, { night = !night }, view, { view = it }, compact)
+                SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
+                    { zoom = it.coerceIn(.25f, 2f) }, compact)
+                if (compact) {
+                    CanvasArea(surfaceMode, landscape, zoom, selected, Modifier.weight(1f).fillMaxWidth())
+                    MobilePanel(panelMode, selected, { selected = it }, { colorDialog = true },
+                        Modifier.weight(1.08f).fillMaxWidth())
+                    MobilePanelTabs(panelMode) { panelMode = it }
+                } else {
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        if (view != ViewMode.Code) {
+                            LeftPanel(panelMode, selected, { selected = it }, { panelMode = it },
+                                if (medium) 190.dp else maxWidth * leftFraction)
+                            DragDivider(Modifier.fillMaxHeight().width(7.dp)) {
+                                leftFraction = (leftFraction + it / maxWidth.value).coerceIn(.16f, .34f)
+                            }
+                        }
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            when (view) {
+                                ViewMode.Design -> CanvasArea(surfaceMode, landscape, zoom, selected, Modifier.fillMaxSize())
+                                ViewMode.Code -> DemoCode(Modifier.fillMaxSize())
+                                ViewMode.Split -> Column(Modifier.fillMaxSize()) {
+                                    CanvasArea(surfaceMode, landscape, zoom, selected, Modifier.weight(1f).fillMaxWidth())
+                                    HorizontalDivider(color = divider)
+                                    DemoCode(Modifier.weight(.8f).fillMaxWidth())
+                                }
+                            }
+                        }
+                        if (view != ViewMode.Code) {
+                            DragDivider(Modifier.fillMaxHeight().width(7.dp)) {
+                                rightFraction = (rightFraction - it / maxWidth.value).coerceIn(.2f, .38f)
+                            }
+                            Inspector(selected, { colorDialog = true },
+                                Modifier.width(if (medium) 224.dp else maxWidth * rightFraction).fillMaxHeight())
+                        }
+                    }
+                }
+                StatusBar(compact)
+            }
+            if (colorDialog) ColorPickerDialog({ colorDialog = false }, {})
+        }
+    }
+}
+
+@Composable private fun ProjectTabs() {
+    Row(Modifier.fillMaxWidth().height(30.dp).background(Color(0xFF15171B)), verticalAlignment = Alignment.CenterVertically) {
+        Text("  ▣  Project", color = muted, fontSize = 10.sp)
+        Box(Modifier.padding(start = 14.dp).fillMaxHeight().background(panel).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+            Text("activity_main.xml  ×", color = fg, fontSize = 10.sp)
+        }
+        Text("  fragment_home.xml", color = muted, fontSize = 10.sp)
+        Spacer(Modifier.weight(1f)); Text("⋮  ", color = muted)
+    }
+}
+
+@Composable private fun GlobalToolbar(
+    device: String, onDevice: (String) -> Unit, landscape: Boolean, onOrientation: () -> Unit,
+    night: Boolean, onTheme: () -> Unit, view: ViewMode, onView: (ViewMode) -> Unit, compact: Boolean
+) {
+    Row(Modifier.fillMaxWidth().height(42.dp).background(panel).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        var expanded by remember { mutableStateOf(false) }
+        ToolChip("‹")
+        Box {
+            ToolChip(if (compact) device.substringBefore(" ·") else device, Modifier.clickable { expanded = true })
+            DropdownMenu(expanded, { expanded = false }) {
+                listOf("Pixel 8 Pro · API 35", "Pixel Fold · API 34", "Pixel Tablet · API 35", "Resizable · API 35").forEach {
+                    DropdownMenuItem(text = { Text(it) }, onClick = { onDevice(it); expanded = false })
+                }
+            }
+        }
+        ToolChip(if (landscape) "▱" else "▯", Modifier.clickable(onClick = onOrientation))
+        ToolChip(if (night) "☾" else "☀", Modifier.clickable(onClick = onTheme))
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.clip(RoundedCornerShape(5.dp)).background(Color(0xFF15171B)).padding(2.dp)) {
+            ViewMode.entries.forEach {
+                Text(it.name, Modifier.clip(RoundedCornerShape(4.dp))
+                    .background(if (view == it) raised else Color.Transparent)
+                    .clickable { onView(it) }.padding(horizontal = 8.dp, vertical = 6.dp),
+                    color = if (view == it) fg else muted, fontSize = 9.sp)
+            }
+        }
+        ToolChip("⌕"); ToolChip("⋮")
+    }
+}
+
+@Composable private fun SurfaceToolbar(mode: SurfaceMode, onMode: (SurfaceMode) -> Unit, zoom: Float, onZoom: (Float) -> Unit, compact: Boolean) {
+    Row(Modifier.fillMaxWidth().height(38.dp).background(panel).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!compact) Text("Design Surface", color = muted, fontSize = 9.sp)
+        listOf(SurfaceMode.Design, SurfaceMode.Blueprint, SurfaceMode.Both, SurfaceMode.ThreeD).forEach {
+            val label = when (it) { SurfaceMode.Design -> "Design"; SurfaceMode.Blueprint -> "Blueprint"; SurfaceMode.Both -> "Split"; SurfaceMode.ThreeD -> "3D" }
+            Text(label, Modifier.padding(start = 3.dp).clip(RoundedCornerShape(4.dp))
+                .background(if (mode == it) Color(0xFF344C70) else Color.Transparent)
+                .clickable { onMode(it) }.padding(horizontal = 7.dp, vertical = 6.dp),
+                color = if (mode == it) Color.White else muted, fontSize = 9.sp)
+        }
+        Spacer(Modifier.weight(1f))
+        Text("−", Modifier.clickable { onZoom(zoom - .1f) }.padding(5.dp), color = muted)
+        Text((zoom * 100).toInt().toString() + "%", color = fg, fontSize = 9.sp)
+        Text("+", Modifier.clickable { onZoom(zoom + .1f) }.padding(5.dp), color = muted)
+        if (!compact) Text(" Fit  ⛶ ", color = muted, fontSize = 9.sp)
+    }
+}
+
+@Composable private fun LeftPanel(mode: PanelMode, selected: String, onSelect: (String) -> Unit, onMode: (PanelMode) -> Unit, width: Dp) {
+    Column(Modifier.width(width).fillMaxHeight().background(panel)) {
+        Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf(PanelMode.Palette to "Palette", PanelMode.Tree to "Component Tree").forEach { (key, title) ->
+                Text(title, Modifier.weight(1f).clickable { onMode(key) }.padding(horizontal = 5.dp),
+                    color = if (mode == key) fg else muted, fontSize = 9.sp)
+            }
+        }
+        HorizontalDivider(color = divider)
+        if (mode == PanelMode.Palette) Palette(onSelect) else Tree(selected, onSelect)
+    }
+}
+
+@Composable private fun MobilePanel(mode: PanelMode, selected: String, onSelect: (String) -> Unit, onColor: () -> Unit, modifier: Modifier) {
+    Column(modifier.background(panel)) {
+        Text(mode.name, Modifier.padding(10.dp), color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        HorizontalDivider(color = divider)
+        when (mode) {
+            PanelMode.Palette -> Palette(onSelect)
+            PanelMode.Tree -> Tree(selected, onSelect)
+            PanelMode.Attributes -> Inspector(selected, onColor, Modifier.fillMaxSize())
+            PanelMode.Devices -> DeviceMatrix()
+        }
+    }
+}
+
+@Composable private fun MobilePanelTabs(selected: PanelMode, onSelect: (PanelMode) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(44.dp).background(Color(0xFF15171B))) {
+        PanelMode.entries.forEach {
+            Column(Modifier.weight(1f).fillMaxHeight().background(if (selected == it) Color(0xFF293B56) else Color.Transparent)
+                .clickable { onSelect(it) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(when (it) { PanelMode.Palette -> "▦"; PanelMode.Tree -> "☷"; PanelMode.Attributes -> "≡"; PanelMode.Devices -> "▣" },
+                    color = if (selected == it) accent else muted, fontSize = 14.sp)
+                Text(it.name, color = if (selected == it) fg else muted, fontSize = 8.sp)
+            }
+        }
+    }
+}
+
+@Composable private fun Palette(onSelect: (String) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Common") }
+    val categories = listOf("Common", "Text", "Buttons", "Widgets", "Layouts", "Containers")
+    val widgets = listOf("TextView", "Button", "ImageView", "EditText", "CheckBox", "RadioButton", "Switch", "RecyclerView", "LinearLayout", "ConstraintLayout", "ScrollView", "CardView")
+    Column(Modifier.fillMaxSize()) {
+        Search(query, { query = it }, "Search widgets…", Modifier.fillMaxWidth().padding(7.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            categories.forEach {
+                Text(it, Modifier.padding(3.dp).clip(RoundedCornerShape(4.dp)).background(if (category == it) Color(0xFF344C70) else raised)
+                    .clickable { category = it }.padding(6.dp), color = fg, fontSize = 8.sp)
+            }
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(6.dp)) {
+            widgets.filter { it.contains(query, true) }.forEach {
+                Row(Modifier.fillMaxWidth().clickable { onSelect(it) }.padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(23.dp).background(raised, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+                        Text(it.take(1), color = accent, fontSize = 11.sp)
+                    }
+                    Text(it, Modifier.padding(start = 8.dp), color = fg, fontSize = 9.sp)
+                    Spacer(Modifier.weight(1f)); Text("⠿", color = muted)
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun Tree(selected: String, onSelect: (String) -> Unit) {
+    val nodes = listOf("ConstraintLayout", "  LinearLayout", "    TextView", "    ImageView", "    Button", "  RecyclerView", "    TextView", "    ImageView")
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        nodes.forEachIndexed { index, raw ->
+            val name = raw.trim()
+            Row(Modifier.fillMaxWidth().background(if (selected == name) Color(0xFF29436A) else Color.Transparent)
+                .clickable { onSelect(name) }.padding(start = (8 + raw.length - raw.trimStart().length).dp * 2, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(if (index == 0 || index == 1 || index == 5) "▾" else "◇", color = muted, fontSize = 9.sp)
+                Text(name, Modifier.weight(1f).padding(start = 6.dp), color = fg, fontSize = 9.sp)
+                if (index == 4) Text("⚠", color = DesignerColors.Warning, fontSize = 9.sp)
+            }
+        }
+    }
+}
+
+@Composable private fun Inspector(selected: String, onColor: () -> Unit, modifier: Modifier = Modifier) {
+    var search by remember { mutableStateOf("") }
+    var textValue by remember { mutableStateOf("Welcome") }
+    var textSize by remember { mutableStateOf("20sp") }
+    var width by remember { mutableStateOf("wrap_content") }
+    var height by remember { mutableStateOf("wrap_content") }
+    var open by remember { mutableStateOf(setOf("Declared Attributes", "Layout", "Common Attributes")) }
+    Column(modifier.background(panel)) {
+        Row(Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Attributes", color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f)); Text(selected, color = accent, fontSize = 8.sp)
+        }
+        Search(search, { search = it }, "Search attributes…", Modifier.fillMaxWidth().padding(horizontal = 7.dp))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+            Section("Declared Attributes", open, { open = flip(open, it) }) {
+                Property("id", "@+id/" + selected.lowercase())
+                Property("layout_width", width) { width = it }
+                Property("layout_height", height) { height = it }
+            }
+            Section("Layout", open, { open = flip(open, it) }) {
+                ConstraintWidget()
+                Property("width", width) { width = it }; Property("height", height) { height = it }
+                Property("horizontal_bias", "0.5"); Property("vertical_bias", "0.5"); Property("dimension_ratio", "—")
+                Text("Chains    [ Spread  ▾ ]", color = muted, fontSize = 9.sp, modifier = Modifier.padding(vertical = 6.dp))
+            }
+            Section("Common Attributes", open, { open = flip(open, it) }) {
+                Property("text", textValue) { textValue = it }; Property("textSize", textSize) { textSize = it }
+                Row(Modifier.fillMaxWidth().clickable(onClick = onColor).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("textColor", Modifier.weight(1f), color = muted, fontSize = 9.sp)
+                    Box(Modifier.size(16.dp).background(Color(0xFF6750A4), RoundedCornerShape(3.dp)))
+                    Text("  #6750A4  ◉", color = fg, fontSize = 9.sp)
+                }
+                Property("gravity", "center"); Property("visibility", "visible  ▾")
+            }
+            Section("All Attributes", open, { open = flip(open, it) }) {
+                listOf("accessibilityLiveRegion", "alpha", "background", "clickable", "elevation", "enabled", "focusable", "minHeight", "padding", "rotation", "scaleX", "scaleY", "translationX", "translationY")
+                    .filter { it.contains(search, true) }.forEach { Property(it, "—") }
+            }
+        }
+    }
+}
+
+private fun flip(set: Set<String>, key: String) = if (key in set) set - key else set + key
+
+@Composable private fun Section(title: String, open: Set<String>, toggle: (String) -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth().clickable { toggle(title) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (title in open) "▾" else "▸", color = muted, fontSize = 9.sp)
+            Text(title, Modifier.weight(1f).padding(start = 6.dp), color = fg, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (title == "Declared Attributes") "+" else "⋮", color = muted, fontSize = 11.sp)
+        }
+        if (title in open) content()
+        HorizontalDivider(color = divider.copy(alpha = .7f))
+    }
+}
+
+@Composable private fun Property(name: String, value: String, onChange: ((String) -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.weight(.9f), color = muted, fontSize = 8.sp)
+        if (onChange != null) {
+            var input by remember(value) { mutableStateOf(value) }
+            BasicTextField(input, { input = it; onChange(it) }, Modifier.weight(1.1f).background(Color(0xFF15171B), RoundedCornerShape(3.dp)).padding(5.dp),
+                textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 8.sp, fontFamily = FontFamily.Monospace), singleLine = true)
+        } else Text(value, Modifier.weight(1.1f), color = fg, fontSize = 8.sp, fontFamily = FontFamily.Monospace)
+    }
+}
+
+@Composable private fun ConstraintWidget() {
+    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("●", color = accent, fontSize = 11.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("●", color = accent, fontSize = 11.sp)
+            Box(Modifier.padding(horizontal = 5.dp).size(86.dp, 60.dp).border(1.dp, accent, RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
+                Text("↕\nView\n↔", color = muted, fontSize = 9.sp)
+            }
+            Text("●", color = accent, fontSize = 11.sp)
+        }
+        Text("●", color = accent, fontSize = 11.sp)
+    }
+}
+
+@Composable private fun CanvasArea(mode: SurfaceMode, landscape: Boolean, zoom: Float, selected: String, modifier: Modifier = Modifier) {
+    Row(modifier.background(bg), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        if (mode == SurfaceMode.Design || mode == SurfaceMode.Both) DevicePreview(landscape, zoom, selected, false, Modifier.weight(1f).fillMaxHeight().padding(7.dp))
+        if (mode == SurfaceMode.Blueprint || mode == SurfaceMode.Both) DevicePreview(landscape, zoom, selected, true, Modifier.weight(1f).fillMaxHeight().padding(7.dp))
+        if (mode == SurfaceMode.ThreeD) ThreeDPreview(Modifier.fillMaxSize().padding(16.dp))
+    }
+}
+
+@Composable private fun DevicePreview(landscape: Boolean, zoom: Float, selected: String, blueprint: Boolean, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val dw = (if (landscape) maxWidth * .82f else maxHeight * .43f).coerceAtMost(maxWidth * .9f).coerceAtLeast(90.dp) * zoom.coerceIn(.5f, 1.2f)
+        val dh = (if (landscape) maxHeight * .64f else maxHeight * .88f).coerceAtMost(maxHeight * .92f).coerceAtLeast(145.dp) * zoom.coerceIn(.5f, 1.2f)
+        Box(Modifier.size(dw, dh).clip(RoundedCornerShape(17.dp)).background(Color(0xFF090A0D))
+            .border(2.dp, Color(0xFF555B65), RoundedCornerShape(17.dp)).padding(6.dp)) {
+            Column(Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp)).background(if (blueprint) DesignerColors.BlueprintBackground else Color(0xFFF5F4F8))) {
+                if (!blueprint) Row(Modifier.fillMaxWidth().height(18.dp).background(Color(0xFFE8E6ED)).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("9:41", color = Color.DarkGray, fontSize = 6.sp); Spacer(Modifier.weight(1f)); Text("●  ▰  ▴", color = Color.DarkGray, fontSize = 6.sp)
+                }
+                Box(Modifier.weight(1f).fillMaxWidth().padding(8.dp)) {
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PreviewNode("Top App Bar", false, blueprint, Modifier.fillMaxWidth().height(22.dp))
+                        PreviewNode("Welcome", selected == "TextView", blueprint, Modifier.fillMaxWidth().height(42.dp))
+                        PreviewNode("Image", selected == "ImageView", blueprint, Modifier.fillMaxWidth().weight(1f))
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            PreviewNode("Cancel", false, blueprint, Modifier.weight(1f).height(25.dp))
+                            PreviewNode("Continue", selected == "Button", blueprint, Modifier.weight(1f).height(25.dp))
+                        }
+                    }
+                }
+                if (!blueprint) Box(Modifier.fillMaxWidth().height(10.dp).background(Color(0xFFE8E6ED)))
+            }
+            if (blueprint) Text("BLUEPRINT · DEMO", Modifier.align(Alignment.TopCenter).padding(top = 4.dp), color = DesignerColors.BlueprintLine, fontSize = 6.sp)
+        }
+        if (!blueprint) Text("DEMO PREVIEW", Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp), color = muted, fontSize = 7.sp)
+    }
+}
+
+@Composable private fun PreviewNode(label: String, selected: Boolean, blueprint: Boolean, modifier: Modifier = Modifier) {
+    Box(modifier.border(if (blueprint || selected) 1.dp else .5.dp,
+        if (blueprint) DesignerColors.BlueprintLine else if (selected) accent else Color(0xFFCBC7D2), RoundedCornerShape(4.dp))
+        .background(if (blueprint) Color.Transparent else if (label == "Image") Color(0xFFD8D5DE) else Color.White, RoundedCornerShape(4.dp)),
+        contentAlignment = Alignment.Center) {
+        if (!blueprint) Text(label, color = Color(0xFF4A4652), fontSize = 7.sp)
+    }
+}
+
+@Composable private fun ThreeDPreview(modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        listOf("Elevation 24dp", "Elevation 12dp", "Elevation 4dp", "Base Layout").forEachIndexed { index, title ->
+            Box(Modifier.padding(3.dp).size((190 - index * 18).dp, 38.dp)
+                .background(listOf(Color(0xFF4B8FEA), Color(0xFF3570B8), Color(0xFF285482), Color(0xFF1A3855))[index], RoundedCornerShape(4.dp)),
+                contentAlignment = Alignment.Center) { Text(title, color = Color.White, fontSize = 9.sp) }
+        }
+        Text("3D HIERARCHY · DEMO", color = muted, fontSize = 8.sp)
+    }
+}
+
+@Composable private fun DemoCode(modifier: Modifier = Modifier) {
+    val lines = listOf(
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<androidx.constraintlayout.widget.ConstraintLayout",
+        "    xmlns:android=\"http://schemas.android.com/apk/res/android\"",
+        "    android:layout_width=\"match_parent\"",
+        "    android:layout_height=\"match_parent\">",
+        "    <TextView",
+        "        android:id=\"@+id/title\"",
+        "        android:text=\"Welcome\"",
+        "        android:textSize=\"20sp\" />",
+        "</androidx.constraintlayout.widget.ConstraintLayout>"
+    )
+    Column(modifier.background(Color(0xFF17191E)).verticalScroll(rememberScrollState()).padding(10.dp)) {
+        lines.forEachIndexed { index, text ->
+            Row {
+                Text((index + 1).toString(), Modifier.width(24.dp), color = Color(0xFF697386), fontSize = 8.sp, fontFamily = FontFamily.Monospace)
+                Text(text, color = if (text.contains("android:")) Color(0xFF9FC6FF) else Color(0xFFD7DCE5), fontSize = 8.sp, fontFamily = FontFamily.Monospace)
+            }
+        }
+        Text("XML SOURCE · DEMO", color = muted, fontSize = 8.sp, modifier = Modifier.padding(top = 12.dp))
+    }
+}
+
+@Composable private fun DeviceMatrix() {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp)) {
+        Text("Preview configurations", color = muted, fontSize = 9.sp)
+        listOf("Phone · 412 × 915", "Foldable · 673 × 841", "Tablet · 1280 × 800", "Font scale · 100%", "Layout direction · LTR", "Night mode · On").forEach {
+            Text("□  " + it, Modifier.fillMaxWidth().padding(vertical = 7.dp), color = fg, fontSize = 9.sp)
+        }
+    }
+}
+
+@Composable private fun Search(value: String, onValue: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
+    Row(modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFF15171B)).padding(horizontal = 7.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("⌕", color = muted, fontSize = 11.sp)
+        BasicTextField(value, onValue, Modifier.padding(start = 6.dp).fillMaxWidth(),
+            textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 9.sp), singleLine = true,
+            decorationBox = { inner -> if (value.isEmpty()) Text(hint, color = muted, fontSize = 9.sp); inner() })
+    }
+}
+
+@Composable private fun ToolChip(label: String, modifier: Modifier = Modifier) {
+    Text(label, modifier.clip(RoundedCornerShape(4.dp)).clickable { }.padding(horizontal = 6.dp, vertical = 6.dp), color = muted, fontSize = 9.sp)
+}
+
+@Composable private fun DragDivider(modifier: Modifier = Modifier, onDrag: (Float) -> Unit) {
+    Box(modifier.background(bg).pointerInput(Unit) {
+        detectDragGestures { change, drag -> change.consume(); onDrag(drag.x) }
+    }, contentAlignment = Alignment.Center) {
+        Box(Modifier.width(2.dp).fillMaxHeight(.22f).background(divider, RoundedCornerShape(2.dp)))
+    }
+}
+
+@Composable private fun StatusBar(compact: Boolean) {
+    Row(Modifier.fillMaxWidth().height(22.dp).background(Color(0xFF15171B)).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("●  Demo layout · No XML project connected", color = muted, fontSize = 7.sp)
+        Spacer(Modifier.weight(1f))
+        if (!compact) Text("UTF-8    Android XML    Ln 1, Col 1    ", color = muted, fontSize = 7.sp)
+        Text("Ready", color = Color(0xFF72C995), fontSize = 7.sp)
+    }
+}
+
+@Composable private fun ColorPickerDialog(onDismiss: () -> Unit, onApply: (String) -> Unit) {
+    var hue by remember { mutableFloatStateOf(265f) }
+    var saturation by remember { mutableFloatStateOf(.48f) }
+    var brightness by remember { mutableFloatStateOf(.64f) }
+    val color = Color.hsv(hue, saturation, brightness)
+    val hex = "#%02X%02X%02X".format((color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt())
+    AlertDialog(onDismissRequest = onDismiss, containerColor = raised,
+        title = { Text("Color Picker", color = fg, fontSize = 15.sp) },
+        text = {
+            Column {
+                Box(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(7.dp)).background(color))
+                Text("Hue", color = muted, fontSize = 9.sp); Slider(hue, { hue = it }, valueRange = 0f..360f)
+                Text("Saturation", color = muted, fontSize = 9.sp); Slider(saturation, { saturation = it })
+                Text("Brightness", color = muted, fontSize = 9.sp); Slider(brightness, { brightness = it })
+                Text("HEX    " + hex, color = fg, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(hex) }) { Text("Apply") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+}
