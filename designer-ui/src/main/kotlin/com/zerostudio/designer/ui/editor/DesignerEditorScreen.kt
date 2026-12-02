@@ -16,6 +16,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import com.zerostudio.designer.ui.design.DesignerColors
+import com.zerostudio.designer.ui.editor.state.EditorCommand
+import com.zerostudio.designer.ui.editor.state.EditorStateHolder
 
 private val bg = DesignerColors.WorkbenchBackground
 private val panel = DesignerColors.PanelBackground
@@ -34,7 +36,11 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var view by remember { mutableStateOf(ViewMode.Design) }
     var surfaceMode by remember { mutableStateOf(SurfaceMode.Both) }
     var panelMode by remember { mutableStateOf(PanelMode.Tree) }
-    var selected by remember { mutableStateOf("TextView") }
+    val editorState = remember { EditorStateHolder() }
+    val selected = editorState.state.selectedNode?.type ?: "TextView"
+    val onSelectComponent: (String) -> Unit = { nodeId ->
+        editorState.dispatch(EditorCommand.SelectNode(nodeId))
+    }
     var device by remember { mutableStateOf("Pixel 8 Pro · API 35") }
     var landscape by remember { mutableStateOf(false) }
     var night by remember { mutableStateOf(true) }
@@ -60,13 +66,13 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 if (compact) {
                     CanvasArea(surfaceMode, landscape, zoom, selected, Modifier.weight(1.08f).fillMaxWidth())
                     MobilePanelTabs(panelMode) { panelMode = it }
-                    MobilePanel(panelMode, selected, { selected = it }, { colorDialog = true },
+                    MobilePanel(panelMode, selected, onSelectComponent, { colorDialog = true },
                         Modifier.weight(.92f).fillMaxWidth())
                 } else if (medium) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         CanvasArea(surfaceMode, landscape, zoom, selected, Modifier.weight(1.18f).fillMaxHeight())
-                        HorizontalDivider(
-                            modifier = Modifier.fillMaxHeight().width(1.dp),
+                        VerticalDivider(
+                            modifier = Modifier.fillMaxHeight(),
                             color = divider
                         )
                         Column(Modifier.weight(1f).fillMaxHeight()) {
