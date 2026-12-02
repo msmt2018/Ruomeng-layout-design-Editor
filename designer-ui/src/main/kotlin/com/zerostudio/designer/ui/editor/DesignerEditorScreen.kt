@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.abs
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -70,6 +72,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var zoom by remember { mutableFloatStateOf(editorState.state.zoom) }
     var leftFraction by remember { mutableFloatStateOf(.22f) }
     var rightFraction by remember { mutableFloatStateOf(.27f) }
+    var mobilePanelFraction by remember { mutableFloatStateOf(.50f) }
+    val density = LocalDensity.current.density
     var colorDialog by remember { mutableStateOf(false) }
     var searchDialog by remember { mutableStateOf(false) }
 
@@ -89,10 +93,15 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
                     { zoom = it.coerceIn(.25f, 2f); editorState.dispatch(EditorCommand.SetZoom(zoom)) }, compact)
                 if (compact) {
-                    CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.weight(1.08f).fillMaxWidth())
-                    MobilePanelTabs(panelMode) { panelMode = it }
+                    CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.weight(1f - mobilePanelFraction).fillMaxWidth())
+                    MobilePanelTabs(
+                        selected = panelMode,
+                        onSelect = { panelMode = it },
+                        onResize = { deltaPx -> mobilePanelFraction = (mobilePanelFraction - deltaPx / (maxHeight.value * density)).coerceIn(.25f, .85f) },
+                        onDragEnd = { mobilePanelFraction = listOf(.25f, .50f, .85f).minBy { abs(it - mobilePanelFraction) } }
+                    )
                     MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onAddComponent, onSelectNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
-                        Modifier.weight(.92f).fillMaxWidth())
+                        Modifier.weight(mobilePanelFraction).fillMaxWidth())
                 } else if (medium) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.weight(1.18f).fillMaxHeight())
@@ -238,14 +247,35 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     }
 }
 
-@Composable private fun MobilePanelTabs(selected: PanelMode, onSelect: (PanelMode) -> Unit) {
-    Row(Modifier.fillMaxWidth().height(44.dp).background(Color(0xFF15171B))) {
+@Composable private fun MobilePanelTabs(
+    selected: PanelMode,
+    onSelect: (PanelMode) -> Unit,
+    onResize: (Float) -> Unit = {},
+    onDragEnd: () -> Unit = {}
+) {
+    Column(
+        Modifier.fillMaxWidth().background(Color(0xFF15171B))
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragEnd = onDragEnd,
+                    onDragCancel = onDragEnd
+                ) { change, dragAmount ->
+                    change.consume()
+                    onResize(dragAmount.y)
+                }
+            }
+    ) {
+        Box(Modifier.fillMaxWidth().height(10.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(34.dp, 3.dp).background(Color(0xFF626B79), RoundedCornerShape(2.dp)))
+        }
+        Row(Modifier.fillMaxWidth().height(38.dp)) {
         PanelMode.entries.forEach {
             Column(Modifier.weight(1f).fillMaxHeight().background(if (selected == it) Color(0xFF293B56) else Color.Transparent)
                 .clickable { onSelect(it) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(when (it) { PanelMode.Palette -> "▦"; PanelMode.Tree -> "☷"; PanelMode.Attributes -> "≡"; PanelMode.Devices -> "▣" },
                     color = if (selected == it) accent else muted, fontSize = 14.sp)
                 Text(it.name, color = if (selected == it) fg else muted, fontSize = 8.sp)
+            }
             }
         }
     }
