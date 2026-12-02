@@ -9,14 +9,11 @@ import com.intellij.psi.impl.RenameableFakePsiElement;
 import com.intellij.psi.search.SearchScope;
 import com.intellij.psi.xml.XmlAttribute;
 import com.intellij.psi.xml.XmlAttributeValue;
-import com.intellij.ui.IconManager;
-import com.intellij.ui.PlatformIcons;
 import com.intellij.xml.XmlExtension;
 import com.intellij.xml.psi.XmlPsiBundle;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.swing.Icon;
 
 /**
  * @author Konstantin Bulenkov
@@ -44,11 +41,6 @@ public class SchemaPrefix extends RenameableFakePsiElement {
   @Override
   public String getTypeName() {
     return XmlPsiBundle.message("xml.namespace.prefix");
-  }
-
-  @Override
-  public Icon getIcon() {
-    return IconManager.getInstance().getPlatformIcon(PlatformIcons.Variable);
   }
 
   @Override
