@@ -245,7 +245,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             }
         }
         HorizontalDivider(color = divider)
-        if (mode == PanelMode.Palette) Palette(onAdd) else Tree(root, selectedId, onSelect)
+        if (mode == PanelMode.Palette) Palette() else Tree(root, selectedId, onSelect)
     }
 }
 
@@ -254,7 +254,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
         Text(mode.name, Modifier.padding(10.dp), color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         HorizontalDivider(color = divider)
         when (mode) {
-            PanelMode.Palette -> Palette(onAdd)
+            PanelMode.Palette -> Palette()
             PanelMode.Tree -> Tree(root, selectedId, onSelect)
             PanelMode.Attributes -> Inspector(root.findById(selectedId), onAttributeChange, onColor, Modifier.fillMaxSize())
             PanelMode.Devices -> DeviceMatrix(selectedDevice, onDeviceSelected)
@@ -298,7 +298,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
 
 private data class PaletteDemoItem(val name: String, val description: String, val category: String)
 
-@Composable private fun Palette(onSelect: (String) -> Unit) {
+@Composable private fun Palette() {
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Common") }
     val categories = listOf("Common", "Text", "Buttons", "Widgets", "Layouts", "Containers")
