@@ -493,7 +493,16 @@ private fun LayoutNode.copyWithFreshIds(usedIds: MutableSet<String>): LayoutNode
     var candidate = base
     var suffix = 2
     while (!usedIds.add(candidate)) candidate = base + "_" + suffix++
-    return copy(id = candidate, children = children.map { it.copyWithFreshIds(usedIds) })
+    val copiedAttributes = attributes.toMutableMap()
+    copiedAttributes["android:id"]?.let { value ->
+        val idPrefix = when {
+            value.startsWith("@+id/") -> "@+id/"
+            value.startsWith("@id/") -> "@id/"
+            else -> null
+        }
+        if (idPrefix != null) copiedAttributes["android:id"] = idPrefix + candidate
+    }
+    return copy(id = candidate, attributes = copiedAttributes, children = children.map { it.copyWithFreshIds(usedIds) })
 }
 
 private fun nextNodeId(root: LayoutNode): String {
