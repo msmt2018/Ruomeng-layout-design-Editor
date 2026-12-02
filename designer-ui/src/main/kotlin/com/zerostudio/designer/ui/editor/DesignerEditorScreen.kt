@@ -485,6 +485,7 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
     var search by remember { mutableStateOf("") }
     var open by remember { mutableStateOf(setOf("Declared Attributes", "Layout", "Common Attributes")) }
     var addAttributeExpanded by remember { mutableStateOf(false) }
+    var showAllAttributes by rememberSaveable { mutableStateOf(false) }
     val attributes = node?.attributes.orEmpty()
     val displayName = node?.type ?: "No selection"
     fun attr(name: String, fallback: String = "—") = attributes[name] ?: fallback
@@ -498,8 +499,14 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
         }
         Row(Modifier.fillMaxWidth().height(26.dp).background(Color(0xFF17191E)).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text("Declared", color = fg, fontSize = 8.sp)
-            Text("    All", color = muted, fontSize = 8.sp)
+            Text("Declared", Modifier.clip(RoundedCornerShape(3.dp))
+                .background(if (!showAllAttributes) Color(0xFF344C70) else Color.Transparent)
+                .clickable { showAllAttributes = false }.padding(horizontal = 7.dp, vertical = 4.dp),
+                color = if (!showAllAttributes) fg else muted, fontSize = 8.sp)
+            Text("All", Modifier.padding(start = 4.dp).clip(RoundedCornerShape(3.dp))
+                .background(if (showAllAttributes) Color(0xFF344C70) else Color.Transparent)
+                .clickable { showAllAttributes = true }.padding(horizontal = 7.dp, vertical = 4.dp),
+                color = if (showAllAttributes) fg else muted, fontSize = 8.sp)
             Spacer(Modifier.weight(1f))
             Text("⚙", color = muted, fontSize = 10.sp)
         }
@@ -508,7 +515,7 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
             Text("Select a component in Component Tree or Palette", Modifier.padding(12.dp), color = muted, fontSize = 9.sp)
         } else {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
-                Box {
+                if (!showAllAttributes) Box {
                     Section("Declared Attributes", open, { open = flip(open, it) }) {
                         val declared = attributes.toSortedMap().filter { (key, value) ->
                             search.isBlank() || key.contains(search, true) || value.contains(search, true)
@@ -571,10 +578,13 @@ private fun LayoutNode.findById(targetId: String): LayoutNode? {
                     Property("gravity", attr("android:gravity", "center")) { onAttributeChange("android:gravity", it) }
                     Property("visibility", attr("android:visibility", "visible")) { onAttributeChange("android:visibility", it) }
                 }
-                Section("All Attributes", open, { open = flip(open, it) }) {
-                    attributes.toSortedMap().filter { (key, _) -> key.contains(search, true) }.forEach { (key, value) ->
+                if (showAllAttributes) Section("All Attributes", open, { open = flip(open, it) }) {
+                    attributes.toSortedMap().filter { (key, value) ->
+                        search.isBlank() || key.contains(search, true) || value.contains(search, true)
+                    }.forEach { (key, value) ->
                         Property(key, value) { onAttributeChange(key, it) }
                     }
+                    if (attributes.isEmpty()) Text("No attributes available", color = muted, fontSize = 8.sp)
                 }
             }
         }
