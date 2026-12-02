@@ -251,19 +251,19 @@ private fun LeftDockArea(
         vertical = false,
         ratio = splitRatio,
         onRatioChange = { splitRatio = it },
-        first = { paneModifier ->
+        first = {
             DockableWindowFrame(
                 title = "Palette",
-                modifier = paneModifier,
+                modifier = this,
                 active = false
             ) {
                 Palette()
             }
         },
-        second = { paneModifier ->
+        second = {
             DockableWindowFrame(
                 title = "Component Tree",
-                modifier = paneModifier,
+                modifier = this,
                 active = true
             ) {
                 Tree(root, selectedId, onSelect)
