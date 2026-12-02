@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,9 +43,9 @@ private enum class PanelMode { Palette, Tree, Attributes, Devices }
 
 @Composable
 fun DesignerEditorScreen(modifier: Modifier = Modifier) {
-    var view by remember { mutableStateOf(ViewMode.Design) }
-    var surfaceMode by remember { mutableStateOf(SurfaceMode.Both) }
-    var panelMode by remember { mutableStateOf(PanelMode.Tree) }
+    var view by rememberSaveable { mutableStateOf(ViewMode.Design) }
+    var surfaceMode by rememberSaveable { mutableStateOf(SurfaceMode.Both) }
+    var panelMode by rememberSaveable { mutableStateOf(PanelMode.Tree) }
     val editorState = remember { EditorStateHolder() }
     val selected = editorState.state.selectedNodeId
     val onSelectNode: (String) -> Unit = { nodeId ->
@@ -53,15 +54,15 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     val onAttributeChange: (String, String?) -> Unit = { name, value ->
         editorState.dispatch(EditorCommand.SetAttribute(editorState.state.selectedNodeId, name, value))
     }
-    var device by remember { mutableStateOf("Pixel 8 Pro · API 35") }
-    var landscape by remember { mutableStateOf(false) }
-    var night by remember { mutableStateOf(true) }
-    var zoom by remember { mutableFloatStateOf(editorState.state.zoom) }
-    var leftFraction by remember { mutableFloatStateOf(.22f) }
-    var rightFraction by remember { mutableFloatStateOf(.27f) }
-    var mobilePanelFraction by remember { mutableFloatStateOf(.50f) }
-    var centerSplitRatio by remember { mutableFloatStateOf(.78f) }
-    var deviceToolTab by remember { mutableIntStateOf(0) }
+    var device by rememberSaveable { mutableStateOf("Pixel 8 Pro · API 35") }
+    var landscape by rememberSaveable { mutableStateOf(false) }
+    var night by rememberSaveable { mutableStateOf(true) }
+    var zoom by rememberSaveable { mutableFloatStateOf(editorState.state.zoom) }
+    var leftFraction by rememberSaveable { mutableFloatStateOf(.22f) }
+    var rightFraction by rememberSaveable { mutableFloatStateOf(.27f) }
+    var mobilePanelFraction by rememberSaveable { mutableFloatStateOf(.50f) }
+    var centerSplitRatio by rememberSaveable { mutableFloatStateOf(.78f) }
+    var deviceToolTab by rememberSaveable { mutableIntStateOf(0) }
     val density = LocalDensity.current.density
     var colorDialog by remember { mutableStateOf(false) }
     var searchDialog by remember { mutableStateOf(false) }
