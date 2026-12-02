@@ -1,9 +1,9 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.xml;
 
+import android.graphics.drawable.Drawable;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.module.Module;
-import com.intellij.openapi.util.Iconable;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.xml.XmlDocument;
 import com.intellij.psi.xml.XmlFile;
@@ -20,7 +20,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 
-import javax.swing.Icon;
 import java.lang.reflect.Type;
 import java.util.Arrays;
 import java.util.Collections;
@@ -129,7 +128,7 @@ public class DomFileDescription<T> {
   protected final void registerReferenceInjector(DomReferenceInjector injector) {
     myInjectors.add(injector);
   }
-  
+
   @TestOnly
   @ApiStatus.Internal
   public void registerReferenceInjectorTestAccessor(DomReferenceInjector injector) {
@@ -145,13 +144,13 @@ public class DomFileDescription<T> {
   }
 
   /**
-   * @see #getFileIcon(XmlFile, int)
+   * Android equivalent of the upstream file icon hook.
    */
-  public @Nullable Icon getFileIcon(@Iconable.IconFlags int flags) {
+  public @Nullable Drawable getFileIcon(int flags) {
     return null;
   }
 
-  public @Nullable Icon getFileIcon(@NotNull XmlFile file, @Iconable.IconFlags int flags) {
+  public @Nullable Drawable getFileIcon(@NotNull XmlFile file, int flags) {
     return getFileIcon(flags);
   }
 
