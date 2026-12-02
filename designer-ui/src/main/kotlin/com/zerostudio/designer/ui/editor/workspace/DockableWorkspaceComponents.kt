@@ -139,3 +139,54 @@ fun DockableSplitPane(
         }
     }
 }
+
+
+/** Tabbed tool-window group for desktop IDE-style stacked tool windows. */
+@Composable
+fun DockableWindowTabGroup(
+    title: String,
+    tabs: List<String>,
+    selectedIndex: Int,
+    onSelectTab: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.(Int) -> Unit
+) {
+    Column(
+        modifier.clip(RoundedCornerShape(3.dp))
+            .background(windowBody)
+            .border(1.dp, windowStroke, RoundedCornerShape(3.dp))
+            .semantics { contentDescription = "$title tool window group" }
+    ) {
+        Row(
+            Modifier.fillMaxWidth().height(30.dp).background(windowChrome),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(title, Modifier.padding(start = 9.dp).weight(1f),
+                color = windowText, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Row(
+            Modifier.fillMaxWidth().height(32.dp).background(Color(0xFF191B20)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                Column(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .clickable { onSelectTab(index) }
+                        .background(if (selectedIndex == index) windowBody else Color.Transparent),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(tab, color = if (selectedIndex == index) Color.White else windowMuted,
+                        fontSize = 10.sp, fontWeight = if (selectedIndex == index) FontWeight.SemiBold else FontWeight.Normal)
+                    if (selectedIndex == index) {
+                        Box(Modifier.padding(top = 4.dp).width(28.dp).height(2.dp)
+                            .background(windowAccent, RoundedCornerShape(2.dp)))
+                    }
+                }
+            }
+        }
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) { content(selectedIndex) }
+        }
+    }
+}
