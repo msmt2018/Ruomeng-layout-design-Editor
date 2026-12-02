@@ -103,7 +103,6 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var floatingToolsY by rememberSaveable { mutableFloatStateOf(0f) }
     var floatingToolsWidth by rememberSaveable { mutableFloatStateOf(380f) }
     var floatingToolsHeight by rememberSaveable { mutableFloatStateOf(440f) }
-    var lastViewBeforeFocus by rememberSaveable { mutableStateOf(ViewMode.Design) }
     val applyDesignWorkspace = {
         view = ViewMode.Design
         surfaceMode = SurfaceMode.Both
@@ -113,7 +112,6 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
         floatingToolsVisible = false
     }
     val applyFocusWorkspace = {
-        if (view != ViewMode.Code) lastViewBeforeFocus = view
         view = ViewMode.Code
         attributesVisible = false
         bottomWindowVisible = false
