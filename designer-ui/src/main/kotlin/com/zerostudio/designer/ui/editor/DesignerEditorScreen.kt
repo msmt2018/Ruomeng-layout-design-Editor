@@ -59,6 +59,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var leftFraction by remember { mutableFloatStateOf(.22f) }
     var rightFraction by remember { mutableFloatStateOf(.27f) }
     var mobilePanelFraction by remember { mutableFloatStateOf(.50f) }
+    var centerSplitRatio by remember { mutableFloatStateOf(.78f) }
     val density = LocalDensity.current.density
     var colorDialog by remember { mutableStateOf(false) }
     var searchDialog by remember { mutableStateOf(false) }
@@ -121,17 +122,38 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                             active = true
                         ) {
-                            Box(Modifier.fillMaxSize()) {
-                                when (view) {
-                                    ViewMode.Design -> CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.fillMaxSize())
-                                    ViewMode.Code -> DemoCode(editorState.state.document, Modifier.fillMaxSize())
-                                    ViewMode.Split -> Column(Modifier.fillMaxSize()) {
-                                        CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.weight(1f).fillMaxWidth())
-                                        HorizontalDivider(color = divider)
-                                        DemoCode(editorState.state.document, Modifier.weight(.8f).fillMaxWidth())
+                            DockableSplitPane(
+                                modifier = Modifier.fillMaxSize(),
+                                vertical = false,
+                                ratio = centerSplitRatio,
+                                onRatioChange = { centerSplitRatio = it },
+                                first = {
+                                    Box(this.fillMaxSize()) {
+                                        when (view) {
+                                            ViewMode.Design -> CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.fillMaxSize())
+                                            ViewMode.Code -> DemoCode(editorState.state.document, Modifier.fillMaxSize())
+                                            ViewMode.Split -> Column(Modifier.fillMaxSize()) {
+                                                CanvasArea(surfaceMode, landscape, zoom, device, selected, onSelectNode, Modifier.weight(1f).fillMaxWidth())
+                                                HorizontalDivider(color = divider)
+                                                DemoCode(editorState.state.document, Modifier.weight(.8f).fillMaxWidth())
+                                            }
+                                        }
                                     }
-                                }
-                            }
+                                },
+                                second = {
+                                    DockableWindowFrame(
+                                        title = "Device Configuration",
+                                        modifier = this,
+                                        active = false
+                                    ) {
+                                        DeviceMatrix(device) { selectedDevice ->
+                                            device = selectedDevice
+                                            editorState.dispatch(EditorCommand.SetDevice(selectedDevice))
+                                        }
+                                    }
+                                },
+                                firstWeightRange = .55f.. .92f
+                            )
                         }
                         if (view != ViewMode.Code) {
                             DockableResizeHandle(Modifier.fillMaxHeight().width(7.dp), vertical = true) {
