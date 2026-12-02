@@ -24,6 +24,7 @@ import com.zerostudio.designer.ui.editor.model.LayoutNode
 import com.zerostudio.designer.ui.editor.model.LayoutDocument
 import com.zerostudio.designer.ui.editor.model.toDemoXml
 import com.zerostudio.designer.ui.editor.workspace.DockableWindowFrame
+import com.zerostudio.designer.ui.editor.workspace.DockableWindowTabGroup
 import com.zerostudio.designer.ui.editor.workspace.DockableResizeHandle
 import com.zerostudio.designer.ui.editor.workspace.DockableSplitPane
 
@@ -60,6 +61,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var rightFraction by remember { mutableFloatStateOf(.27f) }
     var mobilePanelFraction by remember { mutableFloatStateOf(.50f) }
     var centerSplitRatio by remember { mutableFloatStateOf(.78f) }
+    var deviceToolTab by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current.density
     var colorDialog by remember { mutableStateOf(false) }
     var searchDialog by remember { mutableStateOf(false) }
@@ -141,14 +143,40 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                                     }
                                 },
                                 second = {
-                                    DockableWindowFrame(
-                                        title = "Device Configuration",
-                                        modifier = this,
-                                        active = false
-                                    ) {
-                                        DeviceMatrix(device) { selectedDevice ->
-                                            device = selectedDevice
-                                            editorState.dispatch(EditorCommand.SetDevice(selectedDevice))
+                                    DockableWindowTabGroup(
+                                        title = "Device Tools",
+                                        tabs = listOf("Device", "Preview"),
+                                        selectedIndex = deviceToolTab,
+                                        onSelectTab = { deviceToolTab = it },
+                                        modifier = this
+                                    ) { tab ->
+                                        if (tab == 0) {
+                                            DeviceMatrix(device) { selectedDevice ->
+                                                device = selectedDevice
+                                                editorState.dispatch(EditorCommand.SetDevice(selectedDevice))
+                                            }
+                                        } else {
+                                            Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                Text("Preview Configuration", color = fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                                    Text("Orientation", color = muted, fontSize = 11.sp)
+                                                    Text(if (landscape) "Landscape" else "Portrait", Modifier.clickable {
+                                                        landscape = !landscape
+                                                        editorState.dispatch(EditorCommand.SetOrientation(landscape))
+                                                    }.padding(6.dp), color = accent, fontSize = 11.sp)
+                                                }
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                                    Text("Theme", color = muted, fontSize = 11.sp)
+                                                    Text(if (night) "Dark" else "Light", Modifier.clickable {
+                                                        night = !night
+                                                        editorState.dispatch(EditorCommand.SetNightMode(night))
+                                                    }.padding(6.dp), color = accent, fontSize = 11.sp)
+                                                }
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                                    Text("Zoom", color = muted, fontSize = 11.sp)
+                                                    Text("${(zoom * 100).toInt()}%", color = fg, fontSize = 11.sp)
+                                                }
+                                            }
                                         }
                                     }
                                 },
