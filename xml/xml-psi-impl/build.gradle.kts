@@ -13,10 +13,7 @@ android {
         getByName("main") {
             java.setSrcDirs(
                 listOf(
-                    fileTree("src") {
-                        // Android consumes XML language/AST/PSI behavior, not IDE file-type
-                        // registrations. FileType's icon contract is Swing-based, so the host
-                        // creates XML PSI directly from XMLLanguage via PsiFileFactory.
+                    fileTree("src/main/java") {
                         exclude(
                             "com/intellij/codeInsight/daemon/impl/tagTreeHighlighting/XmlTagTreeHighlightingColors.java",
                             "com/intellij/xml/util/ColorMap.java",
@@ -30,14 +27,12 @@ android {
                         )
                     },
                     fileTree("gen") {
-                        // The generated IntelliJ icon class uses Swing IconManager; Android documentation
-                        // renders the baseline status text without the desktop-only decorative icon.
                         exclude("com/intellij/xml/psi/impl/icons/XmlPsiImplIcons.java")
                     },
                 )
             )
-            kotlin.setSrcDirs(listOf("src", "gen"))
-            resources.setSrcDirs(listOf("resources", "resources-gen"))
+            kotlin.setSrcDirs(listOf("src/main/kotlin", "gen"))
+            resources.setSrcDirs(listOf("resources", "resources-gen", "src/main/resources"))
         }
     }
 }
@@ -60,8 +55,6 @@ dependencies {
     implementation(libs.intellij.platform.syntax)
     implementation(libs.intellij.platform.syntax.psi)
 
-    // Additional IntelliJ Platform implementation modules used by the upstream
-    // intellij.xml.psi.impl sources.
     implementation("com.jetbrains.intellij.platform:project-model-impl:$intellijVersion")
     implementation("com.jetbrains.intellij.platform:jps-model-serialization:$intellijVersion")
     implementation("com.jetbrains.intellij.platform:util-jdom:$intellijVersion")

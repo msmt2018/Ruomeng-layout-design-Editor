@@ -11,16 +11,15 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.setSrcDirs(listOf("src", "gen"))
-            kotlin.setSrcDirs(listOf("src", "gen"))
-            resources.setSrcDirs(listOf("resources"))
+            java.setSrcDirs(listOf("src/main/java", "gen"))
+            kotlin.setSrcDirs(listOf("src/main/kotlin", "gen"))
+            resources.setSrcDirs(listOf("resources", "src/main/resources"))
         }
     }
 }
 
 dependencies {
     api(project(":syntax-i18n"))
-    // Syntax parser and lexer APIs are portable IntelliJ Platform modules published by JetBrains.
     api(libs.intellij.platform.syntax)
     api(libs.intellij.platform.syntax.util)
     api(libs.intellij.platform.util.multiplatform)

@@ -11,32 +11,28 @@ android {
 
     sourceSets {
         getByName("main") {
-            // Keep the upstream source tree intact while filtering desktop-only
-            // Swing editor widgets out of the Android Java/Kotlin compilation.
             java.srcDir(
-                fileTree("src") {
+                fileTree("src/main/java") {
                     exclude(
                         "com/intellij/util/xml/ui/**",
                         "com/intellij/codeInsight/navigation/DomGotoRelatedItem.java",
                     )
                 }
             )
-            // This provider is part of the DOM API and has no Swing dependency.
-            // Keep the adjacent desktop action excluded.
             java.srcDir(
-                fileTree("src") {
+                fileTree("src/main/java") {
                     include("com/intellij/util/xml/ui/actions/generate/GenerateDomElementProvider.java")
                 }
             )
             kotlin.srcDir(
-                fileTree("src") {
+                fileTree("src/main/kotlin") {
                     exclude(
                         "com/intellij/util/xml/ui/**",
                         "com/intellij/codeInsight/navigation/DomGotoRelatedItem.kt",
                     )
                 }
             )
-            resources.srcDir("resources")
+            resources.srcDirs("resources", "src/main/resources")
         }
     }
 }
