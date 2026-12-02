@@ -599,7 +599,7 @@ private fun nextNodeId(root: LayoutNode): String {
     modifier: Modifier = Modifier
 ) {
     var search by remember { mutableStateOf("") }
-    var open by remember { mutableStateOf(setOf("Declared Attributes", "Layout", "Common Attributes")) }
+    var open by remember { mutableStateOf(setOf("Declared Attributes", "Layout", "Spacing", "Common Attributes")) }
     var addAttributeExpanded by remember { mutableStateOf(false) }
     var showAllAttributes by rememberSaveable { mutableStateOf(false) }
     var inspectorMenuExpanded by remember { mutableStateOf(false) }
@@ -616,7 +616,7 @@ private fun nextNodeId(root: LayoutNode): String {
                 Text("  ⋮", Modifier.clickable { inspectorMenuExpanded = true }.padding(horizontal = 5.dp), color = muted, fontSize = 13.sp)
                 DropdownMenu(inspectorMenuExpanded, { inspectorMenuExpanded = false }) {
                     DropdownMenuItem(text = { Text("Expand all sections") }, onClick = {
-                        open = setOf("Declared Attributes", "Component Properties", "Layout", "Common Attributes", "All Attributes")
+                        open = setOf("Declared Attributes", "Component Properties", "Layout", "Spacing", "Common Attributes", "All Attributes")
                         inspectorMenuExpanded = false
                     })
                     DropdownMenuItem(text = { Text("Collapse all sections") }, onClick = {
