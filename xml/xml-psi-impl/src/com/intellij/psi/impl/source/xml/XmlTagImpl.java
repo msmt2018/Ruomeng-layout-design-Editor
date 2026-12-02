@@ -21,8 +21,6 @@ import com.intellij.psi.xml.XmlElementType;
 import com.intellij.psi.xml.XmlTag;
 import com.intellij.psi.xml.XmlTagChild;
 import com.intellij.psi.xml.XmlTagValue;
-import com.intellij.ui.IconManager;
-import com.intellij.ui.PlatformIcons;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.xml.XmlElementDescriptor;
@@ -33,7 +31,6 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.swing.Icon;
 import java.util.Map;
 
 public class XmlTagImpl extends XmlElementImpl implements XmlTag, HintedReferenceHost {
@@ -345,11 +342,6 @@ public class XmlTagImpl extends XmlElementImpl implements XmlTag, HintedReferenc
     final PsiElement prevSibling = getPrevSibling();
     if (prevSibling instanceof XmlTagChild) return (XmlTagChild)prevSibling;
     return null;
-  }
-
-  @Override
-  public Icon getElementIcon(int flags) {
-    return IconManager.getInstance().getPlatformIcon(PlatformIcons.Tag);
   }
 
   protected class XmlTagImplDelegate extends XmlTagDelegate {
