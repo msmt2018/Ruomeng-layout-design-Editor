@@ -833,6 +833,6 @@ private fun Color.toArgbHex(): String = "#%02X%02X%02X".format((red * 255).toInt
                 Text("Brightness", color = muted, fontSize = 9.sp); Slider(brightness, { brightness = it; hexInput = Color.hsv(hue, saturation, it).toArgbHex() })
             }
         },
-        confirmButton = { TextButton(onClick = { if (parsedColor != null) onApply(hex) }, enabled = parsedColor != null) { TextButtonLabel("Apply") } },
+        confirmButton = { TextButton(onClick = { if (parsedColor != null) onApply(hex) }, enabled = parsedColor != null) { Text("Apply") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
