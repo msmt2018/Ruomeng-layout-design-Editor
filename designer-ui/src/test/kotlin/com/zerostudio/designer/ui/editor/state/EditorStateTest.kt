@@ -38,11 +38,12 @@ class EditorStateTest {
     @Test
     fun movingNodeCannotCreateParentCycle() {
         val holder = EditorStateHolder()
-        holder.dispatch(EditorCommand.MoveNode("root", "title", 0))
-        holder.dispatch(EditorCommand.MoveNode("title", "root", 0))
+        holder.dispatch(EditorCommand.AddNode("title", LayoutNode(id = "nested", type = "TextView")))
 
-        assertEquals("root", holder.state.document.root.id)
+        holder.dispatch(EditorCommand.MoveNode("title", "nested", 0))
+
         assertEquals("title", holder.state.document.root.children.first().id)
+        assertEquals("nested", holder.state.document.findNode("nested")?.id)
     }
 
 
