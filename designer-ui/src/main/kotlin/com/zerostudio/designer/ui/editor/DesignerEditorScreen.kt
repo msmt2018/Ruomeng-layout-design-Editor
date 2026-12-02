@@ -46,23 +46,6 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     val onSelectNode: (String) -> Unit = { nodeId ->
         editorState.dispatch(EditorCommand.SelectNode(nodeId))
     }
-    var nextNodeId by remember { mutableIntStateOf(1) }
-    val onAddComponent: (String) -> Unit = { componentType ->
-        var id = "${componentType.lowercase()}_${nextNodeId++}"
-        while (editorState.state.document.findNode(id) != null) {
-            id = "${componentType.lowercase()}_${nextNodeId++}"
-        }
-        val node = LayoutNode(
-            id = id,
-            type = componentType,
-            attributes = mapOf(
-                "android:id" to "@+id/$id",
-                "android:layout_width" to "wrap_content",
-                "android:layout_height" to "wrap_content"
-            )
-        )
-        editorState.dispatch(EditorCommand.AddNode("root", node))
-    }
     val onAttributeChange: (String, String?) -> Unit = { name, value ->
         editorState.dispatch(EditorCommand.SetAttribute(editorState.state.selectedNodeId, name, value))
     }
@@ -102,7 +85,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         onResize = { deltaPx -> mobilePanelFraction = (mobilePanelFraction - deltaPx / (windowHeight.value * density)).coerceIn(.25f, .85f) },
                         onDragEnd = { mobilePanelFraction = listOf(.25f, .50f, .85f).minBy { abs(it - mobilePanelFraction) } }
                     )
-                    MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onAddComponent, onSelectNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
+                    MobilePanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, onAttributeChange, device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, { colorDialog = true },
                         Modifier.weight(mobilePanelFraction).fillMaxWidth())
                 } else if (medium) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -120,7 +103,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 } else {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         if (view != ViewMode.Code) {
-                            LeftPanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onAddComponent, onSelectNode, { panelMode = it },
+                            LeftPanel(panelMode, editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, { panelMode = it },
                                 if (medium) 190.dp else windowWidth * leftFraction)
                             DragDivider(Modifier.fillMaxHeight().width(7.dp)) {
                                 leftFraction = (leftFraction + it / windowWidth.value).coerceIn(.16f, .34f)
@@ -236,7 +219,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     }
 }
 
-@Composable private fun LeftPanel(mode: PanelMode, root: LayoutNode, selectedId: String, onAdd: (String) -> Unit, onSelect: (String) -> Unit, onMode: (PanelMode) -> Unit, width: Dp) {
+@Composable private fun LeftPanel(mode: PanelMode, root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onMode: (PanelMode) -> Unit, width: Dp) {
     Column(Modifier.width(width).fillMaxHeight().background(panel)) {
         Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf(PanelMode.Palette to "Palette", PanelMode.Tree to "Component Tree").forEach { (key, title) ->
@@ -249,7 +232,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     }
 }
 
-@Composable private fun MobilePanel(mode: PanelMode, root: LayoutNode, selectedId: String, onAdd: (String) -> Unit, onSelect: (String) -> Unit, onAttributeChange: (String, String?) -> Unit, selectedDevice: String, onDeviceSelected: (String) -> Unit, onColor: () -> Unit, modifier: Modifier) {
+@Composable private fun MobilePanel(mode: PanelMode, root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onAttributeChange: (String, String?) -> Unit, selectedDevice: String, onDeviceSelected: (String) -> Unit, onColor: () -> Unit, modifier: Modifier) {
     Column(modifier.background(panel)) {
         Text(mode.name, Modifier.padding(10.dp), color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         HorizontalDivider(color = divider)
