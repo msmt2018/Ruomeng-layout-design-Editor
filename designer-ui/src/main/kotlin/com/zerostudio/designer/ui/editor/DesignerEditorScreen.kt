@@ -103,6 +103,21 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var floatingToolsY by rememberSaveable { mutableFloatStateOf(0f) }
     var floatingToolsWidth by rememberSaveable { mutableFloatStateOf(380f) }
     var floatingToolsHeight by rememberSaveable { mutableFloatStateOf(440f) }
+    val resetDesktopWindowLayout = {
+        leftFraction = .22f
+        rightFraction = .27f
+        centerSplitRatio = .78f
+        bottomWindowVisible = true
+        bottomWindowTab = 0
+        bottomWindowHeight = 168f
+        floatingToolsVisible = false
+        floatingToolsTab = 0
+        floatingToolsX = 0f
+        floatingToolsY = 0f
+        floatingToolsWidth = 380f
+        floatingToolsHeight = 440f
+        attributesVisible = true
+    }
     val density = LocalDensity.current.density
     var colorDialog by remember { mutableStateOf(false) }
     var searchDialog by remember { mutableStateOf(false) }
@@ -122,7 +137,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 GlobalToolbar(device, { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }, landscape, { landscape = !landscape; editorState.dispatch(EditorCommand.SetOrientation(landscape)) },
                     night, { night = !night; editorState.dispatch(EditorCommand.SetNightMode(night)) }, view, { view = it }, compact,
                     editorState.canUndo, editorState.canRedo, editorState::undo, editorState::redo, { searchDialog = true }, { validationDialog = true }, attributesVisible, { attributesVisible = !attributesVisible },
-                    floatingToolsVisible, { floatingToolsVisible = !floatingToolsVisible }, bottomWindowVisible, { bottomWindowVisible = !bottomWindowVisible })
+                    floatingToolsVisible, { floatingToolsVisible = !floatingToolsVisible }, bottomWindowVisible, { bottomWindowVisible = !bottomWindowVisible }, resetDesktopWindowLayout)
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
                     { zoom = it.coerceIn(.25f, 2f); editorState.dispatch(EditorCommand.SetZoom(zoom)) }, compact)
                 if (!compact && !medium) DesktopToolWindowBar(
@@ -270,10 +285,15 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 selectedTab = floatingToolsTab, onSelectTab = { floatingToolsTab = it },
                 offsetX = floatingToolsX, offsetY = floatingToolsY,
                 width = floatingToolsWidth, height = floatingToolsHeight,
-                onDrag = { dx, dy -> floatingToolsX += dx; floatingToolsY += dy },
+                onDrag = { dx, dy ->
+                    val minX = (floatingToolsWidth - windowWidth.value + 24f) * density
+                    floatingToolsX = (floatingToolsX + dx).coerceIn(minX, 24f * density)
+                    val maxY = (windowHeight.value - floatingToolsHeight - 108f).coerceAtLeast(0f) * density
+                    floatingToolsY = (floatingToolsY + dy).coerceIn(-108f * density, maxY - 108f * density)
+                },
                 onResize = { dx, dy ->
-                    floatingToolsWidth = (floatingToolsWidth + dx / density).coerceIn(300f, 620f)
-                    floatingToolsHeight = (floatingToolsHeight + dy / density).coerceIn(240f, 720f)
+                    floatingToolsWidth = (floatingToolsWidth + dx / density).coerceIn(300f, (windowWidth.value - 32f).coerceAtLeast(300f))
+                    floatingToolsHeight = (floatingToolsHeight + dy / density).coerceIn(240f, (windowHeight.value - 150f).coerceAtLeast(240f))
                 },
                 onClose = { floatingToolsVisible = false }, root = editorState.state.document.root,
                 selectedId = editorState.state.selectedNodeId, onSelectNode = onSelectNode,
@@ -452,7 +472,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit, onSearch: () -> Unit, onValidate: () -> Unit,
     attributesVisible: Boolean, onToggleAttributes: () -> Unit,
     floatingToolsVisible: Boolean, onOpenFloatingTools: () -> Unit,
-    bottomWindowVisible: Boolean, onToggleBottomWindow: () -> Unit
+    bottomWindowVisible: Boolean, onToggleBottomWindow: () -> Unit,
+    onResetDesktopLayout: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().height(42.dp).background(panel).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         var expanded by remember { mutableStateOf(false) }
@@ -488,6 +509,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 DropdownMenuItem(text = { Text(if (floatingToolsVisible) "Hide Floating Tool Window" else "Open Floating Tool Window…") }, onClick = { menuExpanded = false; onOpenFloatingTools() })
                 DropdownMenuItem(text = { Text(if (bottomWindowVisible) "Hide Bottom Tool Window" else "Show Bottom Tool Window") }, onClick = { menuExpanded = false; onToggleBottomWindow() })
                 DropdownMenuItem(text = { Text(if (attributesVisible) "Hide Attributes Window" else "Show Attributes Window") }, onClick = { menuExpanded = false; onToggleAttributes() })
+                HorizontalDivider()
+                DropdownMenuItem(text = { Text("Reset Desktop Window Layout") }, onClick = { menuExpanded = false; onResetDesktopLayout() })
             }
         }
     }
