@@ -53,12 +53,12 @@ jobs:
           java-version: '25'
 
       - name: Configure Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android API 37.1 platform and build tools
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;36.0.0" "emulator" "platform-tools"
 
       - name: Materialize and verify official Gradle Wrapper JAR
         run: |
