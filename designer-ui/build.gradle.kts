@@ -1,3 +1,11 @@
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
 plugins {
     id("ruomeng.android.compose.library")
 }
@@ -12,21 +20,73 @@ val layoutlibHostArtifacts by configurations.creating {
     exclude(group = "com.google.errorprone", module = "error_prone_annotations")
 }
 
-val sanitizeLayoutlibForAndroidDex by tasks.registering(Zip::class) {
-    val hostLayoutlib = layoutlibHostArtifacts.filter { it.name == "layoutlib-17.0.4.jar" }
-    from({ zipTree(hostLayoutlib.singleFile) }) {
-        // The published fat JAR embeds desktop Error Prone annotations and multi-release
-        // metadata that trigger duplicate-class/D8 failures in an Android APK build.
-        exclude("com/google/errorprone/annotations/**")
-        exclude("META-INF/versions/**")
-        exclude("module-info.class")
+val sanitizedLayoutlibDirectory = layout.buildDirectory.dir("intermediates/layoutlib/sanitized")
+val sanitizeLayoutlibArtifacts by tasks.registering {
+    inputs.files(layoutlibHostArtifacts)
+    outputs.dir(sanitizedLayoutlibDirectory)
+
+    doLast {
+        val outputDirectory = sanitizedLayoutlibDirectory.get().asFile
+        outputDirectory.deleteRecursively()
+        outputDirectory.mkdirs()
+
+        layoutlibHostArtifacts.files
+            .filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }
+            .sortedBy { it.name }
+            .forEachIndexed { index, source ->
+                val target = File(
+                    outputDirectory,
+                    "${source.nameWithoutExtension}-${index}-android.jar"
+                )
+
+                ZipInputStream(BufferedInputStream(FileInputStream(source))).use { input ->
+                    ZipOutputStream(BufferedOutputStream(FileOutputStream(target))).use { output ->
+                        while (true) {
+                            val entry = input.nextEntry ?: break
+                            val name = entry.name
+                            val normalized = name.lowercase()
+                            val desktopOnlyMetadata =
+                                name == "module-info.class" ||
+                                    name.endsWith("/module-info.class") ||
+                                    name.startsWith("META-INF/versions/") ||
+                                    name == "META-INF/MANIFEST.MF" ||
+                                    normalized.endsWith(".sf") ||
+                                    normalized.endsWith(".rsa") ||
+                                    normalized.endsWith(".dsa")
+                            val embeddedErrorProne = name.startsWith(
+                                "com/google/errorprone/annotations/"
+                            )
+
+                            if (entry.isDirectory || desktopOnlyMetadata || embeddedErrorProne) {
+                                continue
+                            }
+
+                            output.putNextEntry(ZipEntry(name))
+                            input.copyTo(output)
+                            output.closeEntry()
+                        }
+                    }
+                }
+            }
     }
-    archiveFileName.set("layoutlib-17.0.4-android.jar")
-    destinationDirectory.set(layout.buildDirectory.dir("intermediates/layoutlib"))
 }
 
+val sanitizedLayoutlibJars = files(
+    provider {
+        fileTree(sanitizedLayoutlibDirectory.get().asFile) {
+            include("*.jar")
+        }
+    }
+).builtBy(sanitizeLayoutlibArtifacts)
+
 dependencies {
+    // Keep all Layoutlib host artifacts in an isolated configuration so every JAR can be
+    // normalized before AGP/D8 sees it. Do not put raw host JARs on the Android classpath.
     layoutlibHostArtifacts(libs.android.tools.layoutlib)
+    layoutlibHostArtifacts(libs.android.tools.layoutlib.api)
+    layoutlibHostArtifacts(libs.android.tools.layoutlib.resources)
+    layoutlibHostArtifacts(libs.android.tools.layoutlib.runtime)
+    layoutlibHostArtifacts(libs.android.tools.sdk.common)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -37,26 +97,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kxml2)
 
-    // The four published Layoutlib artifacts under test.
-    // Keep the host artifact's transitives, but use a dex-cleaned copy of the fat JAR.
-    implementation(layoutlibHostArtifacts.filter { it.name != "layoutlib-17.0.4.jar" })
-    implementation(files(sanitizeLayoutlibForAndroidDex))
-    implementation(libs.android.tools.layoutlib.api) {
-        // layoutlib embeds these annotations; avoid packaging the transitive copy twice.
-        exclude(group = "com.google.errorprone", module = "error_prone_annotations")
-    }
-    implementation(libs.android.tools.layoutlib.resources) {
-        // layoutlib embeds these annotations; avoid packaging the transitive copy twice.
-        exclude(group = "com.google.errorprone", module = "error_prone_annotations")
-    }
-    implementation(libs.android.tools.layoutlib.runtime) {
-        // layoutlib embeds these annotations; avoid packaging the transitive copy twice.
-        exclude(group = "com.google.errorprone", module = "error_prone_annotations")
-    }
-    implementation(libs.android.tools.sdk.common) {
-        // layoutlib embeds these annotations; avoid packaging the transitive copy twice.
-        exclude(group = "com.google.errorprone", module = "error_prone_annotations")
-    }
+    implementation(sanitizedLayoutlibJars)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 
