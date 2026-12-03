@@ -74,7 +74,7 @@ class DesignSurfaceModelTest {
             .updateMarquee(Offset(40f, 120f))
             .completeMarquee(snapshot)
         assertTrue(state.selectedNodeIds.contains("hero"))
-        assertTrue(state.selectedNodeIds.contains("header"))
+        assertTrue(state.selectedNodeIds.contains("hero-title"))
         assertNull(state.marqueeBounds)
     }
 
