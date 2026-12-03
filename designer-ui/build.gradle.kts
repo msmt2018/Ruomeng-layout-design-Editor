@@ -27,7 +27,7 @@ android {
 
     sourceSets {
         getByName("main") {
-            assets.srcDir(deviceArtAssetsDirectory)
+            assets.srcDir(deviceArtAssetsDirectory.get().asFile)
         }
     }
 }
