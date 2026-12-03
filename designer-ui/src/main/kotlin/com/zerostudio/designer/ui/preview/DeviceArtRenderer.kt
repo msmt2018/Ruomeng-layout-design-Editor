@@ -70,7 +70,7 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
 
     /** Returns the actual display rectangle in the composed device-art canvas coordinates. */
     fun displayBounds(device: PreviewDevice): Rect {
-        val root = "device-art-resources/${device.assetDirectory}"
+        val root = device.assetDirectory
         val layoutText = context.assets.open("$root/layout").bufferedReader().use { it.readText() }
         val layout = parseLayout(layoutText, root)
         return Rect(
@@ -82,7 +82,7 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
     }
 
     fun compose(device: PreviewDevice, screen: Bitmap): Bitmap {
-        val root = "device-art-resources/${device.assetDirectory}"
+        val root = device.assetDirectory
         val layoutText = context.assets.open("$root/layout").bufferedReader().use { it.readText() }
         val layout = parseLayout(layoutText, root)
         require(layout.displayWidth == device.widthPx && layout.displayHeight == device.heightPx) {
