@@ -6,6 +6,8 @@ import com.android.ide.common.rendering.api.ILayoutPullParser
 import com.android.ide.common.rendering.api.LayoutlibCallback
 import com.android.ide.common.rendering.api.ResourceReference
 import com.android.ide.common.rendering.api.ResourceValue
+import org.kxml2.io.KXmlParser
+import org.xmlpull.v1.XmlPullParser
 
 /**
  * Callback for the fixed fixture. It intentionally supports framework widgets only;
@@ -40,4 +42,10 @@ internal class MinimalLayoutlibCallback : LayoutlibCallback() {
     ): AdapterBinding? = null
 
     override fun getActionBarCallback(): ActionBarCallback? = null
+
+    override fun createXmlParserForPsiFile(fileName: String): XmlPullParser? = null
+
+    override fun createXmlParserForFile(fileName: String): XmlPullParser? = null
+
+    override fun createXmlParser(): XmlPullParser = KXmlParser()
 }
