@@ -1,33 +1,439 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  Comprehensive framework-View fixture for the Layoutlib canvas/device-art preview.
+  Keep this as real Android layout XML: Layoutlib, not Compose, inflates every widget.
+-->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/preview_scroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFF7F7F7"
-    android:orientation="vertical"
-    android:padding="24dp">
+    android:background="#FFF4F6FA"
+    android:fillViewport="true">
 
-    <TextView
-        android:id="@+id/preview_title"
+    <LinearLayout
+        android:id="@+id/preview_root"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Layoutlib XML Preview"
-        android:textColor="#FF202124"
-        android:textSize="22sp"
-        android:textStyle="bold" />
+        android:orientation="vertical"
+        android:padding="20dp">
 
-    <TextView
-        android:id="@+id/preview_description"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:text="This XML is the fixed input for the Layoutlib rendering test."
-        android:textColor="#FF5F6368"
-        android:textSize="14sp" />
+        <TextView
+            android:id="@+id/preview_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Android View Widget Gallery"
+            android:textColor="#FF17243A"
+            android:textSize="26sp"
+            android:textStyle="bold" />
 
-    <Button
-        android:id="@+id/preview_action"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:text="Test Button" />
-</LinearLayout>
+        <TextView
+            android:id="@+id/preview_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Real XML inflated by Layoutlib · phone · tablet · TV"
+            android:textColor="#FF58677D"
+            android:textSize="13sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="16dp"
+            android:background="#FFD8DFEA" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="1. Text and actions"
+            android:textColor="#FF26364D"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Body text · secondary text · selectable typography"
+            android:textColor="#FF596579"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Large title / Bold / Italic"
+            android:textColor="#FF344A68"
+            android:textSize="20sp"
+            android:textStyle="bold|italic" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <Button
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Button" />
+
+            <ImageButton
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:contentDescription="Gallery action"
+                android:src="@android:drawable/ic_menu_gallery" />
+
+            <ToggleButton
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textOff="Off"
+                android:textOn="On" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="2. Text input"
+            android:textColor="#FF26364D"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/preview_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Name"
+            android:inputType="textPersonName"
+            android:singleLine="true" />
+
+        <EditText
+            android:id="@+id/preview_message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Message / multiline input"
+            android:inputType="textCapSentences|textMultiLine"
+            android:minLines="2" />
+
+        <AutoCompleteTextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Auto-complete input" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="3. Selection controls"
+            android:textColor="#FF26364D"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <CheckBox
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="Checkbox checked" />
+
+        <CheckBox
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Checkbox unchecked" />
+
+        <RadioGroup
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="Option A" />
+
+            <RadioButton
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Option B" />
+        </RadioGroup>
+
+        <Switch
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="Material switch" />
+
+        <Spinner
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="4. Progress and rating"
+            android:textColor="#FF26364D"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <ProgressBar
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100"
+            android:progress="68" />
+
+        <ProgressBar
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal" />
+
+        <SeekBar
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100"
+            android:progress="42" />
+
+        <RatingBar
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:numStars="5"
+            android:rating="3.5"
+            android:stepSize="0.5" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="5. Images and containers"
+            android:textColor="#FF26364D"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="112dp"
+            android:layout_marginTop="8dp"
+            android:background="#FFE1EAF7">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:text="FrameLayout content"
+                android:textColor="#FF28466C"
+                android:textSize="16sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:background="#FF245B9A"
+                android:padding="6dp"
+                android:text="Overlay"
+                android:textColor="#FFFFFFFF"
+                android:textSize="11sp" />
+        </FrameLayout>
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="96dp"
+            android:layout_marginTop="8dp"
+            android:background="#FFE9EDF3"
+            android:contentDescription="Framework gallery image"
+            android:scaleType="center"
+            android:src="@android:drawable/ic_menu_camera" />
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:scrollbars="horizontal">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="140dp"
+                    android:layout_height="64dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="#FFDDE9F8"
+                    android:gravity="center"
+                    android:text="Horizontal item 1"
+                    android:textColor="#FF29496D" />
+
+                <TextView
+                    android:layout_width="140dp"
+                    android:layout_height="64dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="#FFE8E2F5"
+                    android:gravity="center"
+                    android:text="Horizontal item 2"
+                    android:textColor="#FF51406D" />
+
+                <TextView
+                    android:layout_width="140dp"
+                    android:layout_height="64dp"
+                    android:background="#FFE2EEE6"
+                    android:gravity="center"
+                    android:text="Horizontal item 3"
+                    android:textColor="#FF365B45" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <TableLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:stretchColumns="*">
+
+            <TableRow>
+                <TextView
+                    android:padding="8dp"
+                    android:text="Table"
+                    android:textStyle="bold" />
+                <TextView
+                    android:padding="8dp"
+                    android:text="Column A"
+                    android:textStyle="bold" />
+                <TextView
+                    android:padding="8dp"
+                    android:text="Column B"
+                    android:textStyle="bold" />
+            </TableRow>
+
+            <TableRow>
+                <TextView android:padding="8dp" android:text="Row 1" />
+                <TextView android:padding="8dp" android:text="12" />
+                <TextView android:padding="8dp" android:text="24" />
+            </TableRow>
+
+            <TableRow>
+                <TextView android:padding="8dp" android:text="Row 2" />
+                <TextView android:padding="8dp" android:text="36" />
+                <TextView android:padding="8dp" android:text="48" />
+            </TableRow>
+        </TableLayout>
+
+        <GridLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:columnCount="2"
+            android:rowCount="2">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="3dp"
+                android:background="#FFE2EAF5"
+                android:gravity="center"
+                android:text="Grid 1" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="3dp"
+                android:background="#FFE9E3F2"
+                android:gravity="center"
+                android:text="Grid 2" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="3dp"
+                android:background="#FFE3EEE6"
+                android:gravity="center"
+                android:text="Grid 3" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="3dp"
+                android:background="#FFF3E9D9"
+                android:gravity="center"
+                android:text="Grid 4" />
+        </GridLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="6. Date and time widgets"
+            android:textColor="#FF26364D"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <DatePicker
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:calendarViewShown="false"
+            android:datePickerMode="spinner" />
+
+        <TimePicker
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:timePickerMode="spinner" />
+
+        <TextClock
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:format12Hour="h:mm a"
+            android:gravity="center"
+            android:textColor="#FF344A68"
+            android:textSize="24sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="7. Adapter-backed and surface views"
+            android:textColor="#FF26364D"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <ListView
+            android:layout_width="match_parent"
+            android:layout_height="88dp"
+            android:background="#FFE9EDF3"
+            android:divider="#FFD3DCE8"
+            android:dividerHeight="1dp" />
+
+        <GridView
+            android:layout_width="match_parent"
+            android:layout_height="88dp"
+            android:background="#FFE9EDF3"
+            android:columnWidth="72dp"
+            android:numColumns="auto_fit"
+            android:stretchMode="columnWidth" />
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="12dp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#FFD8DFEA" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:text="End of XML View Gallery"
+            android:textColor="#FF64748B"
+            android:textSize="12sp" />
+    </LinearLayout>
+</ScrollView>
