@@ -25,12 +25,20 @@ class DeviceArtRendererTest {
                 device.heightPx,
                 Bitmap.Config.ARGB_8888
             )
+            screen.eraseColor(0xFFFF00FF.toInt())
             val renderer = DeviceArtRenderer(context)
             try {
                 val composed = renderer.compose(device, screen)
                 try {
                     assertEquals("${device.id} canvas width", dimensions.first, composed.width)
                     assertEquals("${device.id} canvas height", dimensions.second, composed.height)
+                    val centerX = (composed.width - device.widthPx) / 2 + device.widthPx / 2
+                    val centerY = (composed.height - device.heightPx) / 2 + device.heightPx / 2
+                    assertEquals(
+                        "${device.id} screen bitmap must occupy the artwork display rectangle",
+                        0xFFFF00FF.toInt(),
+                        composed.getPixel(centerX, centerY)
+                    )
                 } finally {
                     composed.recycle()
                 }
