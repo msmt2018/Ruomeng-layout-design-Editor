@@ -138,6 +138,8 @@ class LayoutlibHostRenderer(
             val image = requireNotNull(session.recyclableImage) {
                 "Layoutlib render succeeded without a recyclable image"
             }
+            val imageWidth = image.width
+            val imageHeight = image.height
             val imageCopy = try {
                 check(image.isValid) { "Layoutlib returned an invalid recyclable image" }
                 requireNotNull(image.getCopy()) { "Layoutlib image copy returned null" }
@@ -159,8 +161,8 @@ class LayoutlibHostRenderer(
             val nodes = flattenViewInfo(session.rootViews.orEmpty(), idResolver)
             return LayoutlibRenderFrame(
                 imagePng = png,
-                widthPx = image.width,
-                heightPx = image.height,
+                widthPx = imageWidth,
+                heightPx = imageHeight,
                 nodes = nodes,
                 resultStatus = result.status.name,
             )
