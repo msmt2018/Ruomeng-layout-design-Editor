@@ -126,7 +126,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kxml2)
 
-    implementation(sanitizedLayoutlibJars)
+    // Layoutlib is a host-JVM renderer (AWT/host natives), not an Android runtime dependency.
+    // Keep it available to compile the integration seam, but do not feed its host bytecode to D8.
+    compileOnly(sanitizedLayoutlibJars)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 
