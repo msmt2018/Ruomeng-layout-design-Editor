@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,12 +74,13 @@ fun LayoutlibPreviewScreen(modifier: Modifier = Modifier) {
     var loading by remember { mutableStateOf(false) }
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var viewCount by remember { mutableStateOf(0) }
+    val currentBitmap by rememberUpdatedState(bitmap)
 
     DisposableEffect(renderer, worker) {
         onDispose {
             worker.close {
                 renderer.close()
-                bitmap?.recycle()
+                currentBitmap?.recycle()
             }
         }
     }
