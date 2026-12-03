@@ -36,16 +36,15 @@ internal class MinimalLayoutlibCallback : LayoutlibCallback() {
     override fun getParser(layoutResource: ResourceValue): ILayoutPullParser? = null
 
     override fun getAdapterBinding(
-        adapterViewRef: ResourceReference,
-        adapterCookie: Any?,
-        viewObject: Any?
+        viewObject: Any,
+        attributes: MutableMap<String, String>
     ): AdapterBinding? = null
 
     override fun getActionBarCallback(): ActionBarCallback? = null
 
-    override fun createXmlParserForPsiFile(fileName: String): XmlPullParser? = null
+    override fun createXmlParserForPsiFile(fileName: String): XmlPullParser = KXmlParser()
 
-    override fun createXmlParserForFile(fileName: String): XmlPullParser? = null
+    override fun createXmlParserForFile(fileName: String): XmlPullParser = KXmlParser()
 
     override fun createXmlParser(): XmlPullParser = KXmlParser()
 }
