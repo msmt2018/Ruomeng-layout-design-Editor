@@ -551,6 +551,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
         }
     }
 }
+}
 
 @Composable private fun DesktopToolWindowBar(
     bottomVisible: Boolean,
