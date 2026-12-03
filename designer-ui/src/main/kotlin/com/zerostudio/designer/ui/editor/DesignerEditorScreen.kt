@@ -27,6 +27,10 @@ import com.zerostudio.designer.ui.editor.state.EditorStateHolder
 import com.zerostudio.designer.ui.editor.model.LayoutNode
 import com.zerostudio.designer.ui.editor.model.LayoutDocument
 import com.zerostudio.designer.ui.editor.model.toDemoXml
+import com.zerostudio.designer.ui.editor.model.nextNodeId
+import com.zerostudio.designer.ui.editor.model.findNodeLocation
+import com.zerostudio.designer.ui.editor.model.findById
+import com.zerostudio.designer.ui.editor.model.copyWithFreshIds
 import com.zerostudio.designer.ui.editor.controls.DesignerCatalogItem
 import com.zerostudio.designer.ui.editor.controls.DesignerControlButton
 import com.zerostudio.designer.ui.editor.controls.DesignerPropertyControl
