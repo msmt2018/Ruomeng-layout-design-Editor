@@ -419,7 +419,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 focused = activeComponentWindow == 0, onFocus = { activeComponentWindow = 0 },
                 onDrag = { dx, dy -> paletteWindowX = (paletteWindowX + dx / density).coerceIn(0f, (windowWidth.value - 100f).coerceAtLeast(0f)); paletteWindowY = (paletteWindowY + dy / density).coerceIn(0f, (windowHeight.value - 80f).coerceAtLeast(0f)) },
                 onResize = { dx, dy -> paletteWindowWidth = (paletteWindowWidth + dx / density).coerceIn(240f, (windowWidth.value - 24f).coerceAtLeast(240f)); paletteWindowHeight = (paletteWindowHeight + dy / density).coerceIn(220f, (windowHeight.value - 100f).coerceAtLeast(220f)) },
-                onMinimize = { paletteWindowMinimized = !paletteWindowMinimized }, onClose = { paletteWindowVisible = false }
+                onMinimize = { activeComponentWindow = 0; paletteWindowMinimized = !paletteWindowMinimized }, onClose = { paletteWindowVisible = false }
             ) { Palette() }
             if (!compact && !medium && treeWindowVisible) DesignerComponentWindow(
                 title = "Component Tree", x = treeWindowX, y = treeWindowY,
@@ -427,7 +427,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 focused = activeComponentWindow == 1, onFocus = { activeComponentWindow = 1 },
                 onDrag = { dx, dy -> treeWindowX = (treeWindowX + dx / density).coerceIn(0f, (windowWidth.value - 100f).coerceAtLeast(0f)); treeWindowY = (treeWindowY + dy / density).coerceIn(0f, (windowHeight.value - 80f).coerceAtLeast(0f)) },
                 onResize = { dx, dy -> treeWindowWidth = (treeWindowWidth + dx / density).coerceIn(250f, (windowWidth.value - 24f).coerceAtLeast(250f)); treeWindowHeight = (treeWindowHeight + dy / density).coerceIn(220f, (windowHeight.value - 100f).coerceAtLeast(220f)) },
-                onMinimize = { treeWindowMinimized = !treeWindowMinimized }, onClose = { treeWindowVisible = false }
+                onMinimize = { activeComponentWindow = 1; treeWindowMinimized = !treeWindowMinimized }, onClose = { treeWindowVisible = false }
             ) { Tree(editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode) }
             if (!compact && !medium && inspectorWindowVisible) DesignerComponentWindow(
                 title = "Attributes Inspector", x = inspectorWindowX, y = inspectorWindowY,
@@ -435,7 +435,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 focused = activeComponentWindow == 2, onFocus = { activeComponentWindow = 2 },
                 onDrag = { dx, dy -> inspectorWindowX = (inspectorWindowX + dx / density).coerceIn(0f, (windowWidth.value - 100f).coerceAtLeast(0f)); inspectorWindowY = (inspectorWindowY + dy / density).coerceIn(0f, (windowHeight.value - 80f).coerceAtLeast(0f)) },
                 onResize = { dx, dy -> inspectorWindowWidth = (inspectorWindowWidth + dx / density).coerceIn(260f, (windowWidth.value - 24f).coerceAtLeast(260f)); inspectorWindowHeight = (inspectorWindowHeight + dy / density).coerceIn(240f, (windowHeight.value - 100f).coerceAtLeast(240f)) },
-                onMinimize = { inspectorWindowMinimized = !inspectorWindowMinimized }, onClose = { inspectorWindowVisible = false }
+                onMinimize = { activeComponentWindow = 2; inspectorWindowMinimized = !inspectorWindowMinimized }, onClose = { inspectorWindowVisible = false }
             ) { Inspector(editorState.state.selectedNode, editorState.state.document.root, onAttributeChange, { colorDialog = true }, Modifier.fillMaxSize()) }
             if (!compact && !medium && deviceMatrixWindowVisible) DesignerComponentWindow(
                 title = "Device Matrix", x = deviceMatrixWindowX, y = deviceMatrixWindowY,
@@ -450,7 +450,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                     deviceMatrixWindowWidth = (deviceMatrixWindowWidth + dx / density).coerceIn(260f, (windowWidth.value - 24f).coerceAtLeast(260f))
                     deviceMatrixWindowHeight = (deviceMatrixWindowHeight + dy / density).coerceIn(240f, (windowHeight.value - 100f).coerceAtLeast(240f))
                 },
-                onMinimize = { deviceMatrixWindowMinimized = !deviceMatrixWindowMinimized },
+                onMinimize = { activeComponentWindow = 3; deviceMatrixWindowMinimized = !deviceMatrixWindowMinimized },
                 onClose = { deviceMatrixWindowVisible = false }
             ) {
                 DeviceMatrix(device) { selectedDevice ->
