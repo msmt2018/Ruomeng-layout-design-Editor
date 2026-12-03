@@ -29,6 +29,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -45,9 +47,7 @@ private data class DeviceArtProfile(
     val smallestWidthDp: Int,
     val backAsset: String,
     val overlayAsset: String?,
-    val overlayIsMask: Boolean
-) {
-}
+)
 
 private val deviceProfiles = listOf(
     // Coordinates and artwork filenames are copied from the official device-art layout descriptors.
@@ -58,7 +58,6 @@ private val deviceProfiles = listOf(
         densityDpi = 320, screenWidthDp = 1280, screenHeightDp = 800, smallestWidthDp = 800,
         backAsset = "device-art-resources/pixel_tablet/back.webp",
         overlayAsset = "device-art-resources/pixel_tablet/mask.webp",
-        overlayIsMask = true
     ),
     DeviceArtProfile(
         id = "pixel_9_pro_fold",
@@ -76,7 +75,6 @@ private val deviceProfiles = listOf(
         densityDpi = 320, screenWidthDp = 1920, screenHeightDp = 1080, smallestWidthDp = 1080,
         backAsset = "device-art-resources/tv_4k/back.png",
         overlayAsset = "device-art-resources/tv_4k/fore.png",
-        overlayIsMask = false
     )
 )
 
@@ -94,11 +92,11 @@ private data class DeviceArtGeometry(
 /** Reads the official artwork layout descriptor rather than duplicating its coordinates. */
 private fun loadDeviceArtGeometry(context: Context, assetPath: String): DeviceArtGeometry {
     val source = context.assets.open(assetPath).bufferedReader().use { it.readText() }
-    val outer = Regex("""layouts\\s*\\{\\s*landscape\\s*\\{\\s*width\\s+(\\d+)\\s+height\\s+(\\d+)""")
+    val outer = Regex("""layouts\s*\{\s*landscape\s*\{\s*width\s+(\d+)\s+height\s+(\d+)""")
         .find(source)?.groupValues ?: error("Missing outer layout size in $assetPath")
-    val display = Regex("""parts\\s*\\{\\s*device\\s*\\{\\s*display\\s*\\{\\s*width\\s+(\\d+)\\s+height\\s+(\\d+)\\s+x\\s+(\\d+)\\s+y\\s+(\\d+)""")
+    val display = Regex("""parts\s*\{\s*device\s*\{\s*display\s*\{\s*width\s+(\d+)\s+height\s+(\d+)\s+x\s+(\d+)\s+y\s+(\d+)""")
         .find(source)?.groupValues ?: error("Missing display rectangle in $assetPath")
-    val devicePosition = Regex("""part\\d+\\s*\\{\\s*name\\s+device\\s+x\\s+(\\d+)\\s+y\\s+(\\d+)""")
+    val devicePosition = Regex("""part\d+\s*\{\s*name\s+device\s+x\s+(\d+)\s+y\s+(\d+)""")
         .find(source)?.groupValues ?: error("Missing device artwork offset in $assetPath")
     return DeviceArtGeometry(
         outerWidth = outer[1].toInt(),
@@ -185,10 +183,13 @@ fun LayoutlibDesignSurfaceDemo(modifier: Modifier = Modifier) {
                         contentScale = ContentScale.FillBounds,
                         modifier = Modifier.fillMaxSize()
                     )
+                    val targetDensityScale = profile.densityDpi / 160f
+                    val viewWidthDp = (profile.screenWidthDp * targetDensityScale / density.density).dp
+                    val viewHeightDp = (profile.screenHeightDp * targetDensityScale / density.density).dp
                     key(profile.id) {
                         AndroidView(
                             factory = {
-                                FrameLayout(it).apply {
+                                FrameLayout(targetContext).apply {
                                     clipChildren = true
                                     clipToPadding = true
                                     LayoutInflater.from(targetContext)
@@ -197,7 +198,12 @@ fun LayoutlibDesignSurfaceDemo(modifier: Modifier = Modifier) {
                             },
                             modifier = Modifier
                                 .offset(x = screenLeft, y = screenTop)
-                                .size(width = screenWidth, height = screenHeight),
+                                .size(width = viewWidthDp, height = viewHeightDp)
+                                .graphicsLayer {
+                                    transformOrigin = TransformOrigin(0f, 0f)
+                                    scaleX = screenWidth / viewWidthDp
+                                    scaleY = screenHeight / viewHeightDp
+                                },
                             update = { view ->
                                 view.requestLayout()
                                 view.invalidate()
