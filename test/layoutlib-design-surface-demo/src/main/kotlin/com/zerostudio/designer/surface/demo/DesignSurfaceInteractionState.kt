@@ -16,6 +16,7 @@ data class DesignSurfaceInteractionState(
     val selectedNodeIds: Set<String> = emptySet(),
     val hoveredNodeId: String? = null,
     val marqueeBounds: Rect? = null,
+    val marqueeOrigin: Offset? = null,
 ) {
     fun select(nodeId: String?, additive: Boolean = false): DesignSurfaceInteractionState {
         if (nodeId == null) {
@@ -28,17 +29,17 @@ data class DesignSurfaceInteractionState(
         } else {
             selectedNodeIds + nodeId
         }
-        return copy(selectedNodeIds = next, marqueeBounds = null)
+        return copy(selectedNodeIds = next, marqueeBounds = null, marqueeOrigin = null)
     }
 
     fun hover(nodeId: String?): DesignSurfaceInteractionState =
         if (hoveredNodeId == nodeId) this else copy(hoveredNodeId = nodeId)
 
     fun beginMarquee(origin: Offset): DesignSurfaceInteractionState =
-        copy(marqueeBounds = Rect(origin, origin))
+        copy(marqueeBounds = Rect(origin, origin), marqueeOrigin = origin)
 
     fun updateMarquee(current: Offset): DesignSurfaceInteractionState {
-        val start = marqueeBounds?.topLeft ?: return this
+        val start = marqueeOrigin ?: return this
         return copy(
             marqueeBounds = Rect(
                 left = min(start.x, current.x),
@@ -67,9 +68,10 @@ data class DesignSurfaceInteractionState(
         return copy(
             selectedNodeIds = if (additive) selectedNodeIds + matches else matches,
             marqueeBounds = null,
+            marqueeOrigin = null,
         )
     }
 
     fun clearSelection(): DesignSurfaceInteractionState =
-        copy(selectedNodeIds = emptySet(), marqueeBounds = null)
+        copy(selectedNodeIds = emptySet(), marqueeBounds = null, marqueeOrigin = null)
 }
