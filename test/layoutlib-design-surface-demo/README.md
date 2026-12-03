@@ -1,24 +1,32 @@
 # Layoutlib Design Surface Demo
 
-An isolated Android Gradle library demonstrating the Compose-side design surface contract for the Layout Editor. It lives under `test/` intentionally and is not wired into the production app.
+An isolated Android Gradle Compose library for iterating on the Layout Editor design surface. It is included in the root build under `:test/` and is not wired into the production app.
 
-## Scope
+## Current capabilities
 
-- A phone-shaped preview viewport with a simple synthetic scene.
-- Tap-to-select scene nodes, selected-node bounds, and a compact inspector readout.
-- Zoom controls and draggable viewport panning.
-- Scene geometry is kept separate from source document structure.
-- Uses Compose Canvas only; does not depend on IntelliJ Platform, PSI, Swing, AWT, or a real Layoutlib render session.
+- Phone-sized viewport with fit-to-view, zoom controls, and pointer panning.
+- Tap-to-select nodes with z-index-aware hit testing and selected bounds.
+- Immutable `DesignSurfaceSnapshot` and `DesignSurfaceNode` inputs.
+- Optional `ImageBitmap` frame supplied by a renderer adapter; geometry placeholders are drawn when no frame is available.
+- Coordinate conversion between surface space and renderer pixel space.
+- Compact inspector readout with selected-node properties.
+- Unit tests for hit testing, stable node lookup, transform round trips, and invalid duplicate IDs.
 
-This is a UI/interaction demo, not an Android XML renderer. The synthetic scene is placeholder geometry and should later be replaced with immutable render snapshots from an asynchronous Layoutlib adapter.
+## Renderer boundary
 
-## Module
+`LayoutlibDesignSurfaceDemo` does not own XML parsing or invoke Layoutlib. A renderer adapter should publish a snapshot containing:
 
-The module is included as `:test:layoutlib-design-surface-demo` in the root Gradle settings. Build it with:
+1. Rendered frame as an `ImageBitmap` (optional during layout/preview failures).
+2. Scene dimensions in renderer pixels.
+3. Stable node IDs, parent IDs, z-order, bounds, and inspectable properties.
+
+This keeps the Compose surface independent from Layoutlib execution, PSI, Swing, and AWT. The current preview scene remains synthetic; it is not evidence of Android XML rendering.
+
+## Build and test
 
 ```shell
-./gradlew :test:layoutlib-design-surface-demo:assembleDebug
 ./gradlew :test:layoutlib-design-surface-demo:testDebugUnitTest
+./gradlew :test:layoutlib-design-surface-demo:assembleDebug
 ```
 
-The host app may opt into the demo by adding a dependency on this module and displaying `LayoutlibDesignSurfaceDemo()`; it is intentionally not added to the app by default.
+The module is also included in the Android CI workflow. The production app does not depend on it.
