@@ -1,142 +1,209 @@
 package com.zerostudio.designer.ui
 
-import android.util.Xml
-import androidx.compose.foundation.background
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.BitmapFactory
+import android.view.LayoutInflater
+import android.widget.FrameLayout
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
-import org.xmlpull.v1.XmlPullParser
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.times
+import android.content.pm.ActivityInfo
 
-private const val DEMO_LAYOUT_ASSET = "layoutlib-demo/activity_designer.xml"
+private data class DeviceArtProfile(
+    val id: String,
+    val label: String,
+    val directory: String,
+    val outerWidth: Int,
+    val outerHeight: Int,
+    val screenX: Int,
+    val screenY: Int,
+    val screenWidth: Int,
+    val screenHeight: Int,
+    val densityDpi: Int,
+    val screenWidthDp: Int,
+    val screenHeightDp: Int,
+    val smallestWidthDp: Int,
+    val backAsset: String,
+    val overlayAsset: String?,
+    val overlayIsMask: Boolean
+) {
+    val aspectRatio: Float get() = outerWidth.toFloat() / outerHeight
+}
 
-/** Android-process compatibility probe for the published Layoutlib artifacts. */
+private val deviceProfiles = listOf(
+    // Coordinates and artwork filenames are copied from the official device-art layout descriptors.
+    DeviceArtProfile(
+        id = "pixel_tablet",
+        label = "Pixel Tablet",
+        directory = "pixel_tablet",
+        outerWidth = 2798, outerHeight = 1837,
+        screenX = 119, screenY = 117, screenWidth = 2560, screenHeight = 1600,
+        densityDpi = 320, screenWidthDp = 1280, screenHeightDp = 800, smallestWidthDp = 800,
+        backAsset = "device-art-resources/pixel_tablet/back.webp",
+        overlayAsset = "device-art-resources/pixel_tablet/mask.webp",
+        overlayIsMask = true
+    ),
+    DeviceArtProfile(
+        id = "pixel_9_pro_fold",
+        label = "Pixel 9 Pro Fold · unfolded",
+        directory = "pixel_9_pro_fold/default",
+        outerWidth = 2204, outerHeight = 2274,
+        screenX = 62, screenY = 62, screenWidth = 2076, screenHeight = 2152,
+        densityDpi = 320, screenWidthDp = 1038, screenHeightDp = 1076, smallestWidthDp = 1038,
+        backAsset = "device-art-resources/pixel_9_pro_fold/default/back.webp",
+        overlayAsset = "device-art-resources/pixel_9_pro_fold/default/mask.webp",
+        overlayIsMask = true
+    ),
+    DeviceArtProfile(
+        id = "tv_4k",
+        label = "Android TV · 4K",
+        directory = "tv_4k",
+        outerWidth = 3912, outerHeight = 2356,
+        screenX = 39, screenY = 33, screenWidth = 3840, screenHeight = 2160,
+        densityDpi = 320, screenWidthDp = 1920, screenHeightDp = 1080, smallestWidthDp = 1080,
+        backAsset = "device-art-resources/tv_4k/back.png",
+        overlayAsset = "device-art-resources/tv_4k/fore.png",
+        overlayIsMask = false
+    )
+)
+
+private fun loadDeviceArt(context: Context, assetPath: String) =
+    context.assets.open(assetPath).use { BitmapFactory.decodeStream(it).asImageBitmap() }
+
+/**
+ * Real Android View inflation of the source layout resource, composited into
+ * the official Android Studio device-art coordinates. No Compose widget tree
+ * is generated from the XML and no preview placeholder is drawn.
+ */
 @Composable
 fun LayoutlibDesignSurfaceDemo(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var xmlStatus by remember { mutableStateOf("Checking XML…") }
-    var bridgeAvailable by remember { mutableStateOf(false) }
-    var awtAvailable by remember { mutableStateOf(false) }
-    var runtimeStatus by remember { mutableStateOf("Checking Layoutlib runtime…") }
-
-    LaunchedEffect(context) {
-        runCatching {
-            context.assets.open(DEMO_LAYOUT_ASSET).buffered().use { input ->
-                val parser = Xml.newPullParser()
-                parser.setInput(input, "UTF-8")
-                var count = 0
-                while (parser.next() != XmlPullParser.END_DOCUMENT) {
-                    if (parser.eventType == XmlPullParser.START_TAG) count++
+    val density = LocalDensity.current
+    var selectedDeviceId = remember { androidx.compose.runtime.mutableStateOf(deviceProfiles.first().id) }
+    val profile = deviceProfiles.first { it.id == selectedDeviceId.value }
+    val targetContext = remember(profile.id, context) {
+        context.createConfigurationContext(
+            Configuration(context.resources.configuration).apply {
+                densityDpi = profile.densityDpi
+                screenWidthDp = profile.screenWidthDp
+                screenHeightDp = profile.screenHeightDp
+                smallestScreenWidthDp = profile.smallestWidthDp
+                orientation = if (profile.screenWidthDp >= profile.screenHeightDp) {
+                    Configuration.ORIENTATION_LANDSCAPE
+                } else {
+                    Configuration.ORIENTATION_PORTRAIT
                 }
-                count
             }
-        }.onSuccess {
-            xmlStatus = "Parsed successfully · $it elements"
-        }.onFailure {
-            xmlStatus = "XML parse failed · ${it.javaClass.simpleName}: ${it.message}"
-        }
-
-        bridgeAvailable = runCatching {
-            Class.forName("com.android.layoutlib.bridge.Bridge")
-        }.isSuccess
-        awtAvailable = runCatching {
-            Class.forName("java.awt.image.BufferedImage")
-        }.isSuccess
-        runtimeStatus = when {
-            !bridgeAvailable -> "Layoutlib Bridge class is not loadable"
-            !awtAvailable -> "Desktop AWT is unavailable in this Android runtime"
-            else -> "Bridge and AWT classes are present; render-session integration remains unverified"
-        }
+        )
+    }
+    val backImage = remember(profile.backAsset, context) { loadDeviceArt(context, profile.backAsset) }
+    val overlayImage = remember(profile.overlayAsset, context, profile.id) {
+        profile.overlayAsset?.let { loadDeviceArt(context, it) }
     }
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier.fillMaxSize().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Layoutlib · Design Surface", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("Android runtime compatibility experiment", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Runtime probe", style = MaterialTheme.typography.titleMedium)
-                    ProbeRow("Sample XML", xmlStatus)
-                    ProbeRow("Layoutlib Bridge", if (bridgeAvailable) "Available" else "Not loadable")
-                    ProbeRow("java.awt BufferedImage", if (awtAvailable) "Available" else "Unavailable")
-                    Text(runtimeStatus, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            Text("Design Surface · Android XML runtime", style = MaterialTheme.typography.titleLarge)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                deviceProfiles.forEach { device ->
+                    FilterChip(
+                        selected = selectedDeviceId.value == device.id,
+                        onClick = { selectedDeviceId.value = device.id },
+                        label = { Text(device.label) }
+                    )
                 }
             }
-            Text("Design Surface", style = MaterialTheme.typography.titleLarge)
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFE8ECF4))
+            Text(
+                "${profile.label} · ${profile.screenWidthDp} × ${profile.screenHeightDp} dp · ${profile.densityDpi} dpi",
+                style = MaterialTheme.typography.labelMedium
+            )
+            Box(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentAlignment = androidx.compose.ui.Alignment.Center
             ) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Preview · 360 × 800 dp", color = Color(0xFF27364B), fontWeight = FontWeight.SemiBold)
-                        Text("Compose fallback", color = Color(0xFF53647B), style = MaterialTheme.typography.labelSmall)
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxWidth().aspectRatio(profile.aspectRatio)
+                ) {
+                    val screenLeft = maxWidth * (profile.screenX.toFloat() / profile.outerWidth)
+                    val screenTop = maxHeight * (profile.screenY.toFloat() / profile.outerHeight)
+                    val screenWidth = maxWidth * (profile.screenWidth.toFloat() / profile.outerWidth)
+                    val screenHeight = maxHeight * (profile.screenHeight.toFloat() / profile.outerHeight)
+
+                    Image(
+                        bitmap = backImage,
+                        contentDescription = "${profile.label} device artwork",
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    key(profile.id) {
+                        AndroidView(
+                            factory = {
+                                FrameLayout(it).apply {
+                                    clipChildren = true
+                                    clipToPadding = true
+                                    LayoutInflater.from(targetContext)
+                                        .inflate(R.layout.activity_designer, this, true)
+                                }
+                            },
+                            modifier = Modifier
+                                .offset(x = screenLeft, y = screenTop)
+                                .size(width = screenWidth, height = screenHeight),
+                            update = { view ->
+                                view.requestLayout()
+                                view.invalidate()
+                            }
+                        )
                     }
-                    Column(
-                        Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp)).padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text("Welcome back", color = Color(0xFF182333), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text("A sample Android layout", color = Color(0xFF657184))
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE4E8EF)))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(Modifier.size(44.dp).background(Color(0xFFDCE8FF), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                                Text("R", color = Color(0xFF2457A7), fontWeight = FontWeight.Bold)
-                            }
-                            Column {
-                                Text("Ruomeng Designer", color = Color(0xFF182333), fontWeight = FontWeight.SemiBold)
-                                Text("Layoutlib integration test", color = Color(0xFF657184), style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        Button(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text("Continue") }
+                    overlayImage?.let { overlay ->
+                        Image(
+                            bitmap = overlay,
+                            contentDescription = "${profile.label} screen mask or foreground",
+                            contentScale = ContentScale.FillBounds,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
             }
             Text(
-                "This canvas is Compose UI, not an XML render. XML parsing verifies syntax only. " +
-                    "A true Layoutlib result also requires a compatible Bridge, render session, resource resolver and platform runtime.",
+                "Rendered by Android LayoutInflater from res/layout/activity_designer.xml. " +
+                    "The selected profile changes the Android Configuration and uses the device-art screen rectangle.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(8.dp))
         }
-    }
-}
-
-@Composable
-private fun ProbeRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
