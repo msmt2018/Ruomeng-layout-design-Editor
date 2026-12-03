@@ -78,8 +78,9 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
         require(screen.width > 0 && screen.height > 0) { "Layoutlib 返回的屏幕位图尺寸无效" }
 
         val output = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(output)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        try {
+            val canvas = Canvas(output)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
         val background = bitmap(layout.background)
         canvas.drawBitmap(background, layout.artworkX.toFloat(), layout.artworkY.toFloat(), paint)
@@ -120,7 +121,11 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
             canvas.drawBitmap(bitmap(foreground), layout.artworkX.toFloat(), layout.artworkY.toFloat(), paint)
         }
 
-        return output
+            return output
+        } catch (failure: Throwable) {
+            output.recycle()
+            throw failure
+        }
     }
 
     private fun parseLayout(text: String, root: String): ArtLayout {
