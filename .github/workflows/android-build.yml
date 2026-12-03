@@ -30,6 +30,7 @@ jobs:
           sparse-checkout: |
             app
             designer-ui
+            designer/artwork/resources
             build-logic
             core/androidfw
             core/syntax-i18n
@@ -75,6 +76,7 @@ jobs:
           ./gradlew --version
           ./gradlew --no-daemon --max-workers=2 --configure-on-demand \
             :designer-ui:testDebugUnitTest \
+            :designer-ui:assembleDebugAndroidTest \
             :app:assembleRelease \
             --stacktrace
 
