@@ -12,6 +12,18 @@ plugins {
 
 android {
     namespace = "com.zerostudio.designer.ui"
+
+    sourceSets {
+        getByName("main") {
+            assets.srcDir("../designer/artwork/resources/device-art-resources")
+            assets.include(
+                "layout-preview/**",
+                "pixel_9_pro_fold/**",
+                "pixel_tablet/**",
+                "tv_4k/**"
+            )
+        }
+    }
 }
 
 val layoutlibHostArtifacts by configurations.creating {
