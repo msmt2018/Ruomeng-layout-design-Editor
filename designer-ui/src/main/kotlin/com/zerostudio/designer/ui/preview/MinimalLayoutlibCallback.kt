@@ -12,15 +12,24 @@ import com.android.ide.common.rendering.api.ResourceValue
  * project custom views and adapter data are not part of this canvas smoke test.
  */
 internal class MinimalLayoutlibCallback : LayoutlibCallback() {
+    private val idsByReference = LinkedHashMap<ResourceReference, Int>()
+    private val referencesById = HashMap<Int, ResourceReference>()
+    private var nextId = 1
+
     override fun loadView(
         name: String,
         constructorSignature: Array<Class<*>>,
         constructorArgs: Array<out Any?>?
     ): Any? = null
 
-    override fun resolveResourceId(id: Int): ResourceReference? = null
+    override fun resolveResourceId(id: Int): ResourceReference? = referencesById[id]
 
-    override fun getOrGenerateResourceId(resource: ResourceReference): Int = 0
+    override fun getOrGenerateResourceId(resource: ResourceReference): Int =
+        idsByReference.getOrPut(resource) {
+            val id = nextId++
+            referencesById[id] = resource
+            id
+        }
 
     override fun getParser(layoutResource: ResourceValue): ILayoutPullParser? = null
 
