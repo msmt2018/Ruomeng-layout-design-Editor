@@ -111,6 +111,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var treeWindowVisible by rememberSaveable { mutableStateOf(false) }
     var inspectorWindowVisible by rememberSaveable { mutableStateOf(false) }
     var deviceMatrixWindowVisible by rememberSaveable { mutableStateOf(false) }
+    var previewConfigWindowVisible by rememberSaveable { mutableStateOf(false) }
     var activeComponentWindow by rememberSaveable { mutableIntStateOf(2) }
     var paletteWindowX by rememberSaveable { mutableFloatStateOf(32f) }
     var paletteWindowY by rememberSaveable { mutableFloatStateOf(92f) }
@@ -128,6 +129,11 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var treeWindowMinimized by rememberSaveable { mutableStateOf(false) }
     var inspectorWindowMinimized by rememberSaveable { mutableStateOf(false) }
     var deviceMatrixWindowMinimized by rememberSaveable { mutableStateOf(false) }
+    var previewConfigWindowMinimized by rememberSaveable { mutableStateOf(false) }
+    var previewConfigWindowX by rememberSaveable { mutableFloatStateOf(700f) }
+    var previewConfigWindowY by rememberSaveable { mutableFloatStateOf(270f) }
+    var previewConfigWindowWidth by rememberSaveable { mutableFloatStateOf(310f) }
+    var previewConfigWindowHeight by rememberSaveable { mutableFloatStateOf(260f) }
     var deviceMatrixWindowX by rememberSaveable { mutableFloatStateOf(420f) }
     var deviceMatrixWindowY by rememberSaveable { mutableFloatStateOf(220f) }
     var deviceMatrixWindowWidth by rememberSaveable { mutableFloatStateOf(340f) }
@@ -171,6 +177,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
         treeWindowVisible = false
         inspectorWindowVisible = false
         deviceMatrixWindowVisible = false
+        previewConfigWindowVisible = false
         activeComponentWindow = 2
         paletteWindowX = 32f; paletteWindowY = 92f
         treeWindowX = 280f; treeWindowY = 128f
@@ -182,6 +189,9 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
         deviceMatrixWindowMinimized = false
         deviceMatrixWindowX = 420f; deviceMatrixWindowY = 220f
         deviceMatrixWindowWidth = 340f; deviceMatrixWindowHeight = 480f
+        previewConfigWindowMinimized = false
+        previewConfigWindowX = 700f; previewConfigWindowY = 270f
+        previewConfigWindowWidth = 310f; previewConfigWindowHeight = 260f
         attributesVisible = true
     }
     val density = LocalDensity.current.density
@@ -208,7 +218,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                     { paletteWindowVisible = true; activeComponentWindow = 0 },
                     { treeWindowVisible = true; activeComponentWindow = 1 },
                     { inspectorWindowVisible = true; activeComponentWindow = 2 },
-                    { deviceMatrixWindowVisible = true; activeComponentWindow = 3 })
+                    { deviceMatrixWindowVisible = true; activeComponentWindow = 3 },
+                    { previewConfigWindowVisible = true; activeComponentWindow = 4 })
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
                     { zoom = it.coerceIn(.25f, 2f); editorState.dispatch(EditorCommand.SetZoom(zoom)) }, compact)
                 if (!compact && !medium) DesktopToolWindowBar(
@@ -328,27 +339,19 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                                                 editorState.dispatch(EditorCommand.SetDevice(selectedDevice))
                                             }
                                         } else {
-                                            Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                Text("Preview Configuration", color = fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                                    Text("Orientation", color = muted, fontSize = 11.sp)
-                                                    Text(if (landscape) "Landscape" else "Portrait", Modifier.clickable {
-                                                        landscape = !landscape
-                                                        editorState.dispatch(EditorCommand.SetOrientation(landscape))
-                                                    }.padding(6.dp), color = accent, fontSize = 11.sp)
+                                            PreviewConfigurationPanel(
+                                                landscape = landscape,
+                                                night = night,
+                                                zoom = zoom,
+                                                onOrientation = {
+                                                    landscape = !landscape
+                                                    editorState.dispatch(EditorCommand.SetOrientation(landscape))
+                                                },
+                                                onTheme = {
+                                                    night = !night
+                                                    editorState.dispatch(EditorCommand.SetNightMode(night))
                                                 }
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                                    Text("Theme", color = muted, fontSize = 11.sp)
-                                                    Text(if (night) "Dark" else "Light", Modifier.clickable {
-                                                        night = !night
-                                                        editorState.dispatch(EditorCommand.SetNightMode(night))
-                                                    }.padding(6.dp), color = accent, fontSize = 11.sp)
-                                                }
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                                    Text("Zoom", color = muted, fontSize = 11.sp)
-                                                    Text("${(zoom * 100).toInt()}%", color = fg, fontSize = 11.sp)
-                                                }
-                                            }
+                                            )
                                         }
                                     }
                                 },
@@ -457,6 +460,34 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                     device = selectedDevice
                     editorState.dispatch(EditorCommand.SetDevice(selectedDevice))
                 }
+            }
+            if (!compact && !medium && previewConfigWindowVisible) DesignerComponentWindow(
+                title = "Preview Configuration", x = previewConfigWindowX, y = previewConfigWindowY,
+                width = previewConfigWindowWidth, height = previewConfigWindowHeight,
+                minimized = previewConfigWindowMinimized,
+                focused = activeComponentWindow == 4, onFocus = { activeComponentWindow = 4 },
+                onDrag = { dx, dy ->
+                    previewConfigWindowX = (previewConfigWindowX + dx / density).coerceIn(0f, (windowWidth.value - 100f).coerceAtLeast(0f))
+                    previewConfigWindowY = (previewConfigWindowY + dy / density).coerceIn(0f, (windowHeight.value - 80f).coerceAtLeast(0f))
+                },
+                onResize = { dx, dy ->
+                    previewConfigWindowWidth = (previewConfigWindowWidth + dx / density).coerceIn(240f, (windowWidth.value - 24f).coerceAtLeast(240f))
+                    previewConfigWindowHeight = (previewConfigWindowHeight + dy / density).coerceIn(190f, (windowHeight.value - 100f).coerceAtLeast(190f))
+                },
+                onMinimize = { activeComponentWindow = 4; previewConfigWindowMinimized = !previewConfigWindowMinimized },
+                onClose = { previewConfigWindowVisible = false }
+            ) {
+                PreviewConfigurationPanel(
+                    landscape = landscape, night = night, zoom = zoom,
+                    onOrientation = {
+                        landscape = !landscape
+                        editorState.dispatch(EditorCommand.SetOrientation(landscape))
+                    },
+                    onTheme = {
+                        night = !night
+                        editorState.dispatch(EditorCommand.SetNightMode(night))
+                    }
+                )
             }
             if (colorDialog) ColorPickerDialog(
                 onDismiss = { colorDialog = false },
@@ -623,7 +654,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     onResetDesktopLayout: () -> Unit,
     onDesignWorkspace: () -> Unit, onFocusWorkspace: () -> Unit, onDebugWorkspace: () -> Unit,
     onOpenPaletteWindow: () -> Unit, onOpenTreeWindow: () -> Unit,
-    onOpenInspectorWindow: () -> Unit, onOpenDeviceMatrixWindow: () -> Unit
+    onOpenInspectorWindow: () -> Unit, onOpenDeviceMatrixWindow: () -> Unit,
+    onOpenPreviewConfigWindow: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().height(42.dp).background(panel).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         var expanded by remember { mutableStateOf(false) }
@@ -662,6 +694,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 DropdownMenuItem(text = { Text("Open Component Tree Window") }, onClick = { menuExpanded = false; onOpenTreeWindow() })
                 DropdownMenuItem(text = { Text("Open Attributes Inspector Window") }, onClick = { menuExpanded = false; onOpenInspectorWindow() })
                 DropdownMenuItem(text = { Text("Open Device Matrix Window") }, onClick = { menuExpanded = false; onOpenDeviceMatrixWindow() })
+                DropdownMenuItem(text = { Text("Open Preview Configuration Window") }, onClick = { menuExpanded = false; onOpenPreviewConfigWindow() })
                 DropdownMenuItem(text = { Text(if (bottomWindowVisible) "Hide Bottom Tool Window" else "Show Bottom Tool Window") }, onClick = { menuExpanded = false; onToggleBottomWindow() })
                 DropdownMenuItem(text = { Text(if (attributesVisible) "Hide Attributes Window" else "Show Attributes Window") }, onClick = { menuExpanded = false; onToggleAttributes() })
                 HorizontalDivider()
@@ -1368,6 +1401,34 @@ private fun flip(set: Set<String>, key: String) = if (key in set) set - key else
             }
         }
         Text("XML SOURCE · DEMO ADAPTER", color = muted, fontSize = 8.sp, modifier = Modifier.padding(top = 12.dp))
+    }
+}
+
+@Composable
+private fun PreviewConfigurationPanel(
+    landscape: Boolean,
+    night: Boolean,
+    zoom: Float,
+    onOrientation: () -> Unit,
+    onTheme: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("Preview Configuration", color = fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Orientation", color = muted, fontSize = 11.sp)
+            Text(if (landscape) "Landscape" else "Portrait", Modifier.clickable(onClick = onOrientation).padding(6.dp), color = accent, fontSize = 11.sp)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Theme", color = muted, fontSize = 11.sp)
+            Text(if (night) "Dark" else "Light", Modifier.clickable(onClick = onTheme).padding(6.dp), color = accent, fontSize = 11.sp)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Zoom", color = muted, fontSize = 11.sp)
+            Text("${(zoom * 100).toInt()}%", color = fg, fontSize = 11.sp)
+        }
     }
 }
 
