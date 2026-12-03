@@ -19,6 +19,7 @@ dependencies {
     implementation(libs.android.tools.layoutlib.api)
     implementation(libs.android.tools.layoutlib.resources)
     implementation(libs.android.tools.layoutlib.runtime)
+    implementation(libs.android.tools.sdk.common)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 
