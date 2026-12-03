@@ -95,44 +95,52 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
             val canvas = Canvas(output)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
-        val background = bitmap(layout.background)
-        canvas.drawBitmap(background, layout.artworkX.toFloat(), layout.artworkY.toFloat(), paint)
+            val background = bitmap(layout.background)
+            canvas.drawBitmap(background, layout.artworkX.toFloat(), layout.artworkY.toFloat(), paint)
 
-        val screenLayer = Bitmap.createBitmap(
-            layout.displayWidth, layout.displayHeight, Bitmap.Config.ARGB_8888
-        )
-        try {
-            Canvas(screenLayer).drawBitmap(
-                screen,
-                null,
-                Rect(0, 0, layout.displayWidth, layout.displayHeight),
-                paint
+            val screenLayer = Bitmap.createBitmap(
+                layout.displayWidth, layout.displayHeight, Bitmap.Config.ARGB_8888
             )
-
-            layout.mask?.let { maskPath ->
-                val mask = bitmap(maskPath)
-                val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                    xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-                }
+            try {
                 Canvas(screenLayer).drawBitmap(
-                    mask, null, Rect(0, 0, layout.displayWidth, layout.displayHeight), maskPaint
+                    screen,
+                    null,
+                    Rect(0, 0, layout.displayWidth, layout.displayHeight),
+                    paint
                 )
-                maskPaint.xfermode = null
+
+                layout.mask?.let { maskPath ->
+                    val mask = bitmap(maskPath)
+                    val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+                    }
+                    Canvas(screenLayer).drawBitmap(
+                        mask,
+                        null,
+                        Rect(0, 0, layout.displayWidth, layout.displayHeight),
+                        maskPaint
+                    )
+                    maskPaint.xfermode = null
+                }
+
+                canvas.drawBitmap(
+                    screenLayer,
+                    layout.displayX.toFloat(),
+                    layout.displayY.toFloat(),
+                    paint
+                )
+            } finally {
+                screenLayer.recycle()
             }
 
-            canvas.drawBitmap(
-                screenLayer,
-                layout.displayX.toFloat(),
-                layout.displayY.toFloat(),
-                paint
-            )
-        } finally {
-            screenLayer.recycle()
-        }
-
-        layout.foreground?.let { foreground ->
-            canvas.drawBitmap(bitmap(foreground), layout.artworkX.toFloat(), layout.artworkY.toFloat(), paint)
-        }
+            layout.foreground?.let { foreground ->
+                canvas.drawBitmap(
+                    bitmap(foreground),
+                    layout.artworkX.toFloat(),
+                    layout.artworkY.toFloat(),
+                    paint
+                )
+            }
 
             return output
         } catch (failure: Throwable) {
