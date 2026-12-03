@@ -68,6 +68,36 @@ class DesignSurfaceModelTest {
     }
 
     @Test
+    fun marqueeSelectsIntersectingNodesInEitherDragDirection() {
+        val state = DesignSurfaceInteractionState()
+            .beginMarquee(Offset(330f, 340f))
+            .updateMarquee(Offset(40f, 120f))
+            .completeMarquee(snapshot)
+        assertTrue(state.selectedNodeIds.contains("hero"))
+        assertTrue(state.selectedNodeIds.contains("header"))
+        assertNull(state.marqueeBounds)
+    }
+
+    @Test
+    fun additiveSelectionTogglesNodesWithoutDroppingOtherSelection() {
+        val first = DesignSurfaceInteractionState().select("hero")
+        val second = first.select("action", additive = true)
+        val third = second.select("hero", additive = true)
+        assertEquals(setOf("hero", "action"), second.selectedNodeIds)
+        assertEquals(setOf("action"), third.selectedNodeIds)
+    }
+
+    @Test
+    fun hoverAndClearSelectionAreIndependent() {
+        val state = DesignSurfaceInteractionState()
+            .select("hero")
+            .hover("action")
+            .clearSelection()
+        assertTrue(state.selectedNodeIds.isEmpty())
+        assertEquals("action", state.hoveredNodeId)
+    }
+
+    @Test
     fun snapshotRejectsDuplicateNodeIds() {
         val duplicate = DesignSurfaceNode("same", "Box", Rect(0f, 0f, 10f, 10f))
         try {
