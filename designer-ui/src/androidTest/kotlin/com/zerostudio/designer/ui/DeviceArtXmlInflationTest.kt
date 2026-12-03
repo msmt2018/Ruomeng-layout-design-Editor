@@ -7,6 +7,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,4 +50,21 @@ class DeviceArtXmlInflationTest {
             }
         }
     }
+    @Test
+    fun officialLayoutDescriptorsProvideExactScreenRectangles() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assertEquals(
+            DeviceArtGeometry(2798, 1837, 119, 117, 2560, 1600),
+            loadDeviceArtGeometry(context, "device-art-resources/pixel_tablet/layout")
+        )
+        assertEquals(
+            DeviceArtGeometry(2204, 2274, 62, 62, 2076, 2152),
+            loadDeviceArtGeometry(context, "device-art-resources/pixel_9_pro_fold/default/layout")
+        )
+        assertEquals(
+            DeviceArtGeometry(3912, 2356, 39, 33, 3840, 2160),
+            loadDeviceArtGeometry(context, "device-art-resources/tv_4k/layout")
+        )
+    }
+
 }
