@@ -43,12 +43,22 @@ data class DesignSurfaceSnapshot(
     init {
         require(widthPx > 0) { "widthPx must be positive" }
         require(heightPx > 0) { "heightPx must be positive" }
-        deviceFrame?.let {\n            require(abs(it.screenBounds.width - widthPx) < 0.5f &&\n                abs(it.screenBounds.height - heightPx) < 0.5f) {\n                "Device frame screen size must match snapshot dimensions"\n            }\n        }\n        require(nodes.map { it.id }.toSet().size == nodes.size) {
+        deviceFrame?.let {
+            require(abs(it.screenBounds.width - widthPx) < 0.5f &&
+                abs(it.screenBounds.height - heightPx) < 0.5f) {
+                "Device frame screen size must match snapshot dimensions"
+            }
+        }
+        require(nodes.map { it.id }.toSet().size == nodes.size) {
             "Node ids must be unique within a snapshot"
         }
     }
 
-    val canvasWidthPx: Int get() = deviceFrame?.widthPx ?: widthPx\n    val canvasHeightPx: Int get() = deviceFrame?.heightPx ?: heightPx\n    val screenOrigin: Offset get() = deviceFrame?.screenBounds?.topLeft ?: Offset.Zero\n\n    fun nodeById(id: String): DesignSurfaceNode? = nodes.firstOrNull { it.id == id }
+    val canvasWidthPx: Int get() = deviceFrame?.widthPx ?: widthPx
+    val canvasHeightPx: Int get() = deviceFrame?.heightPx ?: heightPx
+    val screenOrigin: Offset get() = deviceFrame?.screenBounds?.topLeft ?: Offset.Zero
+
+    fun nodeById(id: String): DesignSurfaceNode? = nodes.firstOrNull { it.id == id }
 
     /** Returns the visually topmost node containing [point]. */
     fun hitTest(point: Offset): DesignSurfaceNode? =
