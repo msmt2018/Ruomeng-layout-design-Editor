@@ -2,16 +2,16 @@ plugins {
     id("ruomeng.android.compose.library")
 }
 
+val deviceArtAssets = fileTree("../designer/artwork/resources") {
+    include("device-art-resources/device-art.xml")
+    include("device-art-resources/pixel_tablet/**")
+    include("device-art-resources/pixel_9_pro_fold/default/**")
+    include("device-art-resources/tv_4k/**")
+}
+
 android {
     namespace = "com.zerostudio.designer.ui"
-
-    sourceSets.getByName("main").assets {
-        srcDir("../designer/artwork/resources")
-        include("device-art-resources/device-art.xml")
-        include("device-art-resources/pixel_tablet/**")
-        include("device-art-resources/pixel_9_pro_fold/default/**")
-        include("device-art-resources/tv_4k/**")
-    }
+    sourceSets.getByName("main").assets.srcDir(deviceArtAssets)
 }
 
 dependencies {
