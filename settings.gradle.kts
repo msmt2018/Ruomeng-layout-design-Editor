@@ -41,6 +41,7 @@ include(
     ":syntax-i18n",
     ":layoutlib-api",
     ":layoutlib-extensions",
+    ":layoutlib-renderer-host",
     ":core:androidfw",
 )
 
