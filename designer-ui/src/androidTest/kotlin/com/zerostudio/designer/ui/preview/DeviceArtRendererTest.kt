@@ -57,6 +57,26 @@ class DeviceArtRendererTest {
     }
 
     @Test
+    fun deviceArtRejectsScreenBitmapsThatDoNotMatchThePhysicalDisplay() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val renderer = DeviceArtRenderer(context)
+        val invalidScreen = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        try {
+            val failure = runCatching {
+                renderer.compose(PreviewDevice.PIXEL_TABLET, invalidScreen)
+            }.exceptionOrNull()
+            assertTrue(
+                "Device-art composition must reject mismatched Layoutlib dimensions",
+                failure is IllegalArgumentException &&
+                    failure.message.orEmpty().contains("禁止通过缩放掩盖配置错误")
+            )
+        } finally {
+            invalidScreen.recycle()
+            renderer.close()
+        }
+    }
+
+    @Test
     fun comprehensiveXmlFixtureContainsFrameworkViewFamilies() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val xml = context.assets.open("layout-preview/activity_preview.xml")
