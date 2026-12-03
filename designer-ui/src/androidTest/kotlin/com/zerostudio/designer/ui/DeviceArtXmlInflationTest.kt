@@ -41,8 +41,12 @@ class DeviceArtXmlInflationTest {
             assertTrue("Missing screen geometry for $directory", Regex("""display\s*\{\s*width\s+\d+\s+height\s+\d+""").containsMatchIn(descriptor))
             val backFile = if (directory == "tv_4k") "back.png" else "back.webp"
             val overlayFile = if (directory == "tv_4k") "fore.png" else "mask.webp"
-            assertNotNull(BitmapFactory.decodeStream(context.assets.open("$base/$backFile")))
-            assertNotNull(BitmapFactory.decodeStream(context.assets.open("$base/$overlayFile")))
+            context.assets.open("$base/$backFile").use { stream ->
+                assertNotNull(BitmapFactory.decodeStream(stream))
+            }
+            context.assets.open("$base/$overlayFile").use { stream ->
+                assertNotNull(BitmapFactory.decodeStream(stream))
+            }
         }
     }
 }
