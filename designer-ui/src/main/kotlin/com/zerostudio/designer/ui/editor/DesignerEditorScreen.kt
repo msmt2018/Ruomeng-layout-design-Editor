@@ -378,7 +378,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                         }
                         DockableWindowTabGroup(
                             title = "Tool Windows",
-                            tabs = listOf("Palette", "Tree", "Attributes", "Device", "Problems", "Build", "Logcat"),
+                            tabs = listOf("Palette", "Tree", "Attributes", "Device", "Problems", "Build", "Logcat", "Preview Config"),
                             selectedIndex = bottomWindowTab,
                             onSelectTab = { bottomWindowTab = it },
                             modifier = Modifier.fillMaxWidth().height(bottomWindowHeight.dp)
@@ -387,7 +387,13 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                             onSelectNode, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode,
                             onAttributeChange, { colorDialog = true }, device,
                             { device = it; editorState.dispatch(EditorCommand.SetDevice(it)) }
-                        ) }
+                        ) {
+                            PreviewConfigurationPanel(
+                                landscape = landscape, night = night, zoom = zoom,
+                                onOrientation = { landscape = !landscape; editorState.dispatch(EditorCommand.SetOrientation(landscape)) },
+                                onTheme = { night = !night; editorState.dispatch(EditorCommand.SetNightMode(night)) }
+                            )
+                        }
                     }
                     }
                 }
@@ -421,6 +427,13 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 width = paletteWindowWidth, height = paletteWindowHeight, minimized = paletteWindowMinimized,
                 focused = activeComponentWindow == 0, onFocus = { activeComponentWindow = 0 },
                 onDrag = { dx, dy -> paletteWindowX = (paletteWindowX + dx / density).coerceIn(0f, (windowWidth.value - 100f).coerceAtLeast(0f)); paletteWindowY = (paletteWindowY + dy / density).coerceIn(0f, (windowHeight.value - 80f).coerceAtLeast(0f)) },
+                onDragEnd = {
+                    if (paletteWindowY >= (windowHeight.value - 92f).coerceAtLeast(0f)) {
+                        bottomWindowVisible = true
+                        bottomWindowTab = 0
+                        paletteWindowVisible = false
+                    }
+                },
                 onResize = { dx, dy -> paletteWindowWidth = (paletteWindowWidth + dx / density).coerceIn(240f, (windowWidth.value - 24f).coerceAtLeast(240f)); paletteWindowHeight = (paletteWindowHeight + dy / density).coerceIn(220f, (windowHeight.value - 100f).coerceAtLeast(220f)) },
                 onMinimize = { activeComponentWindow = 0; paletteWindowMinimized = !paletteWindowMinimized }, onClose = { paletteWindowVisible = false }
             ) { Palette() }
@@ -429,6 +442,13 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 width = treeWindowWidth, height = treeWindowHeight, minimized = treeWindowMinimized,
                 focused = activeComponentWindow == 1, onFocus = { activeComponentWindow = 1 },
                 onDrag = { dx, dy -> treeWindowX = (treeWindowX + dx / density).coerceIn(0f, (windowWidth.value - 100f).coerceAtLeast(0f)); treeWindowY = (treeWindowY + dy / density).coerceIn(0f, (windowHeight.value - 80f).coerceAtLeast(0f)) },
+                onDragEnd = {
+                    if (treeWindowY >= (windowHeight.value - 92f).coerceAtLeast(0f)) {
+                        bottomWindowVisible = true
+                        bottomWindowTab = 1
+                        treeWindowVisible = false
+                    }
+                },
                 onResize = { dx, dy -> treeWindowWidth = (treeWindowWidth + dx / density).coerceIn(250f, (windowWidth.value - 24f).coerceAtLeast(250f)); treeWindowHeight = (treeWindowHeight + dy / density).coerceIn(220f, (windowHeight.value - 100f).coerceAtLeast(220f)) },
                 onMinimize = { activeComponentWindow = 1; treeWindowMinimized = !treeWindowMinimized }, onClose = { treeWindowVisible = false }
             ) { Tree(editorState.state.document.root, editorState.state.selectedNodeId, onSelectNode, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode) }
@@ -437,6 +457,13 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 width = inspectorWindowWidth, height = inspectorWindowHeight, minimized = inspectorWindowMinimized,
                 focused = activeComponentWindow == 2, onFocus = { activeComponentWindow = 2 },
                 onDrag = { dx, dy -> inspectorWindowX = (inspectorWindowX + dx / density).coerceIn(0f, (windowWidth.value - 100f).coerceAtLeast(0f)); inspectorWindowY = (inspectorWindowY + dy / density).coerceIn(0f, (windowHeight.value - 80f).coerceAtLeast(0f)) },
+                onDragEnd = {
+                    if (inspectorWindowY >= (windowHeight.value - 92f).coerceAtLeast(0f)) {
+                        bottomWindowVisible = true
+                        bottomWindowTab = 2
+                        inspectorWindowVisible = false
+                    }
+                },
                 onResize = { dx, dy -> inspectorWindowWidth = (inspectorWindowWidth + dx / density).coerceIn(260f, (windowWidth.value - 24f).coerceAtLeast(260f)); inspectorWindowHeight = (inspectorWindowHeight + dy / density).coerceIn(240f, (windowHeight.value - 100f).coerceAtLeast(240f)) },
                 onMinimize = { activeComponentWindow = 2; inspectorWindowMinimized = !inspectorWindowMinimized }, onClose = { inspectorWindowVisible = false }
             ) { Inspector(editorState.state.selectedNode, editorState.state.document.root, onAttributeChange, { colorDialog = true }, Modifier.fillMaxSize()) }
@@ -448,6 +475,13 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 onDrag = { dx, dy ->
                     deviceMatrixWindowX = (deviceMatrixWindowX + dx / density).coerceIn(0f, (windowWidth.value - 100f).coerceAtLeast(0f))
                     deviceMatrixWindowY = (deviceMatrixWindowY + dy / density).coerceIn(0f, (windowHeight.value - 80f).coerceAtLeast(0f))
+                },
+                onDragEnd = {
+                    if (deviceMatrixWindowY >= (windowHeight.value - 92f).coerceAtLeast(0f)) {
+                        bottomWindowVisible = true
+                        bottomWindowTab = 3
+                        deviceMatrixWindowVisible = false
+                    }
                 },
                 onResize = { dx, dy ->
                     deviceMatrixWindowWidth = (deviceMatrixWindowWidth + dx / density).coerceIn(260f, (windowWidth.value - 24f).coerceAtLeast(260f))
@@ -469,6 +503,13 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 onDrag = { dx, dy ->
                     previewConfigWindowX = (previewConfigWindowX + dx / density).coerceIn(0f, (windowWidth.value - 100f).coerceAtLeast(0f))
                     previewConfigWindowY = (previewConfigWindowY + dy / density).coerceIn(0f, (windowHeight.value - 80f).coerceAtLeast(0f))
+                },
+                onDragEnd = {
+                    if (previewConfigWindowY >= (windowHeight.value - 92f).coerceAtLeast(0f)) {
+                        bottomWindowVisible = true
+                        bottomWindowTab = 7
+                        previewConfigWindowVisible = false
+                    }
                 },
                 onResize = { dx, dy ->
                     previewConfigWindowWidth = (previewConfigWindowWidth + dx / density).coerceIn(240f, (windowWidth.value - 24f).coerceAtLeast(240f))
@@ -546,13 +587,15 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     onAddChild: (String) -> Unit, onRemoveNode: (String) -> Unit,
     onDuplicateNode: (String) -> Unit, onMoveNode: (String, Int) -> Unit,
     onAttributeChange: (String, String?) -> Unit, onColor: () -> Unit,
-    device: String, onDevice: (String) -> Unit
+    device: String, onDevice: (String) -> Unit,
+    previewConfiguration: @Composable () -> Unit
 ) {
     when (tab) {
         0 -> Palette()
         1 -> Tree(root, selectedId, onSelectNode, onAddChild, onRemoveNode, onDuplicateNode, onMoveNode)
         2 -> Inspector(root.findById(selectedId), root, onAttributeChange, onColor, Modifier.fillMaxSize())
         3 -> DeviceMatrix(device, onDevice)
+        7 -> previewConfiguration()
         else -> DesktopBottomToolContent(tab - 4)
     }
 }
