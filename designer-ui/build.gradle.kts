@@ -5,7 +5,13 @@ plugins {
 android {
     namespace = "com.zerostudio.designer.ui"
 
-    sourceSets.getByName("main").assets.srcDir("../designer/artwork/resources")
+    sourceSets.getByName("main").assets {
+        srcDir("../designer/artwork/resources")
+        include("device-art-resources/device-art.xml")
+        include("device-art-resources/pixel_tablet/**")
+        include("device-art-resources/pixel_9_pro_fold/default/**")
+        include("device-art-resources/tv_4k/**")
+    }
 }
 
 dependencies {
@@ -26,6 +32,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
