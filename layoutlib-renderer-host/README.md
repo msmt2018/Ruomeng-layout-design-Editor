@@ -15,10 +15,13 @@ dependency or package its runtime artifacts into an APK.
 3. Initialize `LayoutlibHostRenderer` with the real Bridge.
 4. Build a real `SessionParams` using the project's `ILayoutPullParser`,
    `HardwareConfig`, `RenderResources`, and `LayoutlibCallback`.
-5. Call `render(params)`. The result contains the actual Layoutlib image and
-   `ViewInfo` hierarchy. The adapter copies the recyclable image and closes it,
-   then disposes the `RenderSession`.
-6. Close the renderer to dispose the Bridge.
+5. Call `render(params)`. The result contains PNG bytes copied from Layoutlib's
+   `RecyclableImage`, plus flattened absolute pixel bounds copied from the real
+   `ViewInfo` tree. The recyclable image and `RenderSession` are disposed before
+   returning; no View, PSI, AWT, or Layoutlib object escapes in the frame payload.
+6. Supply a `LayoutlibNodeIdResolver` backed by XML PSI cookies to obtain stable
+   node IDs. The path-based resolver is only a deterministic fallback.
+7. Close the renderer to dispose the Bridge.
 
 The renderer intentionally does not manufacture a SessionParams object: resource
 resolution, XML pull parsing, project callbacks, and Android platform selection must
@@ -27,9 +30,9 @@ come from the editor's real project model.
 ## Runtime constraints
 
 The Android Compose surface is a client of the renderer, not its execution host.
-The next integration step is a host process/service boundary that transports copied
-pixel data and flattened `ViewInfo` geometry to the Android UI. A raw
-`BufferedImage`, Layoutlib class, or recyclable image must never cross into ART.
+The next integration step is a host process/service boundary that transports the PNG
+frame and flattened node geometry to the Android UI. A raw `BufferedImage`,
+Layoutlib class, PSI object, View object, or recyclable image must never cross into ART.
 
 The runtime dependency versions are taken from the root version catalog:
 `layoutlib-api` uses the Android tools API line, while `layoutlib`,
