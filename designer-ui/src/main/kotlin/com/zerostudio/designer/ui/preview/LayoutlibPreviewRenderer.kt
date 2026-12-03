@@ -69,8 +69,9 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
             }
 
             // Layoutlib expects platform font/ICU data and its JNI library directory.
-            val fonts = File("/system/fonts")
-            require(fonts.isDirectory) { "设备缺少 /system/fonts" }
+            val fonts = sequenceOf(File("/system/etc"), File("/system/fonts"))
+                .firstOrNull { File(it, "fonts.xml").isFile }
+                ?: error("设备上找不到 fonts.xml（检查 /system/etc 和 /system/fonts）")
 
             val initialized = when (init.parameterTypes.size) {
                 4 -> init.invoke(
