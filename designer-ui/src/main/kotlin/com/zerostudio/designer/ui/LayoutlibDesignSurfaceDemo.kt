@@ -66,7 +66,6 @@ private val deviceProfiles = listOf(
         densityDpi = 320, screenWidthDp = 1038, screenHeightDp = 1076, smallestWidthDp = 1038,
         backAsset = "device-art-resources/pixel_9_pro_fold/default/back.webp",
         overlayAsset = "device-art-resources/pixel_9_pro_fold/default/mask.webp",
-        overlayIsMask = true
     ),
     DeviceArtProfile(
         id = "tv_4k",
