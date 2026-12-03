@@ -1,4 +1,4 @@
-name: Android Build
+name: Android Release APK
 
 on:
   push:
@@ -11,12 +11,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-build-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: android-release-apk-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
-  assemble:
-    name: Build Layout Editor APK and Android Libraries
+  release-apk:
+    name: Build Layout Editor Release APK
     runs-on: ubuntu-latest
     steps:
       - name: Configure Git SHA-256 object format
@@ -25,14 +25,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # Use the source branch, not the synthetic pull/merge ref or a 64-character SHA.
-          # checkout v4 interprets SHA-256 object IDs as ref names rather than commit IDs.
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           fetch-depth: 1
           sparse-checkout: |
             app
             designer-ui
             build-logic
+            core/androidfw
             core/syntax-i18n
             gradle
             xml/aaptcompiler
@@ -52,20 +51,10 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Configure preinstalled Android SDK
-        run: |
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "Android sdkmanager was not found under $SDK_ROOT/cmdline-tools" >&2
-            exit 1
-          fi
-          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+      - name: Configure Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Install Android API 37.1 platform
+      - name: Install Android API 37.1 platform and build tools
         run: |
           yes | sdkmanager --licenses
           sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
@@ -80,39 +69,19 @@ jobs:
         with:
           gradle-version: '9.7.0'
 
-      - name: Compile and test Designer UI, AAPT Compiler and Android XML API Libraries
+      - name: Run Designer UI unit tests and assemble release APK
         run: |
           chmod +x ./gradlew
           ./gradlew --version
-          # Maven Central occasionally rate-limits parallel artifact downloads (HTTP 429).
-          # Retry only that transient failure; fail immediately for source/configuration errors.
-          for attempt in 1 2 3; do
-            if ./gradlew --max-workers=2 --configure-on-demand :app:assembleDebug :designer-ui:assembleDebug :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug :xml-analysis-api:assembleDebug :designer-ui:testDebugUnitTest --stacktrace > gradle-build.log 2>&1; then
-              cat gradle-build.log
-              exit 0
-            else
-              status=$?
-            fi
+          ./gradlew --no-daemon --max-workers=2 --configure-on-demand \
+            :designer-ui:testDebugUnitTest \
+            :app:assembleRelease \
+            --stacktrace
 
-            cat gradle-build.log
-            if ! grep -q "status code 429" gradle-build.log || [ "$attempt" -eq 3 ]; then
-              exit "$status"
-            fi
-
-            echo "Maven Central returned HTTP 429; retrying Gradle build (attempt $((attempt + 1))/3)."
-            sleep $((attempt * 20))
-          done
-
-      - name: Upload installable Layout Editor APK and Android library AARs
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: ruomeng-layout-editor-debug-apk-and-libraries
-          path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            designer-ui/build/outputs/aar/designer-ui-debug.aar
-            xml/aaptcompiler/build/outputs/aar/aaptcompiler-debug.aar
-            xml/xml-parser/build/outputs/aar/xml-parser-debug.aar
-            xml/xml-psi-api/build/outputs/aar/xml-psi-api-debug.aar
-            xml/xml-analysis-api/build/outputs/aar/xml-analysis-api-debug.aar
-            xml/xml-structure-view-api/build/outputs/aar/xml-structure-view-api-debug.aar
+          name: ruomeng-layout-editor-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+          retention-days: 30
