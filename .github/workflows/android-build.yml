@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - test/layoutlib-design-surface-demo
   pull_request:
   workflow_dispatch:
 
