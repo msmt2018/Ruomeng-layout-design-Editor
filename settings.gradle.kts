@@ -1,4 +1,15 @@
 pluginManagement {
+    // AGP 9.3.1 bundles an older R8/D8 build. Pin the current compatible 9.3 line
+    // to pick up D8 fixes without changing the Android Gradle Plugin version.
+    buildscript {
+        repositories {
+            google()
+            mavenCentral()
+        }
+        dependencies {
+            classpath("com.android.tools:r8:9.3.38")
+        }
+    }
     repositories {
         google()
         mavenCentral()
