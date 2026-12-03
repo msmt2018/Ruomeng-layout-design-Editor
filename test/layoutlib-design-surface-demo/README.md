@@ -7,6 +7,7 @@ An isolated Android Gradle Compose library for iterating on the Layout Editor de
 - Phone viewport with fit-to-view, zoom controls, and pointer panning.
 - Tap-to-select nodes with z-index-aware hit testing and selected bounds.
 - Immutable `DesignSurfaceSnapshot` and `DesignSurfaceNode` inputs.
+- Android `Bitmap` to `ImageBitmap` adapter with explicit bitmap ownership semantics.
 - Optional renderer `ImageBitmap` plus device frame back/front layers.
 - Screen-local node coordinates mapped into device-frame coordinates for rendering and hit testing.
 - Compact inspector readout with selected-node properties.
@@ -16,12 +17,12 @@ An isolated Android Gradle Compose library for iterating on the Layout Editor de
 
 `LayoutlibDesignSurfaceDemo` does not own XML parsing or invoke Layoutlib. A renderer adapter should publish:
 
-1. Rendered screen frame as an `ImageBitmap`.
+1. Rendered screen frame as an `ImageBitmap`, or adapt an Android `Bitmap` with `designSurfaceSnapshotFromBitmap`.
 2. Screen dimensions in renderer pixels.
 3. Stable node IDs, parent IDs, z-order, screen-local bounds, and inspectable properties.
 4. Optional device-frame dimensions, screen bounds, and back/front shell images.
 
-The back image is drawn behind the rendered screen; the front image is drawn above it for glass and cut-out details. Device-frame geometry uses frame-pixel coordinates; node bounds remain screen-local. This keeps the Compose surface independent from Layoutlib execution, PSI, Swing, and AWT. The preview scene remains synthetic and is not evidence of Android XML rendering.
+The bitmap adapter wraps rather than copies the Android bitmap. The renderer must not recycle or mutate that bitmap while the surface displays its snapshot. The back image is drawn behind the rendered screen; the front image is drawn above it for glass and cut-out details. Device-frame geometry uses frame-pixel coordinates; node bounds remain screen-local. This keeps the Compose surface independent from Layoutlib execution, PSI, Swing, and AWT. The preview scene remains synthetic and is not evidence of Android XML rendering.
 
 ## Build and test
 
