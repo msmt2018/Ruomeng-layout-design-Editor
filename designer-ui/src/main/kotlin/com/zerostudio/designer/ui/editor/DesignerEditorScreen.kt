@@ -551,6 +551,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
         }
     }
 }
+    }
+}
 
 @Composable private fun DesktopToolWindowBar(
     bottomVisible: Boolean,
@@ -945,46 +947,6 @@ private fun LeftDockArea(
         Text("Metadata is replaceable. Widget creation and wrapper binding are not enabled in this demo.",
             Modifier.fillMaxWidth().padding(8.dp), color = muted, fontSize = 7.sp)
     }
-}
-
-private fun LayoutNode.findById(targetId: String): LayoutNode? {
-    if (id == targetId) return this
-    return children.firstNotNullOfOrNull { it.findById(targetId) }
-}
-
-private fun LayoutNode.findNodeLocation(targetId: String): Pair<String, Int>? {
-    children.forEachIndexed { index, child ->
-        if (child.id == targetId) return id to index
-        child.findNodeLocation(targetId)?.let { return it }
-    }
-    return null
-}
-
-
-private fun LayoutNode.copyWithFreshIds(usedIds: MutableSet<String>): LayoutNode {
-    val base = id + "_copy"
-    var candidate = base
-    var suffix = 2
-    while (!usedIds.add(candidate)) candidate = base + "_" + suffix++
-    val copiedAttributes = attributes.toMutableMap()
-    copiedAttributes["android:id"]?.let { value ->
-        val idPrefix = when {
-            value.startsWith("@+id/") -> "@+id/"
-            value.startsWith("@id/") -> "@id/"
-            else -> null
-        }
-        if (idPrefix != null) copiedAttributes["android:id"] = idPrefix + candidate
-    }
-    return copy(id = candidate, attributes = copiedAttributes, children = children.map { it.copyWithFreshIds(usedIds) })
-}
-
-private fun nextNodeId(root: LayoutNode): String {
-    val ids = mutableSetOf<String>()
-    fun collect(node: LayoutNode) { ids += node.id; node.children.forEach(::collect) }
-    collect(root)
-    var index = 1
-    while ("component_$index" in ids) index++
-    return "component_$index"
 }
 
 @Composable private fun Tree(root: LayoutNode, selectedId: String, onSelect: (String) -> Unit, onAddChild: (String) -> Unit, onRemoveNode: (String) -> Unit, onDuplicateNode: (String) -> Unit, onMoveNode: (String, Int) -> Unit) {
