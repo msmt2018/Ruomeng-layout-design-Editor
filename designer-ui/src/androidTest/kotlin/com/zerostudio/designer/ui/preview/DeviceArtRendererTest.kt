@@ -1,11 +1,16 @@
 package com.zerostudio.designer.ui.preview
 
 import android.graphics.Bitmap
+import android.os.Handler
+import android.os.HandlerThread
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class DeviceArtRendererTest {
@@ -84,4 +89,49 @@ class DeviceArtRendererTest {
             org.junit.Assert.assertTrue("Missing fixture widget $tag", xml.contains(tag))
         }
     }
+    @Test
+    fun layoutlibBridgeRendersTheFrameworkXmlForEveryDeviceProfile() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val renderer = LayoutlibPreviewRenderer(context)
+        val thread = HandlerThread("LayoutlibInstrumentationTest").apply { start() }
+        val finished = CountDownLatch(1)
+        val failure = AtomicReference<Throwable?>()
+
+        Handler(thread.looper).post {
+            try {
+                val initialization = renderer.initialize()
+                check(initialization.initialized) { initialization.message }
+
+                PreviewDevice.entries.forEach { device ->
+                    val frame = renderer.renderFixedXml(device)
+                    try {
+                        check(frame.bitmap.width > 0 && frame.bitmap.height > 0) {
+                            "${device.title}: Layoutlib returned an empty image"
+                        }
+                        check(frame.views.isNotEmpty()) {
+                            "${device.title}: Layoutlib returned no ViewInfo geometry"
+                        }
+                    } finally {
+                        frame.bitmap.recycle()
+                    }
+                }
+            } catch (error: Throwable) {
+                failure.set(error)
+            } finally {
+                renderer.close()
+                finished.countDown()
+            }
+        }
+
+        try {
+            assertTrue(
+                "Layoutlib did not finish rendering all device profiles within 120 seconds",
+                finished.await(120, TimeUnit.SECONDS)
+            )
+            failure.get()?.let { throw AssertionError("In-APK Layoutlib render failed", it) }
+        } finally {
+            thread.quitSafely()
+        }
+    }
+
 }
