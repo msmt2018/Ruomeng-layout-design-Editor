@@ -114,9 +114,9 @@ fun LayoutlibDesignSurfaceDemo(modifier: Modifier = Modifier) {
                 translate(left = originX, top = originY) {
                     scale(scaleX = fitScale, scaleY = fitScale, pivot = Offset.Zero) {
                         // Device preview bezel and screen area.
-                        drawRoundRect(Color(0xFF090A0C), Rect(8f, 8f, 352f, 672f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(32f))
-                        drawRoundRect(Color(0xFFF7F7F8), Rect(24f, 24f, 336f, 656f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(18f))
-                        drawRoundRect(Color(0xFF20242A), Rect(140f, 30f, 220f, 38f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f))
+                        drawRoundRect(color = Color(0xFF090A0C), topLeft = Offset(8f, 8f), size = androidx.compose.ui.geometry.Size(344f, 664f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(32f))
+                        drawRoundRect(color = Color(0xFFF7F7F8), topLeft = Offset(24f, 24f), size = androidx.compose.ui.geometry.Size(312f, 632f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(18f))
+                        drawRoundRect(color = Color(0xFF20242A), topLeft = Offset(140f, 30f), size = androidx.compose.ui.geometry.Size(80f, 8f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f))
 
                         scene.nodes.filter { it.id != "root" }.forEachIndexed { index, node ->
                             val tint = when (node.id) {
