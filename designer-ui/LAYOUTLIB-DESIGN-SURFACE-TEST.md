@@ -1,9 +1,27 @@
-# Layoutlib Design Surface experiment
+# Device-art XML Design Surface test
 
-This screen is an isolated Android-process compatibility probe for four published Layoutlib artifacts: layoutlib, layoutlib-api, layoutlib-resources and layoutlib-runtime, with layoutlib, layoutlib-resources and layoutlib-runtime pinned to 17.0.4; layoutlib-api follows the Android tools release version 32.6.0-alpha07.
+The Design Surface test has exactly two runtime targets:
 
-The XML fixture is loaded from assets and parsed with Android XmlPullParser. The screen separately probes whether the Layoutlib Bridge and desktop AWT image classes can be loaded. Its visual canvas is explicitly a Compose fallback, not a Layoutlib render.
+1. Inflate the compiled source resource `res/layout/activity_designer.xml` with Android's real `LayoutInflater` into an Android `View` hierarchy. The XML is not parsed and reconstructed as Compose widgets.
+2. Composite that live Android View hierarchy into the official Android Studio device artwork using the screen rectangle read from each original `layout` descriptor.
 
-A positive XML parse does not prove that Layoutlib can render the file. A real render requires a compatible Layoutlib host environment, Bridge initialization, render-session configuration, resource resolution, framework stubs and native runtime assets. This probe is intended to expose the Android-runtime boundary before deeper integration is attempted.
+## Device profiles
 
-Fixture: designer-ui/src/main/assets/layoutlib-demo/activity_designer.xml
+| Device | Artwork | Screen rectangle from official descriptor | Runtime configuration |
+|---|---|---:|---:|
+| Pixel Tablet | `pixel_tablet` | 2560 × 1600 at (119, 117), outer canvas 2798 × 1837 | 1280 × 800 dp, 320 dpi |
+| Pixel 9 Pro Fold (unfolded) | `pixel_9_pro_fold/default` | 2076 × 2152 at (62, 62), outer canvas 2204 × 2274 | 1038 × 1076 dp, 320 dpi |
+| Android TV 4K | `tv_4k` | 3840 × 2160 at (39, 33), outer canvas 3912 × 2356 | 1920 × 1080 dp, 320 dpi |
+
+The device artwork is consumed directly from `designer/artwork/resources`; Gradle packages only these three device folders and the shared `device-art.xml`. The `layout` descriptor is read at runtime, so screen offsets and dimensions are not re-created as approximate Compose constants.
+
+The XML View is inflated using a per-device `Configuration` and density, laid out at the target display resolution, then scaled into the descriptor's screen rectangle. The artwork back layer is drawn first, the live Android View hierarchy second, and the mask/foreground layer last.
+
+## Layoutlib dependency boundary
+
+The four Layoutlib artifacts remain on the local JVM test classpath to keep their dependency-resolution experiment separate. They are not packaged into the Android runtime. This Demo's XML rendering is real Android framework View inflation and rendering, not a Layoutlib Bridge render session.
+
+## Instrumentation coverage
+
+- `sourceXmlInflatesIntoNativeAndroidViewHierarchy` verifies that the actual compiled XML creates the expected Android Views.
+- `officialDeviceArtDescriptorsAndLayersArePackaged` verifies the three official descriptors and their artwork layers are available in the APK.
