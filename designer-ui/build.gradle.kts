@@ -6,7 +6,28 @@ android {
     namespace = "com.zerostudio.designer.ui"
 }
 
+val layoutlibHostArtifacts by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    exclude(group = "com.google.errorprone", module = "error_prone_annotations")
+}
+
+val sanitizeLayoutlibForAndroidDex by tasks.registering(Zip::class) {
+    val hostLayoutlib = layoutlibHostArtifacts.filter { it.name == "layoutlib-17.0.4.jar" }
+    from({ zipTree(hostLayoutlib.singleFile) }) {
+        // The published fat JAR embeds desktop Error Prone annotations and multi-release
+        // metadata that trigger duplicate-class/D8 failures in an Android APK build.
+        exclude("com/google/errorprone/annotations/**")
+        exclude("META-INF/versions/**")
+        exclude("module-info.class")
+    }
+    archiveFileName.set("layoutlib-17.0.4-android.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("intermediates/layoutlib"))
+}
+
 dependencies {
+    layoutlibHostArtifacts(libs.android.tools.layoutlib)
+
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
@@ -17,10 +38,9 @@ dependencies {
     implementation(libs.kxml2)
 
     // The four published Layoutlib artifacts under test.
-    implementation(libs.android.tools.layoutlib) {
-        // layoutlib embeds these annotations; avoid packaging the transitive copy twice.
-        exclude(group = "com.google.errorprone", module = "error_prone_annotations")
-    }
+    // Keep the host artifact's transitives, but use a dex-cleaned copy of the fat JAR.
+    implementation(layoutlibHostArtifacts.filter { it.name != "layoutlib-17.0.4.jar" })
+    implementation(files(sanitizeLayoutlibForAndroidDex))
     implementation(libs.android.tools.layoutlib.api) {
         // layoutlib embeds these annotations; avoid packaging the transitive copy twice.
         exclude(group = "com.google.errorprone", module = "error_prone_annotations")
