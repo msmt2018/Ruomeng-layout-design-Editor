@@ -38,6 +38,7 @@ include(
     ":xml-dom-openapi",
     ":syntax-i18n",
     ":layoutlib-api",
+    ":layoutlib-extensions",
 )
 
 project(":aaptcompiler").projectDir = file("xml/aaptcompiler")
@@ -54,3 +55,5 @@ project(":xml-psi-impl").projectDir = file("xml/xml-psi-impl")
 project(":xml-dom-openapi").projectDir = file("xml/dom-openapi")
 
 project(":layoutlib-api").projectDir = file("source/layoutlib-api")
+
+project(":layoutlib-extensions").projectDir = file("source/layoutlib-extensions")
