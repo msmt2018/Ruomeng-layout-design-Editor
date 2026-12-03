@@ -110,6 +110,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var paletteWindowVisible by rememberSaveable { mutableStateOf(false) }
     var treeWindowVisible by rememberSaveable { mutableStateOf(false) }
     var inspectorWindowVisible by rememberSaveable { mutableStateOf(false) }
+    var deviceMatrixWindowVisible by rememberSaveable { mutableStateOf(false) }
+    var activeComponentWindow by rememberSaveable { mutableIntStateOf(2) }
     var paletteWindowX by rememberSaveable { mutableFloatStateOf(32f) }
     var paletteWindowY by rememberSaveable { mutableFloatStateOf(92f) }
     var treeWindowX by rememberSaveable { mutableFloatStateOf(280f) }
@@ -125,6 +127,11 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     var paletteWindowMinimized by rememberSaveable { mutableStateOf(false) }
     var treeWindowMinimized by rememberSaveable { mutableStateOf(false) }
     var inspectorWindowMinimized by rememberSaveable { mutableStateOf(false) }
+    var deviceMatrixWindowMinimized by rememberSaveable { mutableStateOf(false) }
+    var deviceMatrixWindowX by rememberSaveable { mutableFloatStateOf(420f) }
+    var deviceMatrixWindowY by rememberSaveable { mutableFloatStateOf(220f) }
+    var deviceMatrixWindowWidth by rememberSaveable { mutableFloatStateOf(340f) }
+    var deviceMatrixWindowHeight by rememberSaveable { mutableFloatStateOf(480f) }
     val applyDesignWorkspace = {
         view = ViewMode.Design
         surfaceMode = SurfaceMode.Both
@@ -163,6 +170,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
         paletteWindowVisible = false
         treeWindowVisible = false
         inspectorWindowVisible = false
+        deviceMatrixWindowVisible = false
+        activeComponentWindow = 2
         paletteWindowX = 32f; paletteWindowY = 92f
         treeWindowX = 280f; treeWindowY = 128f
         inspectorWindowX = 560f; inspectorWindowY = 164f
@@ -170,6 +179,9 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
         treeWindowWidth = 330f; treeWindowHeight = 500f
         inspectorWindowWidth = 360f; inspectorWindowHeight = 520f
         paletteWindowMinimized = false; treeWindowMinimized = false; inspectorWindowMinimized = false
+        deviceMatrixWindowMinimized = false
+        deviceMatrixWindowX = 420f; deviceMatrixWindowY = 220f
+        deviceMatrixWindowWidth = 340f; deviceMatrixWindowHeight = 480f
         attributesVisible = true
     }
     val density = LocalDensity.current.density
@@ -193,7 +205,10 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                     editorState.canUndo, editorState.canRedo, editorState::undo, editorState::redo, { searchDialog = true }, { validationDialog = true }, attributesVisible, { attributesVisible = !attributesVisible },
                     floatingToolsVisible, { floatingToolsVisible = !floatingToolsVisible }, bottomWindowVisible, { bottomWindowVisible = !bottomWindowVisible }, resetDesktopWindowLayout,
                     applyDesignWorkspace, applyFocusWorkspace, applyDebugWorkspace,
-                    { paletteWindowVisible = true }, { treeWindowVisible = true }, { inspectorWindowVisible = true })
+                    { paletteWindowVisible = true; activeComponentWindow = 0 },
+                    { treeWindowVisible = true; activeComponentWindow = 1 },
+                    { inspectorWindowVisible = true; activeComponentWindow = 2 },
+                    { deviceMatrixWindowVisible = true; activeComponentWindow = 3 })
                 SurfaceToolbar(surfaceMode, { surfaceMode = it }, zoom,
                     { zoom = it.coerceIn(.25f, 2f); editorState.dispatch(EditorCommand.SetZoom(zoom)) }, compact)
                 if (!compact && !medium) DesktopToolWindowBar(
@@ -401,6 +416,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             if (!compact && !medium && paletteWindowVisible) DesignerComponentWindow(
                 title = "Component Palette", x = paletteWindowX, y = paletteWindowY,
                 width = paletteWindowWidth, height = paletteWindowHeight, minimized = paletteWindowMinimized,
+                focused = activeComponentWindow == 0, onFocus = { activeComponentWindow = 0 },
                 onDrag = { dx, dy -> paletteWindowX = (paletteWindowX + dx / density).coerceIn(0f, (windowWidth.value - 100f).coerceAtLeast(0f)); paletteWindowY = (paletteWindowY + dy / density).coerceIn(0f, (windowHeight.value - 80f).coerceAtLeast(0f)) },
                 onResize = { dx, dy -> paletteWindowWidth = (paletteWindowWidth + dx / density).coerceIn(240f, (windowWidth.value - 24f).coerceAtLeast(240f)); paletteWindowHeight = (paletteWindowHeight + dy / density).coerceIn(220f, (windowHeight.value - 100f).coerceAtLeast(220f)) },
                 onMinimize = { paletteWindowMinimized = !paletteWindowMinimized }, onClose = { paletteWindowVisible = false }
@@ -408,6 +424,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             if (!compact && !medium && treeWindowVisible) DesignerComponentWindow(
                 title = "Component Tree", x = treeWindowX, y = treeWindowY,
                 width = treeWindowWidth, height = treeWindowHeight, minimized = treeWindowMinimized,
+                focused = activeComponentWindow == 1, onFocus = { activeComponentWindow = 1 },
                 onDrag = { dx, dy -> treeWindowX = (treeWindowX + dx / density).coerceIn(0f, (windowWidth.value - 100f).coerceAtLeast(0f)); treeWindowY = (treeWindowY + dy / density).coerceIn(0f, (windowHeight.value - 80f).coerceAtLeast(0f)) },
                 onResize = { dx, dy -> treeWindowWidth = (treeWindowWidth + dx / density).coerceIn(250f, (windowWidth.value - 24f).coerceAtLeast(250f)); treeWindowHeight = (treeWindowHeight + dy / density).coerceIn(220f, (windowHeight.value - 100f).coerceAtLeast(220f)) },
                 onMinimize = { treeWindowMinimized = !treeWindowMinimized }, onClose = { treeWindowVisible = false }
@@ -415,10 +432,32 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
             if (!compact && !medium && inspectorWindowVisible) DesignerComponentWindow(
                 title = "Attributes Inspector", x = inspectorWindowX, y = inspectorWindowY,
                 width = inspectorWindowWidth, height = inspectorWindowHeight, minimized = inspectorWindowMinimized,
+                focused = activeComponentWindow == 2, onFocus = { activeComponentWindow = 2 },
                 onDrag = { dx, dy -> inspectorWindowX = (inspectorWindowX + dx / density).coerceIn(0f, (windowWidth.value - 100f).coerceAtLeast(0f)); inspectorWindowY = (inspectorWindowY + dy / density).coerceIn(0f, (windowHeight.value - 80f).coerceAtLeast(0f)) },
                 onResize = { dx, dy -> inspectorWindowWidth = (inspectorWindowWidth + dx / density).coerceIn(260f, (windowWidth.value - 24f).coerceAtLeast(260f)); inspectorWindowHeight = (inspectorWindowHeight + dy / density).coerceIn(240f, (windowHeight.value - 100f).coerceAtLeast(240f)) },
                 onMinimize = { inspectorWindowMinimized = !inspectorWindowMinimized }, onClose = { inspectorWindowVisible = false }
             ) { Inspector(editorState.state.selectedNode, editorState.state.document.root, onAttributeChange, { colorDialog = true }, Modifier.fillMaxSize()) }
+            if (!compact && !medium && deviceMatrixWindowVisible) DesignerComponentWindow(
+                title = "Device Matrix", x = deviceMatrixWindowX, y = deviceMatrixWindowY,
+                width = deviceMatrixWindowWidth, height = deviceMatrixWindowHeight,
+                minimized = deviceMatrixWindowMinimized,
+                focused = activeComponentWindow == 3, onFocus = { activeComponentWindow = 3 },
+                onDrag = { dx, dy ->
+                    deviceMatrixWindowX = (deviceMatrixWindowX + dx / density).coerceIn(0f, (windowWidth.value - 100f).coerceAtLeast(0f))
+                    deviceMatrixWindowY = (deviceMatrixWindowY + dy / density).coerceIn(0f, (windowHeight.value - 80f).coerceAtLeast(0f))
+                },
+                onResize = { dx, dy ->
+                    deviceMatrixWindowWidth = (deviceMatrixWindowWidth + dx / density).coerceIn(260f, (windowWidth.value - 24f).coerceAtLeast(260f))
+                    deviceMatrixWindowHeight = (deviceMatrixWindowHeight + dy / density).coerceIn(240f, (windowHeight.value - 100f).coerceAtLeast(240f))
+                },
+                onMinimize = { deviceMatrixWindowMinimized = !deviceMatrixWindowMinimized },
+                onClose = { deviceMatrixWindowVisible = false }
+            ) {
+                DeviceMatrix(device) { selectedDevice ->
+                    device = selectedDevice
+                    editorState.dispatch(EditorCommand.SetDevice(selectedDevice))
+                }
+            }
             if (colorDialog) ColorPickerDialog(
                 onDismiss = { colorDialog = false },
                 onApply = { hex -> onAttributeChange("android:textColor", hex); colorDialog = false }
@@ -583,7 +622,8 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
     bottomWindowVisible: Boolean, onToggleBottomWindow: () -> Unit,
     onResetDesktopLayout: () -> Unit,
     onDesignWorkspace: () -> Unit, onFocusWorkspace: () -> Unit, onDebugWorkspace: () -> Unit,
-    onOpenPaletteWindow: () -> Unit, onOpenTreeWindow: () -> Unit, onOpenInspectorWindow: () -> Unit
+    onOpenPaletteWindow: () -> Unit, onOpenTreeWindow: () -> Unit,
+    onOpenInspectorWindow: () -> Unit, onOpenDeviceMatrixWindow: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().height(42.dp).background(panel).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         var expanded by remember { mutableStateOf(false) }
@@ -621,6 +661,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 DropdownMenuItem(text = { Text("Open Component Palette Window") }, onClick = { menuExpanded = false; onOpenPaletteWindow() })
                 DropdownMenuItem(text = { Text("Open Component Tree Window") }, onClick = { menuExpanded = false; onOpenTreeWindow() })
                 DropdownMenuItem(text = { Text("Open Attributes Inspector Window") }, onClick = { menuExpanded = false; onOpenInspectorWindow() })
+                DropdownMenuItem(text = { Text("Open Device Matrix Window") }, onClick = { menuExpanded = false; onOpenDeviceMatrixWindow() })
                 DropdownMenuItem(text = { Text(if (bottomWindowVisible) "Hide Bottom Tool Window" else "Show Bottom Tool Window") }, onClick = { menuExpanded = false; onToggleBottomWindow() })
                 DropdownMenuItem(text = { Text(if (attributesVisible) "Hide Attributes Window" else "Show Attributes Window") }, onClick = { menuExpanded = false; onToggleAttributes() })
                 HorizontalDivider()
