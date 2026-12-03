@@ -55,4 +55,3 @@ project(":xml-psi-impl").projectDir = file("xml/xml-psi-impl")
 project(":xml-dom-openapi").projectDir = file("xml/dom-openapi")
 
 
-project(":layoutlib-extensions").projectDir = file("source/layoutlib-extensions")
