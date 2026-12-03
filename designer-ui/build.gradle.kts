@@ -4,6 +4,8 @@ plugins {
 
 android {
     namespace = "com.zerostudio.designer.ui"
+
+    sourceSets.getByName("main").assets.srcDir("../designer/artwork/resources")
 }
 
 dependencies {
@@ -14,11 +16,12 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)
 
-    // Desktop/JVM Layoutlib artifacts under Android-process compatibility test.
-    implementation(libs.android.tools.layoutlib)
-    implementation(libs.android.tools.layoutlib.api)
-    implementation(libs.android.tools.layoutlib.resources)
-    implementation(libs.android.tools.layoutlib.runtime)
+    // Keep Layoutlib artifacts on the local JVM test classpath only.
+    // Android runtime XML rendering is performed by the platform LayoutInflater.
+    testImplementation(libs.android.tools.layoutlib)
+    testImplementation(libs.android.tools.layoutlib.api)
+    testImplementation(libs.android.tools.layoutlib.resources)
+    testImplementation(libs.android.tools.layoutlib.runtime)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 
