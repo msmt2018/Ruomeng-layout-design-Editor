@@ -42,6 +42,7 @@ fun DesignerComponentWindow(
     focused: Boolean,
     onFocus: () -> Unit,
     onDrag: (Float, Float) -> Unit,
+    onDragEnd: () -> Unit = {},
     onResize: (Float, Float) -> Unit,
     onMinimize: () -> Unit,
     onClose: () -> Unit,
@@ -68,7 +69,7 @@ fun DesignerComponentWindow(
             Row(
                 Modifier.fillMaxWidth().height(36.dp).background(header)
                     .pointerInput(title) {
-                        detectDragGestures(onDragStart = { onFocus() }) { change, drag ->
+                        detectDragGestures(onDragStart = { onFocus() }, onDragEnd = onDragEnd) { change, drag ->
                             change.consume()
                             onDrag(drag.x, drag.y)
                         }
