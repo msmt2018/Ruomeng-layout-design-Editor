@@ -97,7 +97,7 @@ fun LayoutlibDesignSurfaceDemo(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(snapshot, zoom, pan) {
+                    .pointerInput(snapshot, zoom, pan, onSelectionChanged) {
                         detectTapGestures { tap ->
                             val transform = DesignSurfaceTransform.fit(
                                 snapshot.widthPx,
