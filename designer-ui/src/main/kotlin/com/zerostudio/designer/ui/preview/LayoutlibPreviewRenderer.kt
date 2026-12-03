@@ -128,12 +128,12 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
     }
 
     /** Load the committed XML fixture and send it through Bridge.createSession(). */
-    fun renderFixedXml(): Frame {
+    fun renderFixedXml(device: PreviewDevice): Frame {
         check(bridge != null) { "请先成功初始化 Layoutlib Bridge" }
         val xml = appContext.assets.open("layout-preview/activity_preview.xml")
             .bufferedReader()
             .use { it.readText() }
-        val params = createSessionParams(xml)
+        val params = createSessionParams(xml, device)
         return render(params)
     }
 
@@ -144,7 +144,7 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
      * supplies an empty resource map; missing framework resource/theme data must surface
      * as a Layoutlib render error rather than being hidden by a fake preview.
      */
-    private fun createSessionParams(xml: String): Any {
+    private fun createSessionParams(xml: String, device: PreviewDevice): Any {
         val loader = appContext.classLoader
         val parserType = loader.loadClass("org.kxml2.io.KXmlParser")
         val parser = parserType.getDeclaredConstructor().newInstance()
@@ -199,7 +199,7 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
         }
 
         val hardwareType = loader.loadClass("com.android.ide.common.rendering.api.HardwareConfig")
-        val hardware = createHardwareConfig(hardwareType)
+        val hardware = createHardwareConfig(hardwareType, device)
 
         val callback = MinimalLayoutlibCallback()
 
@@ -237,7 +237,7 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
         return params
     }
 
-    private fun createHardwareConfig(type: Class<*>): Any {
+    private fun createHardwareConfig(type: Class<*>, device: PreviewDevice): Any {
         val constructor = type.constructors.firstOrNull {
             it.parameterTypes.size >= 8 &&
                 it.parameterTypes[0] == Int::class.javaPrimitiveType &&
@@ -246,14 +246,22 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
 
         return constructor.newInstance(*constructor.parameterTypes.mapIndexed { index, parameter ->
             when {
-                index == 0 -> 393
-                index == 1 -> 852
-                parameter == Float::class.javaPrimitiveType -> 160f
-                parameter == Double::class.javaPrimitiveType -> 160.0
+                index == 0 -> device.widthPx
+                index == 1 -> device.heightPx
+                parameter == Float::class.javaPrimitiveType -> device.densityDpi.toFloat()
+                parameter == Double::class.javaPrimitiveType -> device.densityDpi.toDouble()
                 parameter == Boolean::class.javaPrimitiveType -> true
-                parameter.isEnum && parameter.simpleName == "Density" -> enumValue(parameter, "MEDIUM")
+                parameter.isEnum && parameter.simpleName == "Density" -> enumValue(parameter, when {
+                    device.densityDpi >= 400 -> "XXHIGH"
+                    device.densityDpi >= 240 -> "HIGH"
+                    device.densityDpi >= 160 -> "MEDIUM"
+                    else -> "LOW"
+                })
                 parameter.isEnum && parameter.simpleName == "ScreenSize" -> enumValue(parameter, "NORMAL")
-                parameter.isEnum && parameter.simpleName == "ScreenOrientation" -> enumValue(parameter, "PORTRAIT")
+                parameter.isEnum && parameter.simpleName == "ScreenOrientation" -> enumValue(
+                    parameter,
+                    if (device.widthPx >= device.heightPx) "LANDSCAPE" else "PORTRAIT"
+                )
                 parameter.isEnum && parameter.simpleName == "ScreenRoundness" -> enumValue(parameter, "NOTROUND")
                 else -> null
             }
