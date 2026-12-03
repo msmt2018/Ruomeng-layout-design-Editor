@@ -167,7 +167,8 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
         val resolverType = loader.loadClass("com.android.ide.common.resources.ResourceResolver")
         val resolverFactories = resolverType.methods.filter { it.name == "create" }
         val modernResolverFactory = resolverFactories.firstOrNull {
-            it.parameterTypes.size == 2 && it.parameterTypes[0] == Map::class.java
+            it.parameterTypes.size == 2 && it.parameterTypes[0] == Map::class.java &&
+                it.parameterTypes[1].simpleName == "ResourceReference"
         }
         val resolver = if (modernResolverFactory != null) {
             val namespaceType = loader.loadClass("com.android.ide.common.rendering.api.ResourceNamespace")
