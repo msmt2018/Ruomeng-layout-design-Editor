@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
@@ -57,7 +58,7 @@ fun LayoutlibDesignSurfaceDemo(
     }
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
-    val selectedNode = selectedId?.let(snapshot::nodeById)
+    val selectedNode = selectedId?.let(snapshot::nodeById)\n    val deviceFrame = snapshot.deviceFrame
 
     Column(
         modifier = modifier
@@ -74,7 +75,7 @@ fun LayoutlibDesignSurfaceDemo(
             Column {
                 Text("Design Surface", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    if (snapshot.image == null) "Geometry preview · renderer image unavailable" else "Renderer frame",
+                    when { deviceFrame != null -> "Device frame · ${snapshot.widthPx} × ${snapshot.heightPx}"; snapshot.image != null -> "Renderer frame"; else -> "Geometry preview · renderer image unavailable" },
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -106,7 +107,7 @@ fun LayoutlibDesignSurfaceDemo(
                                 zoom,
                                 pan,
                             )
-                            val node = snapshot.hitTest(transform.toScene(tap))
+                            val canvasPoint = transform.toScene(tap)\n                            val node = snapshot.hitTest(canvasPoint - snapshot.screenOrigin)
                             if (node != null) {
                                 selectedId = node.id
                                 onSelectionChanged(node)
@@ -135,23 +136,35 @@ fun LayoutlibDesignSurfaceDemo(
                         drawRoundRect(
                             color = Color(0xFF090A0C),
                             topLeft = Offset(-16f, -16f),
-                            size = Size(snapshot.widthPx + 32f, snapshot.heightPx + 32f),
+                            size = Size(snapshot.canvasWidthPx + 32f, snapshot.canvasHeightPx + 32f),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(32f),
                         )
+                        deviceFrame?.backImage?.let { frame ->
+                            drawImage(frame, dstOffset = IntOffset.Zero, dstSize = IntSize(deviceFrame.widthPx, deviceFrame.heightPx))
+                        }
+                        val screenLeft = deviceFrame?.screenBounds?.left ?: 0f
+                        val screenTop = deviceFrame?.screenBounds?.top ?: 0f
+                        clipRect(
+                            left = screenLeft,
+                            top = screenTop,
+                            right = deviceFrame?.screenBounds?.right ?: snapshot.widthPx.toFloat(),
+                            bottom = deviceFrame?.screenBounds?.bottom ?: snapshot.heightPx.toFloat(),
+                        ) {
                         if (snapshot.image != null) {
                             drawImage(
                                 image = snapshot.image,
-                                dstOffset = IntOffset.Zero,
+                                dstOffset = IntOffset(screenLeft.toInt(), screenTop.toInt()),
                                 dstSize = IntSize(snapshot.widthPx, snapshot.heightPx),
                             )
                         } else {
                             drawRect(
                                 color = Color(0xFFF7F7F8),
+                                topLeft = Offset(screenLeft, screenTop),
                                 size = Size(snapshot.widthPx.toFloat(), snapshot.heightPx.toFloat()),
                             )
                             drawRoundRect(
                                 color = Color(0xFF20242A),
-                                topLeft = Offset(snapshot.widthPx * 0.39f, 6f),
+                                topLeft = Offset(screenLeft + snapshot.widthPx * 0.39f, screenTop + 6f),
                                 size = Size(snapshot.widthPx * 0.22f, 8f),
                                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f),
                             )
@@ -165,18 +178,18 @@ fun LayoutlibDesignSurfaceDemo(
                                 }
                                 drawRoundRect(
                                     color = tint,
-                                    topLeft = node.bounds.topLeft,
+                                    topLeft = node.bounds.topLeft + Offset(screenLeft, screenTop),
                                     size = node.bounds.size,
                                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(
                                         if (node.name == "Card") 18f else 8f,
                                     ),
                                 )
                                 if (node.name.startsWith("Text")) {
-                                    val y = node.bounds.top + node.bounds.height * 0.55f
+                                    val y = screenTop + node.bounds.top + node.bounds.height * 0.55f
                                     drawLine(
                                         color = Color(0xFF8A929E),
-                                        start = Offset(node.bounds.left, y),
-                                        end = Offset(node.bounds.left + node.bounds.width * 0.78f, y),
+                                        start = Offset(screenLeft + node.bounds.left, y),
+                                        end = Offset(screenLeft + node.bounds.left + node.bounds.width * 0.78f, y),
                                         strokeWidth = 4f,
                                     )
                                 }
@@ -186,10 +199,14 @@ fun LayoutlibDesignSurfaceDemo(
                         selectedNode?.let { node ->
                             drawRect(
                                 color = Color(0xFF3478F6),
-                                topLeft = node.bounds.topLeft,
+                                topLeft = node.bounds.topLeft + Offset(screenLeft, screenTop),
                                 size = node.bounds.size,
                                 style = Stroke(width = 2f / transform.scale),
                             )
+                        }
+                        }
+                        deviceFrame?.frontImage?.let { frame ->
+                            drawImage(frame, dstOffset = IntOffset.Zero, dstSize = IntSize(deviceFrame.widthPx, deviceFrame.heightPx))
                         }
                     }
                 }
