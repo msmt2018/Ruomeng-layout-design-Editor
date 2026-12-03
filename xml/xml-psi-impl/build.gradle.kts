@@ -20,9 +20,6 @@ android {
                             "com/intellij/xml/util/ColorIconCache.java",
                             "com/intellij/xml/util/XmlIconProvider.java",
                             "com/intellij/ide/highlighter/XmlLikeFileType.java",
-                            "com/intellij/ide/highlighter/XmlFileType.java",
-                            "com/intellij/ide/highlighter/HtmlFileType.java",
-                            "com/intellij/ide/highlighter/XHtmlFileType.java",
                             "com/intellij/ide/highlighter/DTDFileType.java",
                         )
                     },
