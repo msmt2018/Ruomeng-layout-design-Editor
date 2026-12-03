@@ -2,15 +2,14 @@ package com.zerostudio.designer.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.zerostudio.designer.ui.editor.DesignerEditorScreen
 
 /**
- * Public Layout Editor entry point.
+ * Test-branch entry point for the isolated Layoutlib Design Surface experiment.
  *
- * The app module should only host this composable from its Activity. Rendering,
- * editor state, responsive workbench and panels belong to this library.
+ * The screen reports XML parsing separately from Layoutlib runtime availability;
+ * its fallback preview must not be mistaken for a successful Layoutlib render.
  */
 @Composable
 fun LayoutEditor(modifier: Modifier = Modifier) {
-    DesignerEditorScreen(modifier)
+    LayoutlibDesignSurfaceDemo(modifier)
 }
