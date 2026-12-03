@@ -61,6 +61,8 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
         val displayHeight: Int,
         val displayX: Int,
         val displayY: Int,
+        val artworkX: Int,
+        val artworkY: Int,
         val background: String,
         val mask: String?,
         val foreground: String?
@@ -83,7 +85,7 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
         val background = bitmap(layout.background)
-        canvas.drawBitmap(background, 0f, 0f, paint)
+        canvas.drawBitmap(background, layout.artworkX.toFloat(), layout.artworkY.toFloat(), paint)
 
         val screenLayer = Bitmap.createBitmap(
             layout.displayWidth, layout.displayHeight, Bitmap.Config.ARGB_8888
@@ -118,7 +120,7 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
         }
 
         layout.foreground?.let { foreground ->
-            canvas.drawBitmap(bitmap(foreground), 0f, 0f, paint)
+            canvas.drawBitmap(bitmap(foreground), layout.artworkX.toFloat(), layout.artworkY.toFloat(), paint)
         }
 
         return output
@@ -184,6 +186,8 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
                 ?: error("device-art layout 缺少屏幕高度"),
             displayX = deviceX + displayX,
             displayY = deviceY + displayY,
+            artworkX = part1.value("x")?.toIntOrNull() ?: 0,
+            artworkY = part1.value("y")?.toIntOrNull() ?: 0,
             background = "$root/$backgroundName",
             mask = maskName?.let { "$root/$it" },
             foreground = foregroundName?.let { "$root/$it" }
