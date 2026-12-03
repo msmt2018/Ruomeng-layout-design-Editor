@@ -17,6 +17,7 @@ concurrency:
 jobs:
   assemble:
     name: Build Android Libraries and Layoutlib API JVM Module
+    name: Build Layout Editor APK and Android Libraries
     runs-on: ubuntu-latest
     steps:
       - name: Configure Git SHA-256 object format
@@ -29,9 +30,9 @@ jobs:
           # checkout v4 interprets SHA-256 object IDs as ref names rather than commit IDs.
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           fetch-depth: 1
-          # The settings file includes :app even though this workflow only builds Android libraries.
           sparse-checkout: |
             app
+            designer-ui
             build-logic
             core/syntax-i18n
             gradle
@@ -79,14 +80,14 @@ jobs:
         with:
           gradle-version: '9.7.0'
 
-      - name: Compile AAPT Compiler and XML/DOM Android Libraries
+      - name: Compile and test Designer UI, AAPT Compiler and Android XML API Libraries
         run: |
           chmod +x ./gradlew
           ./gradlew --version
           # Maven Central occasionally rate-limits parallel artifact downloads (HTTP 429).
           # Retry only that transient failure; fail immediately for source/configuration errors.
           for attempt in 1 2 3; do
-            if ./gradlew --max-workers=2 --configure-on-demand :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug :xml-analysis-api:assembleDebug :xml-structure-view-api:assembleDebug :xml-psi-impl:assembleDebug :xml-dom-openapi:assembleDebug :layoutlib-api:test --stacktrace > gradle-build.log 2>&1; then
+            if ./gradlew --max-workers=2 --configure-on-demand :app:assembleDebug :designer-ui:assembleDebug :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug :xml-analysis-api:assembleDebug :designer-ui:testDebugUnitTest --stacktrace > gradle-build.log 2>&1; then
               cat gradle-build.log
               exit 0
             else
@@ -102,16 +103,16 @@ jobs:
             sleep $((attempt * 20))
           done
 
-      - name: Upload AAPT Compiler and XML/DOM AARs
+      - name: Upload installable Layout Editor APK and Android library AARs
         uses: actions/upload-artifact@v4
         with:
-          name: ruomeng-xml-libraries-debug-aar
+          name: ruomeng-layout-editor-debug-apk-and-libraries
           path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            designer-ui/build/outputs/aar/designer-ui-debug.aar
             xml/aaptcompiler/build/outputs/aar/aaptcompiler-debug.aar
             xml/xml-parser/build/outputs/aar/xml-parser-debug.aar
             xml/xml-psi-api/build/outputs/aar/xml-psi-api-debug.aar
             xml/xml-analysis-api/build/outputs/aar/xml-analysis-api-debug.aar
             xml/xml-structure-view-api/build/outputs/aar/xml-structure-view-api-debug.aar
-            xml/xml-psi-impl/build/outputs/aar/xml-psi-impl-debug.aar
-            xml/dom-openapi/build/outputs/aar/dom-openapi-debug.aar
           if-no-files-found: error

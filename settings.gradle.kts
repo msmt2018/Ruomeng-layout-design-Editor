@@ -28,6 +28,7 @@ rootProject.name = "Ruomeng-layout-design-Editor"
 
 include(
     ":app",
+    ":designer-ui",
     ":aaptcompiler",
     ":xml-syntax",
     ":xml-parser",
