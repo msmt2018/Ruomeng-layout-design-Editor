@@ -1,6 +1,7 @@
 package com.zerostudio.designer.ui.editor.workspace
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -47,7 +48,7 @@ fun DesignerComponentWindow(
     val muted = Color(0xFF9AA2B1)
     val header = Color(0xFF252932)
     Box(
-        Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+        Modifier.offset { IntOffset(x.dp.roundToPx(), y.dp.roundToPx()) }
             .width(width.dp)
             .height(if (minimized) 36.dp else height.dp)
             .shadow(16.dp, RoundedCornerShape(6.dp))
@@ -68,16 +69,13 @@ fun DesignerComponentWindow(
             ) {
                 Box(Modifier.padding(start = 10.dp).size(7.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF82B1FF)))
                 Text(title, Modifier.weight(1f).padding(start = 9.dp), color = foreground, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                Text(if (minimized) "□" else "—", Modifier.padding(horizontal = 9.dp).clip(RoundedCornerShape(3.dp))
-                    .background(Color(0xFF343A45)).padding(horizontal = 7.dp, vertical = 3.dp)
-                    .pointerInput(minimized) { detectDragGestures { change, _ -> change.consume() } },
+                Text(if (minimized) "□" else "—",
+                    Modifier.padding(horizontal = 9.dp).clip(RoundedCornerShape(3.dp))
+                        .background(Color(0xFF343A45)).clickable(onClick = onMinimize)
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
                     color = muted, fontSize = 11.sp)
-                Box(Modifier.padding(end = 5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF343A45))
-                    .pointerInput(Unit) { detectDragGestures { change, _ -> change.consume(); onMinimize() } }
-                    .padding(horizontal = 7.dp, vertical = 3.dp)) {
-                    Text(if (minimized) "＋" else "−", color = muted, fontSize = 10.sp)
-                }
-                Text("×", Modifier.padding(horizontal = 10.dp), color = muted, fontSize = 15.sp)
+                Text("×", Modifier.padding(horizontal = 10.dp).clickable(onClick = onClose),
+                    color = muted, fontSize = 15.sp)
             }
             if (!minimized) {
                 Box(Modifier.weight(1f).fillMaxWidth()) { content() }
