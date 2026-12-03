@@ -72,8 +72,8 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
         val layoutText = context.assets.open("$root/layout").bufferedReader().use { it.readText() }
         val layout = parseLayout(layoutText, root)
         require(layout.displayWidth == device.widthPx && layout.displayHeight == device.heightPx) {
-            "设备配置分辨率与 device-art layout 不一致：${device.title} "
-                + "${device.widthPx}x${device.heightPx} != ${layout.displayWidth}x${layout.displayHeight}"
+            "设备配置分辨率与 device-art layout 不一致：${device.title} " +
+                "${device.widthPx}x${device.heightPx} != ${layout.displayWidth}x${layout.displayHeight}"
         }
         require(screen.width > 0 && screen.height > 0) { "Layoutlib 返回的屏幕位图尺寸无效" }
 
