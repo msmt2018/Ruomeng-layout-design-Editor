@@ -138,7 +138,7 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
     }
 
     /**
-     * Creates the smallest SessionParams supported by the public API.
+     * Creates SessionParams with device decor enabled so system bars are rendered by Layoutlib.
      *
      * The fixture intentionally uses framework widgets only. This first test bootstrap
      * supplies an empty resource map; missing framework resource/theme data must surface
@@ -233,7 +233,6 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
 
         val params = constructor.newInstance(*args)
         runCatching { paramsType.getMethod("setExtendedViewInfoMode", Boolean::class.javaPrimitiveType).invoke(params, true) }
-        runCatching { paramsType.getMethod("setForceNoDecor").invoke(params) }
         return params
     }
 
