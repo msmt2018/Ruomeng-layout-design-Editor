@@ -251,14 +251,7 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
                 parameter == Float::class.javaPrimitiveType -> if (index == 3) device.xdpi else device.ydpi
                 parameter == Double::class.javaPrimitiveType -> if (index == 3) device.xdpi.toDouble() else device.ydpi.toDouble()
                 parameter == Boolean::class.javaPrimitiveType -> true
-                parameter.isEnum && parameter.simpleName == "Density" -> enumValue(parameter, when {
-                    device.densityDpi >= 560 -> "XXXHIGH"
-                    device.densityDpi >= 400 -> "XXHIGH"
-                    device.densityDpi >= 320 -> "XHIGH"
-                    device.densityDpi >= 240 -> "HIGH"
-                    device.densityDpi >= 160 -> "MEDIUM"
-                    else -> "LOW"
-                })
+                parameter.name == "com.android.resources.Density" -> densityValue(parameter, device.densityDpi)
                 parameter.isEnum && parameter.simpleName == "ScreenSize" -> enumValue(parameter, device.screenSize)
                 parameter.isEnum && parameter.simpleName == "ScreenOrientation" -> enumValue(
                     parameter,
@@ -268,6 +261,24 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
                 else -> null
             }
         }.toTypedArray())
+    }
+
+    private fun densityValue(type: Class<*>, dpi: Int): Any {
+        val factory = type.methods.firstOrNull {
+            it.name == "create" && it.parameterTypes.size == 1 &&
+                it.parameterTypes[0] == Int::class.javaPrimitiveType
+        } ?: type.methods.firstOrNull {
+            it.name == "getEnum" && it.parameterTypes.size == 1 &&
+                it.parameterTypes[0] == Int::class.javaPrimitiveType
+        }
+        if (factory != null) {
+            return factory.invoke(null, dpi)
+                ?: error("Layoutlib Density factory did not return a density for $dpi dpi")
+        }
+        val constructor = type.constructors.firstOrNull {
+            it.parameterTypes.size == 1 && it.parameterTypes[0] == Int::class.javaPrimitiveType
+        } ?: error("找不到 Density.create(int) / Density(int)：${type.name}")
+        return constructor.newInstance(dpi)
     }
 
     private fun enumValue(type: Class<*>, preferred: String): Any =
