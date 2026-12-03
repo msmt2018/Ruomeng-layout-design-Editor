@@ -2,6 +2,14 @@ plugins {
     id("ruomeng.android.application")
 }
 
+// Layoutlib's host dependency graph and AndroidX may both contribute
+// com.google.guava:listenablefuture. Guava's Android artifact already contains
+// ListenableFuture, so exclude the standalone compatibility artifact from every
+// app variant to prevent duplicate classes during D8/AGP validation.
+configurations.configureEach {
+    exclude(group = "com.google.guava", module = "listenablefuture")
+}
+
 android {
     defaultConfig {
         // The Compose designer UI and Android tooling support dependencies exceed
