@@ -29,6 +29,7 @@ rootProject.name = "Ruomeng-layout-design-Editor"
 include(
     ":app",
     ":designer-ui",
+    ":test:layoutlib-design-surface-demo",
     ":aaptcompiler",
     ":xml-syntax",
     ":xml-parser",
@@ -54,6 +55,7 @@ project(":xml-analysis-api").projectDir = file("xml/xml-analysis-api")
 project(":xml-structure-view-api").projectDir = file("xml/xml-structure-view-api")
 
 project(":xml-psi-impl").projectDir = file("xml/xml-psi-impl")
+
 project(":xml-dom-openapi").projectDir = file("xml/dom-openapi")
 
 project(":layoutlib-api").projectDir = file("source/layoutlib-api")
