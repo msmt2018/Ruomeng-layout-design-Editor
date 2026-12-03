@@ -40,6 +40,7 @@ include(
     ":syntax-i18n",
     ":layoutlib-api",
     ":layoutlib-extensions",
+    ":core:androidfw",
 )
 
 project(":aaptcompiler").projectDir = file("xml/aaptcompiler")
@@ -58,3 +59,5 @@ project(":xml-dom-openapi").projectDir = file("xml/dom-openapi")
 project(":layoutlib-api").projectDir = file("source/layoutlib-api")
 
 project(":layoutlib-extensions").projectDir = file("source/layoutlib-extensions")
+
+project(":core:androidfw").projectDir = file("core/androidfw")
