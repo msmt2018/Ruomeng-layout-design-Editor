@@ -58,7 +58,8 @@ fun LayoutlibDesignSurfaceDemo(
     }
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
-    val selectedNode = selectedId?.let(snapshot::nodeById)\n    val deviceFrame = snapshot.deviceFrame
+    val selectedNode = selectedId?.let(snapshot::nodeById)
+    val deviceFrame = snapshot.deviceFrame
 
     Column(
         modifier = modifier
@@ -101,13 +102,14 @@ fun LayoutlibDesignSurfaceDemo(
                     .pointerInput(snapshot, zoom, pan, onSelectionChanged) {
                         detectTapGestures { tap ->
                             val transform = DesignSurfaceTransform.fit(
-                                snapshot.widthPx,
-                                snapshot.heightPx,
+                                snapshot.canvasWidthPx,
+                                snapshot.canvasHeightPx,
                                 Size(size.width.toFloat(), size.height.toFloat()),
                                 zoom,
                                 pan,
                             )
-                            val canvasPoint = transform.toScene(tap)\n                            val node = snapshot.hitTest(canvasPoint - snapshot.screenOrigin)
+                            val canvasPoint = transform.toScene(tap)
+                            val node = snapshot.hitTest(canvasPoint - snapshot.screenOrigin)
                             if (node != null) {
                                 selectedId = node.id
                                 onSelectionChanged(node)
@@ -122,8 +124,8 @@ fun LayoutlibDesignSurfaceDemo(
                     },
             ) {
                 val transform = DesignSurfaceTransform.fit(
-                    snapshot.widthPx,
-                    snapshot.heightPx,
+                    snapshot.canvasWidthPx,
+                    snapshot.canvasHeightPx,
                     Size(size.width, size.height),
                     zoom,
                     pan,
