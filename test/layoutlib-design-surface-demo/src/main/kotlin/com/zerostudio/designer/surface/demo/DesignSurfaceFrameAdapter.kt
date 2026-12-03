@@ -4,15 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asImageBitmap
 
 /**
- * Adapts an Android renderer bitmap to the Compose design-surface model.
- *
- * This is deliberately a narrow boundary: the caller owns the bitmap and must
- * keep it alive while the snapshot is displayed. This function does not copy,
- * recycle, or mutate the bitmap.
- */
-fun DesignSurfaceSnapshot.CompanionPlaceholder() = Unit
-
-/**
  * Creates a surface snapshot from a renderer-produced Android [Bitmap].
  *
  * [nodes] must use bitmap-local pixel coordinates. If [deviceFrame] is
