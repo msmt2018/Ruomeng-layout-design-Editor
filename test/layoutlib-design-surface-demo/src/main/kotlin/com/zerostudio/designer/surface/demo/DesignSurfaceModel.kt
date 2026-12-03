@@ -119,6 +119,11 @@ data class DesignSurfaceTransform(
 internal fun createDemoScene(): DesignSurfaceSnapshot = DesignSurfaceSnapshot(
     widthPx = 360,
     heightPx = 680,
+    deviceFrame = DesignSurfaceDeviceFrame(
+        widthPx = 420,
+        heightPx = 820,
+        screenBounds = Rect(30f, 70f, 390f, 750f),
+    ),
     nodes = listOf(
         DesignSurfaceNode("root", "Column", Rect(24f, 24f, 336f, 656f), zIndex = 0),
         DesignSurfaceNode("header", "TopAppBar", Rect(24f, 24f, 336f, 104f), zIndex = 1, parentId = "root"),
