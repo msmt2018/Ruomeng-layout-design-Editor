@@ -44,6 +44,30 @@ class DesignSurfaceModelTest {
     }
 
     @Test
+    fun deviceFrameMapsCanvasCoordinatesToScreenLocalNodes() {
+        val frame = DesignSurfaceDeviceFrame(
+            widthPx = 420,
+            heightPx = 820,
+            screenBounds = Rect(30f, 70f, 390f, 750f),
+        )
+        val framed = snapshot.copy(deviceFrame = frame)
+        assertEquals(420, framed.canvasWidthPx)
+        assertEquals(820, framed.canvasHeightPx)
+        assertEquals(Offset(30f, 70f), framed.screenOrigin)
+        assertEquals("hero", framed.hitTest(Offset(80f, 150f))?.id)
+    }
+
+    @Test
+    fun deviceFrameRejectsScreenOutsideFrame() {
+        try {
+            DesignSurfaceDeviceFrame(300, 600, Rect(-1f, 10f, 299f, 590f))
+            throw AssertionError("Expected invalid screen bounds to be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected.
+        }
+    }
+
+    @Test
     fun snapshotRejectsDuplicateNodeIds() {
         val duplicate = DesignSurfaceNode("same", "Box", Rect(0f, 0f, 10f, 10f))
         try {
