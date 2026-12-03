@@ -30,6 +30,13 @@ val layoutlibHostArtifacts by configurations.creating {
     isCanBeConsumed = false
     isCanBeResolved = true
     exclude(group = "com.google.errorprone", module = "error_prone_annotations")
+    // These are already supplied by the Android/Kotlin dependency graph in Android variants.
+    exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-core-jvm")
+    exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
+    exclude(group = "org.jetbrains", module = "annotations")
+    exclude(group = "org.jspecify", module = "jspecify")
+    exclude(group = "net.sf.kxml", module = "kxml2")
+    exclude(group = "com.google.guava", module = "listenablefuture")
 }
 
 val sanitizedLayoutlibDirectory = layout.buildDirectory.dir("intermediates/layoutlib/sanitized")
