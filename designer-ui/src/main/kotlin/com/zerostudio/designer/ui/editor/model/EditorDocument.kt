@@ -125,3 +125,51 @@ private fun String.xmlEscape(): String = replace("&", "&amp;")
     .replace("\"", "&quot;")
     .replace("<", "&lt;")
     .replace(">", "&gt;")
+
+
+/** Returns the first unused stable node identifier in the document tree. */
+fun nextNodeId(root: LayoutNode): String {
+    val used = mutableSetOf<String>()
+    fun collect(node: LayoutNode) {
+        used += node.id
+        node.children.forEach(::collect)
+    }
+    collect(root)
+    var suffix = 1
+    while ("node_$suffix" in used) suffix++
+    return "node_$suffix"
+}
+
+/** Finds a node by id, including the root node. */
+fun LayoutNode.findById(nodeId: String): LayoutNode? {
+    if (id == nodeId) return this
+    return children.firstNotNullOfOrNull { it.findById(nodeId) }
+}
+
+/**
+ * Returns the direct parent id and child index for [nodeId].
+ * The root has no parent and therefore returns null.
+ */
+fun LayoutNode.findNodeLocation(nodeId: String): Pair<String, Int>? {
+    children.forEachIndexed { index, child ->
+        if (child.id == nodeId) return id to index
+        child.findNodeLocation(nodeId)?.let { return it }
+    }
+    return null
+}
+
+/**
+ * Copies a subtree while assigning fresh ids to every node.
+ * [usedIds] is updated as ids are allocated, so repeated calls can share it.
+ */
+fun LayoutNode.copyWithFreshIds(usedIds: MutableSet<String>): LayoutNode {
+    fun allocateId(): String {
+        var suffix = 1
+        while ("node_copy_$suffix" in usedIds) suffix++
+        return "node_copy_$suffix".also(usedIds::add)
+    }
+    return copy(
+        id = allocateId(),
+        children = children.map { it.copyWithFreshIds(usedIds) }
+    )
+}
