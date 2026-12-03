@@ -37,7 +37,7 @@ enum class PreviewDevice(
     ),
     TV_4K(
         "tv_4k", "4K TV", "tv_4k",
-        3840, 2160, 640, 320f, 320f, "XLARGE"
+        3840, 2160, 320, 320f, 320f, "XLARGE"
     )
 }
 
