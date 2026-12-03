@@ -159,16 +159,36 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
         }
 
         val resolverType = loader.loadClass("com.android.ide.common.resources.ResourceResolver")
-        val resolverFactory = resolverType.methods.firstOrNull {
-            it.name == "create" && it.parameterTypes.size == 4
-        } ?: error("找不到 ResourceResolver.create(project, framework, theme, isProjectTheme)")
-        val resolver = resolverFactory.invoke(
-            null,
-            emptyMap<Any, Any>(),
-            emptyMap<Any, Any>(),
-            "Theme.Material.Light.NoActionBar",
-            false
-        )
+        val resolverFactories = resolverType.methods.filter { it.name == "create" }
+        val modernResolverFactory = resolverFactories.firstOrNull {
+            it.parameterTypes.size == 2 && it.parameterTypes[0] == Map::class.java
+        }
+        val resolver = if (modernResolverFactory != null) {
+            val namespaceType = loader.loadClass("com.android.ide.common.rendering.api.ResourceNamespace")
+            val androidNamespace = namespaceType.getField("ANDROID").get(null)
+            val autoNamespace = namespaceType.getField("RES_AUTO").get(null)
+            val resourceType = loader.loadClass("com.android.resources.ResourceType")
+            val styleType = enumValue(resourceType, "STYLE")
+            val referenceType = loader.loadClass("com.android.ide.common.rendering.api.ResourceReference")
+            val referenceConstructor = referenceType.constructors.firstOrNull { it.parameterTypes.size == 3 }
+                ?: error("找不到 ResourceReference(namespace, type, name) 构造函数")
+            val themeReference = referenceConstructor.newInstance(
+                androidNamespace, styleType, "Theme.Material.Light.NoActionBar"
+            )
+            val resourceNamespaces = linkedMapOf(
+                androidNamespace to emptyMap<Any, Any>(),
+                autoNamespace to emptyMap<Any, Any>()
+            )
+            modernResolverFactory.invoke(null, resourceNamespaces, themeReference)
+        } else {
+            val legacyResolverFactory = resolverFactories.firstOrNull {
+                it.parameterTypes.size == 4 && it.parameterTypes[0] == Map::class.java
+            } ?: error("找不到兼容当前 Layoutlib API 的 ResourceResolver.create()")
+            legacyResolverFactory.invoke(
+                null, emptyMap<Any, Any>(), emptyMap<Any, Any>(),
+                "Theme.Material.Light.NoActionBar", false
+            )
+        }
 
         val hardwareType = loader.loadClass("com.android.ide.common.rendering.api.HardwareConfig")
         val hardware = createHardwareConfig(hardwareType)
