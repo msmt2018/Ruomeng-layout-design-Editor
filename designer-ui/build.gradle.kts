@@ -10,20 +10,30 @@ plugins {
     id("ruomeng.android.compose.library")
 }
 
+val deviceArtAssetsDirectory = layout.buildDirectory.dir("generated/device-art-assets")
+val copyDeviceArtAssets by tasks.registering(Sync::class) {
+    from("../designer/artwork/resources/device-art-resources") {
+        include(
+            "pixel_9_pro_fold/**",
+            "pixel_tablet/**",
+            "tv_4k/**"
+        )
+    }
+    into(deviceArtAssetsDirectory)
+}
+
 android {
     namespace = "com.zerostudio.designer.ui"
 
     sourceSets {
         getByName("main") {
-            assets.srcDir("../designer/artwork/resources/device-art-resources")
-            assets.include(
-                "layout-preview/**",
-                "pixel_9_pro_fold/**",
-                "pixel_tablet/**",
-                "tv_4k/**"
-            )
+            assets.srcDir(deviceArtAssetsDirectory)
         }
     }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(copyDeviceArtAssets)
 }
 
 val layoutlibHostArtifacts by configurations.creating {
