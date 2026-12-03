@@ -3,12 +3,12 @@ package com.zerostudio.designer.layoutlib.host
 import com.android.ide.common.rendering.api.Bridge
 import com.android.ide.common.rendering.api.ILayoutLog
 import com.android.ide.common.rendering.api.RenderSession
-import com.android.ide.common.rendering.api.Result
 import com.android.ide.common.rendering.api.SessionParams
 import com.android.ide.common.rendering.api.ViewInfo
-import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
+import javax.imageio.ImageIO
 
 /**
  * Host-JVM configuration required by the real Layoutlib Bridge.
@@ -37,11 +37,49 @@ data class LayoutlibRuntimeConfig(
     }
 }
 
-/** One actual Layoutlib render, detached from Layoutlib's recyclable image pool. */
+/** Pixel bounds in Layoutlib's screen coordinate space. */
+data class LayoutlibNodeBounds(
+    val left: Int,
+    val top: Int,
+    val right: Int,
+    val bottom: Int,
+)
+
+/**
+ * Process-safe hierarchy data copied from Layoutlib's ViewInfo tree.
+ *
+ * [id] is supplied by [LayoutlibNodeIdResolver], so a project integration can
+ * derive stable IDs from XML PSI cookies instead of depending on render order.
+ */
+data class LayoutlibViewNode(
+    val id: String,
+    val parentId: String?,
+    val className: String,
+    val bounds: LayoutlibNodeBounds,
+    val zIndex: Int,
+)
+
+fun interface LayoutlibNodeIdResolver {
+    fun resolve(cookie: Any?, path: List<Int>, className: String): String
+
+    companion object {
+        /** Deterministic fallback for previews; project integrations should resolve XML cookies. */
+        val PATH_BASED = LayoutlibNodeIdResolver { _, path, _ ->
+            "view-" + path.joinToString("-")
+        }
+    }
+}
+
+/**
+ * Serialized render output. It contains no AWT, Layoutlib, View, or PSI objects,
+ * and can therefore be sent across a host-service boundary.
+ */
 data class LayoutlibRenderFrame(
-    val image: BufferedImage,
-    val rootViews: List<ViewInfo>,
-    val result: Result,
+    val imagePng: ByteArray,
+    val widthPx: Int,
+    val heightPx: Int,
+    val nodes: List<LayoutlibViewNode>,
+    val resultStatus: String,
 )
 
 /**
@@ -78,11 +116,14 @@ class LayoutlibHostRenderer(
     /**
      * Inflates and renders the supplied real Layoutlib SessionParams.
      *
-     * The returned BufferedImage is an owned copy. The recyclable Layoutlib
-     * image and RenderSession are always released before this method returns.
+     * The returned PNG and hierarchy are detached from the Layoutlib session.
+     * The recyclable image and RenderSession are always released before return.
      */
     @Synchronized
-    fun render(params: SessionParams): LayoutlibRenderFrame {
+    fun render(
+        params: SessionParams,
+        idResolver: LayoutlibNodeIdResolver = LayoutlibNodeIdResolver.PATH_BASED,
+    ): LayoutlibRenderFrame {
         check(initialized && !closed) { "Initialize Layoutlib before rendering" }
 
         val session: RenderSession = requireNotNull(bridge.createSession(params)) {
@@ -104,10 +145,24 @@ class LayoutlibHostRenderer(
                 image.close()
             }
 
+            val png = try {
+                ByteArrayOutputStream().use { output ->
+                    check(ImageIO.write(imageCopy, "png", output)) {
+                        "No PNG ImageIO writer is available in the host JVM"
+                    }
+                    output.toByteArray()
+                }
+            } finally {
+                imageCopy.flush()
+            }
+
+            val nodes = flattenViewInfo(session.rootViews.orEmpty(), idResolver)
             return LayoutlibRenderFrame(
-                image = imageCopy,
-                rootViews = session.rootViews.orEmpty().toList(),
-                result = result,
+                imagePng = png,
+                widthPx = image.width,
+                heightPx = image.height,
+                nodes = nodes,
+                resultStatus = result.status.name,
             )
         } finally {
             session.dispose()
@@ -137,6 +192,47 @@ class LayoutlibHostRenderer(
                 classLoader,
             )
             return bridgeClass.getDeclaredConstructor().newInstance() as Bridge
+        }
+
+        private fun flattenViewInfo(
+            roots: List<ViewInfo>,
+            idResolver: LayoutlibNodeIdResolver,
+        ): List<LayoutlibViewNode> {
+            val nodes = ArrayList<LayoutlibViewNode>()
+            val usedIds = HashSet<String>()
+
+            fun append(
+                view: ViewInfo,
+                parentId: String?,
+                parentLeft: Int,
+                parentTop: Int,
+                path: List<Int>,
+            ) {
+                val className = view.className ?: "android.view.View"
+                val id = idResolver.resolve(view.cookie, path, className)
+                require(id.isNotBlank()) { "Layoutlib node resolver returned a blank id for $path" }
+                require(usedIds.add(id)) { "Layoutlib node resolver returned duplicate id: $id" }
+
+                val left = parentLeft + view.left
+                val top = parentTop + view.top
+                val right = parentLeft + view.right
+                val bottom = parentTop + view.bottom
+                nodes += LayoutlibViewNode(
+                    id = id,
+                    parentId = parentId,
+                    className = className,
+                    bounds = LayoutlibNodeBounds(left, top, right, bottom),
+                    zIndex = nodes.size,
+                )
+                view.children.forEachIndexed { index, child ->
+                    append(child, id, left, top, path + index)
+                }
+            }
+
+            roots.forEachIndexed { index, root ->
+                append(root, null, 0, 0, listOf(index))
+            }
+            return nodes
         }
     }
 }
