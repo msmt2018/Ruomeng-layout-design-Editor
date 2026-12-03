@@ -16,11 +16,26 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
 
     // The four published Layoutlib artifacts under test.
-    implementation(libs.android.tools.layoutlib)
-    implementation(libs.android.tools.layoutlib.api)
-    implementation(libs.android.tools.layoutlib.resources)
-    implementation(libs.android.tools.layoutlib.runtime)
-    implementation(libs.android.tools.sdk.common)
+    implementation(libs.android.tools.layoutlib) {
+        // layoutlib embeds these annotations; avoid packaging the transitive copy twice.
+        exclude(group = "com.google.errorprone", module = "error_prone_annotations")
+    }
+    implementation(libs.android.tools.layoutlib.api) {
+        // layoutlib embeds these annotations; avoid packaging the transitive copy twice.
+        exclude(group = "com.google.errorprone", module = "error_prone_annotations")
+    }
+    implementation(libs.android.tools.layoutlib.resources) {
+        // layoutlib embeds these annotations; avoid packaging the transitive copy twice.
+        exclude(group = "com.google.errorprone", module = "error_prone_annotations")
+    }
+    implementation(libs.android.tools.layoutlib.runtime) {
+        // layoutlib embeds these annotations; avoid packaging the transitive copy twice.
+        exclude(group = "com.google.errorprone", module = "error_prone_annotations")
+    }
+    implementation(libs.android.tools.sdk.common) {
+        // layoutlib embeds these annotations; avoid packaging the transitive copy twice.
+        exclude(group = "com.google.errorprone", module = "error_prone_annotations")
+    }
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 
