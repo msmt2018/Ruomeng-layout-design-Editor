@@ -76,6 +76,8 @@ jobs:
           ./gradlew --version
           ./gradlew --no-daemon --max-workers=2 --configure-on-demand \
             :designer-ui:testDebugUnitTest \
+            :test:layoutlib-design-surface-demo:testDebugUnitTest \
+            :test:layoutlib-design-surface-demo:assembleDebug \
             :app:assembleRelease \
             --stacktrace
 
