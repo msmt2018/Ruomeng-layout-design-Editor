@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -33,20 +34,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.times
-import android.content.pm.ActivityInfo
 
 private data class DeviceArtProfile(
     val id: String,
     val label: String,
-    val directory: String,
-    val outerWidth: Int,
-    val outerHeight: Int,
-    val screenX: Int,
-    val screenY: Int,
-    val screenWidth: Int,
-    val screenHeight: Int,
+    val layoutAsset: String,
     val densityDpi: Int,
     val screenWidthDp: Int,
     val screenHeightDp: Int,
@@ -55,7 +47,6 @@ private data class DeviceArtProfile(
     val overlayAsset: String?,
     val overlayIsMask: Boolean
 ) {
-    val aspectRatio: Float get() = outerWidth.toFloat() / outerHeight
 }
 
 private val deviceProfiles = listOf(
@@ -63,9 +54,7 @@ private val deviceProfiles = listOf(
     DeviceArtProfile(
         id = "pixel_tablet",
         label = "Pixel Tablet",
-        directory = "pixel_tablet",
-        outerWidth = 2798, outerHeight = 1837,
-        screenX = 119, screenY = 117, screenWidth = 2560, screenHeight = 1600,
+        layoutAsset = "device-art-resources/pixel_tablet/layout",
         densityDpi = 320, screenWidthDp = 1280, screenHeightDp = 800, smallestWidthDp = 800,
         backAsset = "device-art-resources/pixel_tablet/back.webp",
         overlayAsset = "device-art-resources/pixel_tablet/mask.webp",
@@ -74,9 +63,7 @@ private val deviceProfiles = listOf(
     DeviceArtProfile(
         id = "pixel_9_pro_fold",
         label = "Pixel 9 Pro Fold · unfolded",
-        directory = "pixel_9_pro_fold/default",
-        outerWidth = 2204, outerHeight = 2274,
-        screenX = 62, screenY = 62, screenWidth = 2076, screenHeight = 2152,
+        layoutAsset = "device-art-resources/pixel_9_pro_fold/default/layout",
         densityDpi = 320, screenWidthDp = 1038, screenHeightDp = 1076, smallestWidthDp = 1038,
         backAsset = "device-art-resources/pixel_9_pro_fold/default/back.webp",
         overlayAsset = "device-art-resources/pixel_9_pro_fold/default/mask.webp",
@@ -85,15 +72,43 @@ private val deviceProfiles = listOf(
     DeviceArtProfile(
         id = "tv_4k",
         label = "Android TV · 4K",
-        directory = "tv_4k",
-        outerWidth = 3912, outerHeight = 2356,
-        screenX = 39, screenY = 33, screenWidth = 3840, screenHeight = 2160,
+        layoutAsset = "device-art-resources/tv_4k/layout",
         densityDpi = 320, screenWidthDp = 1920, screenHeightDp = 1080, smallestWidthDp = 1080,
         backAsset = "device-art-resources/tv_4k/back.png",
         overlayAsset = "device-art-resources/tv_4k/fore.png",
         overlayIsMask = false
     )
 )
+
+private data class DeviceArtGeometry(
+    val outerWidth: Int,
+    val outerHeight: Int,
+    val screenX: Int,
+    val screenY: Int,
+    val screenWidth: Int,
+    val screenHeight: Int
+) {
+    val aspectRatio: Float get() = outerWidth.toFloat() / outerHeight
+}
+
+/** Reads the official artwork layout descriptor rather than duplicating its coordinates. */
+private fun loadDeviceArtGeometry(context: Context, assetPath: String): DeviceArtGeometry {
+    val source = context.assets.open(assetPath).bufferedReader().use { it.readText() }
+    val outer = Regex("""layouts\\s*\\{\\s*landscape\\s*\\{\\s*width\\s+(\\d+)\\s+height\\s+(\\d+)""")
+        .find(source)?.groupValues ?: error("Missing outer layout size in $assetPath")
+    val display = Regex("""parts\\s*\\{\\s*device\\s*\\{\\s*display\\s*\\{\\s*width\\s+(\\d+)\\s+height\\s+(\\d+)\\s+x\\s+(\\d+)\\s+y\\s+(\\d+)""")
+        .find(source)?.groupValues ?: error("Missing display rectangle in $assetPath")
+    val devicePosition = Regex("""part\\d+\\s*\\{\\s*name\\s+device\\s+x\\s+(\\d+)\\s+y\\s+(\\d+)""")
+        .find(source)?.groupValues ?: error("Missing device artwork offset in $assetPath")
+    return DeviceArtGeometry(
+        outerWidth = outer[1].toInt(),
+        outerHeight = outer[2].toInt(),
+        screenX = display[3].toInt() + devicePosition[1].toInt(),
+        screenY = display[4].toInt() + devicePosition[2].toInt(),
+        screenWidth = display[1].toInt(),
+        screenHeight = display[2].toInt()
+    )
+}
 
 private fun loadDeviceArt(context: Context, assetPath: String) =
     context.assets.open(assetPath).use { BitmapFactory.decodeStream(it).asImageBitmap() }
@@ -124,6 +139,7 @@ fun LayoutlibDesignSurfaceDemo(modifier: Modifier = Modifier) {
             }
         )
     }
+    val geometry = remember(profile.layoutAsset, context) { loadDeviceArtGeometry(context, profile.layoutAsset) }
     val backImage = remember(profile.backAsset, context) { loadDeviceArt(context, profile.backAsset) }
     val overlayImage = remember(profile.overlayAsset, context, profile.id) {
         profile.overlayAsset?.let { loadDeviceArt(context, it) }
@@ -156,12 +172,12 @@ fun LayoutlibDesignSurfaceDemo(modifier: Modifier = Modifier) {
                 contentAlignment = androidx.compose.ui.Alignment.Center
             ) {
                 BoxWithConstraints(
-                    modifier = Modifier.fillMaxWidth().aspectRatio(profile.aspectRatio)
+                    modifier = Modifier.fillMaxWidth().aspectRatio(geometry.aspectRatio)
                 ) {
-                    val screenLeft = maxWidth * (profile.screenX.toFloat() / profile.outerWidth)
-                    val screenTop = maxHeight * (profile.screenY.toFloat() / profile.outerHeight)
-                    val screenWidth = maxWidth * (profile.screenWidth.toFloat() / profile.outerWidth)
-                    val screenHeight = maxHeight * (profile.screenHeight.toFloat() / profile.outerHeight)
+                    val screenLeft = maxWidth * (geometry.screenX.toFloat() / geometry.outerWidth)
+                    val screenTop = maxHeight * (geometry.screenY.toFloat() / geometry.outerHeight)
+                    val screenWidth = maxWidth * (geometry.screenWidth.toFloat() / geometry.outerWidth)
+                    val screenHeight = maxHeight * (geometry.screenHeight.toFloat() / geometry.outerHeight)
 
                     Image(
                         bitmap = backImage,
