@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   assemble:
+    name: Build Android Libraries and Layoutlib API JVM Module
     name: Build Layout Editor APK and Android Libraries
     runs-on: ubuntu-latest
     steps:
@@ -43,6 +44,7 @@ jobs:
             xml/xml-structure-view-api
             xml/xml-psi-impl
             xml/dom-openapi
+            source/layoutlib-api
 
       - name: Set up JDK 25
         uses: actions/setup-java@v4

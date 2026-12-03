@@ -1,0 +1,68 @@
+name: Layoutlib Extensions JVM Build
+
+on:
+  pull_request:
+    paths:
+      - "source/layoutlib-extensions/**"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - "build-logic/**"
+      - ".github/workflows/layoutlib-extensions.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: layoutlib-extensions-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    name: Compile layoutlib-extensions (JVM)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          fetch-depth: 1
+          sparse-checkout: |
+            app
+            build-logic
+            core/syntax-i18n
+            gradle
+            xml/aaptcompiler
+            xml/xml-syntax
+            xml/xml-parser
+            xml/xml-psi-api
+            xml/xml-analysis-api
+            xml/xml-structure-view-api
+            xml/xml-psi-impl
+            xml/dom-openapi
+            source/layoutlib-api
+            source/layoutlib-extensions
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Materialize and verify official Gradle Wrapper JAR
+        run: |
+          base64 --decode gradle/wrapper/gradle-wrapper.jar.base64 > gradle/wrapper/gradle-wrapper.jar
+          echo "7a9ce74cff467ca1bf60a4fcd9f05185acceda4d0f382434d393e17864262c5d  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check -
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.7.0'
+
+      - name: Compile Kotlin JVM module
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --max-workers=2 --configure-on-demand :layoutlib-extensions:compileKotlin --stacktrace
