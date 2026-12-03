@@ -10,6 +10,7 @@ coroutines = "1.10.2"
 compile-sdk = "37"
 compile-sdk-minor = "1"
 android-tools = "32.6.0-alpha07"
+layoutlib = "17.0.4"
 android-ndk = "29.0.14206865"
 intellij-platform = "263.7307.259"
 kotlinx-collections-immutable = "0.5.2"
@@ -27,7 +28,10 @@ truth = "1.4.4"
 android-tools-annotations = { group = "com.android.tools", name = "annotations", version.ref = "android-tools" }
 android-tools-common = { group = "com.android.tools", name = "common", version.ref = "android-tools" }
 android-tools-aapt2-proto = { group = "com.android.tools.build", name = "aapt2-proto", version.ref = "aapt2-proto" }
-android-tools-layoutlib-api = { group = "com.android.tools.layoutlib", name = "layoutlib-api", version.ref = "android-tools" }
+android-tools-layoutlib = { group = "com.android.tools.layoutlib", name = "layoutlib", version.ref = "layoutlib" }
+android-tools-layoutlib-api = { group = "com.android.tools.layoutlib", name = "layoutlib-api", version.ref = "layoutlib" }
+android-tools-layoutlib-resources = { group = "com.android.tools.layoutlib", name = "layoutlib-resources", version.ref = "layoutlib" }
+android-tools-layoutlib-runtime = { group = "com.android.tools.layoutlib", name = "layoutlib-runtime", version.ref = "layoutlib" }
 android-tools-testutils = { group = "com.android.tools", name = "testutils", version.ref = "android-tools" }
 kxml2 = { group = "net.sf.kxml", name = "kxml2", version.ref = "kxml2" }
 jetbrains-annotations = { group = "org.jetbrains", name = "annotations", version.ref = "jetbrains-annotations" }
