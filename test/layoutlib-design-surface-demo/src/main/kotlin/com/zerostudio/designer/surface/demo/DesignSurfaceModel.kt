@@ -4,7 +4,28 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
+import kotlin.math.abs
 import kotlin.math.min
+
+/**
+ * Optional device shell. Frame images use frame-pixel coordinates; screenBounds
+ * identifies where the renderer image is composited. The back layer is drawn
+ * before screen pixels and the front layer after them.
+ */
+data class DesignSurfaceDeviceFrame(
+    val widthPx: Int,
+    val heightPx: Int,
+    val screenBounds: Rect,
+    val backImage: ImageBitmap? = null,
+    val frontImage: ImageBitmap? = null,
+) {
+    init {
+        require(widthPx > 0 && heightPx > 0)
+        require(screenBounds.left >= 0f && screenBounds.top >= 0f &&
+            screenBounds.right <= widthPx && screenBounds.bottom <= heightPx)
+        require(screenBounds.width > 0f && screenBounds.height > 0f)
+    }
+}
 
 /**
  * Immutable renderer output consumed by the design surface.
@@ -22,12 +43,12 @@ data class DesignSurfaceSnapshot(
     init {
         require(widthPx > 0) { "widthPx must be positive" }
         require(heightPx > 0) { "heightPx must be positive" }
-        require(nodes.map { it.id }.toSet().size == nodes.size) {
+        deviceFrame?.let {\n            require(abs(it.screenBounds.width - widthPx) < 0.5f &&\n                abs(it.screenBounds.height - heightPx) < 0.5f) {\n                "Device frame screen size must match snapshot dimensions"\n            }\n        }\n        require(nodes.map { it.id }.toSet().size == nodes.size) {
             "Node ids must be unique within a snapshot"
         }
     }
 
-    fun nodeById(id: String): DesignSurfaceNode? = nodes.firstOrNull { it.id == id }
+    val canvasWidthPx: Int get() = deviceFrame?.widthPx ?: widthPx\n    val canvasHeightPx: Int get() = deviceFrame?.heightPx ?: heightPx\n    val screenOrigin: Offset get() = deviceFrame?.screenBounds?.topLeft ?: Offset.Zero\n\n    fun nodeById(id: String): DesignSurfaceNode? = nodes.firstOrNull { it.id == id }
 
     /** Returns the visually topmost node containing [point]. */
     fun hitTest(point: Offset): DesignSurfaceNode? =
