@@ -39,6 +39,7 @@ include(
     ":xml-dom-openapi",
     ":syntax-i18n",
     ":layoutlib-api",
+    ":layoutlib-loader",
     ":layoutlib-extensions",
 )
 
@@ -58,3 +59,5 @@ project(":xml-dom-openapi").projectDir = file("xml/dom-openapi")
 project(":layoutlib-api").projectDir = file("source/layoutlib-api")
 
 project(":layoutlib-extensions").projectDir = file("source/layoutlib-extensions")
+
+project(":layoutlib-loader").projectDir = file("source/layoutlib-loader")
