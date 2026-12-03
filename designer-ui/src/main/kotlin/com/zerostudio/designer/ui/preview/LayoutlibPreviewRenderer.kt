@@ -48,23 +48,29 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
             val loader = appContext.classLoader
             val type = loader.loadClass("com.android.layoutlib.bridge.Bridge")
             val instance = type.getDeclaredConstructor().newInstance()
-            val logType = loader.loadClass("com.android.ide.common.rendering.api.ILayoutLog")
-            val log = createProxy(logType) { method, args ->
-                if (method == "error" || method == "warning" || method == "logAndroidFramework") {
-                    android.util.Log.w(
-                        "LayoutlibPreview",
-                        args?.joinToString(" ") { it?.toString().orEmpty() }.orEmpty()
-                    )
+            // Bridge API versions use different logger contracts (ILayoutLog or LayoutLog).
+            // Build the logger from the exact parameter type exposed by this Bridge version.
+            val init = type.methods.firstOrNull {
+                it.name == "init" && it.parameterTypes.firstOrNull() == Map::class.java
+            } ?: error("当前 Layoutlib Bridge 没有公开 init() 方法")
+            val logType = init.parameterTypes.last()
+            val log = if (logType.isInterface) {
+                createProxy(logType) { method, args ->
+                    if (method == "error" || method == "warning" || method == "logAndroidFramework") {
+                        android.util.Log.w(
+                            "LayoutlibPreview",
+                            args?.joinToString(" ") { it?.toString().orEmpty() }.orEmpty()
+                        )
+                    }
+                    null
                 }
-                null
+            } else {
+                logType.getDeclaredConstructor().newInstance()
             }
 
             // Layoutlib expects platform font/ICU data and its JNI library directory.
             val fonts = File("/system/fonts")
             require(fonts.isDirectory) { "设备缺少 /system/fonts" }
-            val init = type.methods.firstOrNull {
-                it.name == "init" && it.parameterTypes.firstOrNull() == Map::class.java
-            } ?: error("当前 Layoutlib Bridge 没有公开 init() 方法")
 
             val initialized = when (init.parameterTypes.size) {
                 4 -> init.invoke(
