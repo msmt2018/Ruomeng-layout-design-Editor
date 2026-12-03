@@ -4,11 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,10 +28,8 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.roundToInt
 
 @Composable
 fun DesignerComponentWindow(
@@ -52,7 +51,12 @@ fun DesignerComponentWindow(
     val muted = Color(0xFF9AA2B1)
     val header = Color(0xFF252932)
     Box(
-        Modifier.offset(x.dp, y.dp).zIndex(if (focused) 10f else 0f)
+        Modifier.pointerInput(title) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                onFocus()
+            }
+        }.offset(x.dp, y.dp).zIndex(if (focused) 10f else 0f)
             .width(width.dp)
             .height(if (minimized) 36.dp else height.dp)
             .shadow(16.dp, RoundedCornerShape(6.dp))
