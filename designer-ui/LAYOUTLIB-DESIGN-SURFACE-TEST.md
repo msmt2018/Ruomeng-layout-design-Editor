@@ -1,6 +1,6 @@
 # Layoutlib Design Surface experiment
 
-This screen is an isolated Android-process compatibility probe for four published Layoutlib artifacts: layoutlib, layoutlib-api, layoutlib-resources and layoutlib-runtime, all pinned to 17.0.4.
+This screen is an isolated Android-process compatibility probe for four published Layoutlib artifacts: layoutlib, layoutlib-api, layoutlib-resources and layoutlib-runtime, with layoutlib, layoutlib-resources and layoutlib-runtime pinned to 17.0.4; layoutlib-api follows the Android tools release version 32.6.0-alpha07.
 
 The XML fixture is loaded from assets and parsed with Android XmlPullParser. The screen separately probes whether the Layoutlib Bridge and desktop AWT image classes can be loaded. Its visual canvas is explicitly a Compose fallback, not a Layoutlib render.
 
