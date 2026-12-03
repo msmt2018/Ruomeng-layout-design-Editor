@@ -8,7 +8,6 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
-import java.io.BufferedReader
 
 /**
  * Android Studio device-art resource reader and compositor.
@@ -51,8 +50,6 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
         fun child(name: String): Node? = children.firstOrNull { it.name == name }
         fun value(name: String): String? = values[name]
     }
-
-    private data class Part(val name: String, val x: Int, val y: Int)
 
     private data class ArtLayout(
         val width: Int,
