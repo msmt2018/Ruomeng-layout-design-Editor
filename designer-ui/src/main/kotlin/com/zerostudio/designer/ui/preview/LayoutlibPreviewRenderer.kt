@@ -3,19 +3,21 @@ package com.zerostudio.designer.ui.preview
 import android.content.Context
 import android.graphics.Bitmap
 import java.io.File
+import java.io.StringReader
 import java.lang.reflect.Proxy
 
 /**
- * Minimal in-process adapter for the public Layoutlib Bridge API.
+ * Minimal in-process adapter for the published Layoutlib Bridge API.
  *
- * The adapter deliberately uses reflection so the Android app can compile even when
- * Layoutlib's host-side classes reference unavailable desktop types. Runtime failures
- * are returned to the demo instead of being replaced with a fabricated preview.
+ * The fixed fixture is passed to Layoutlib as an XML pull parser. The preview bitmap and
+ * ViewInfo geometry are read back from the real RenderSession. There is deliberately no
+ * fallback View tree or synthetic image.
  */
 class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
     private val appContext = context.applicationContext
     private var bridge: Any? = null
     private var bridgeClass: Class<*>? = null
+    private var layoutLog: Any? = null
 
     data class Initialization(
         val initialized: Boolean,
@@ -36,82 +38,73 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
         val views: List<RenderedView>
     )
 
-    /**
-     * Loads the real Bridge implementation and invokes Bridge.init(...).
-     * No fallback renderer is used if the Layoutlib runtime cannot initialize.
-     */
     fun initialize(): Initialization {
         if (bridge != null) {
             return Initialization(true, "Layoutlib Bridge 已初始化", bridgeClass?.name)
         }
 
         return try {
-            val type = appContext.classLoader.loadClass("com.android.layoutlib.bridge.Bridge")
+            val loader = appContext.classLoader
+            val type = loader.loadClass("com.android.layoutlib.bridge.Bridge")
             val instance = type.getDeclaredConstructor().newInstance()
-            val logType = appContext.classLoader.loadClass(
-                "com.android.ide.common.rendering.api.ILayoutLog"
-            )
-            val log = Proxy.newProxyInstance(
-                logType.classLoader,
-                arrayOf(logType)
-            ) { _, method, args ->
-                when (method.name) {
-                    "toString" -> "AndroidLayoutlibPreviewLog"
-                    "hashCode" -> System.identityHashCode(this)
-                    "equals" -> false
-                    else -> defaultValue(method.returnType).also {
-                        if (method.name == "error" || method.name == "warning") {
-                            android.util.Log.w(
-                                "LayoutlibPreview",
-                                args?.joinToString(" ") { it?.toString().orEmpty() }.orEmpty()
-                            )
-                        }
-                    }
+            val logType = loader.loadClass("com.android.ide.common.rendering.api.ILayoutLog")
+            val log = createProxy(logType) { method, args ->
+                if (method == "error" || method == "warning" || method == "logAndroidFramework") {
+                    android.util.Log.w(
+                        "LayoutlibPreview",
+                        args?.joinToString(" ") { it?.toString().orEmpty() }.orEmpty()
+                    )
                 }
+                null
             }
 
-            // Use the real device font directory for this on-device compatibility test.
-            val fontDirectory = File("/system/fonts")
-            require(fontDirectory.isDirectory) { "设备缺少 /system/fonts" }
+            // Layoutlib expects platform font/ICU data and its JNI library directory.
+            val fonts = File("/system/fonts")
+            require(fonts.isDirectory) { "设备缺少 /system/fonts" }
             val init = type.methods.firstOrNull {
                 it.name == "init" && it.parameterTypes.firstOrNull() == Map::class.java
             } ?: error("当前 Layoutlib Bridge 没有公开 init() 方法")
 
-            val platformProperties = emptyMap<String, String>()
-            val enumValueMap = emptyMap<String, Map<String, Int>>()
             val initialized = when (init.parameterTypes.size) {
-                4 -> init.invoke(instance, platformProperties, fontDirectory, enumValueMap, log)
+                4 -> init.invoke(
+                    instance,
+                    emptyMap<String, String>(),
+                    fonts,
+                    emptyMap<String, Map<String, Int>>(),
+                    log
+                )
                 8 -> {
-                    val icuDirectory = sequenceOf(
+                    val icu = sequenceOf(
                         File("/apex/com.android.i18n/etc/icu"),
                         File("/system/usr/icu")
                     ).firstOrNull { it.isDirectory } ?: File("/system/usr/icu")
-                    val hyphenDirectory = File("/system/usr/hyphen-data")
-                    val keyboardDirectories = arrayOf(
+                    val hyphen = File("/system/usr/hyphen-data")
+                    val keyboardPaths = arrayOf(
                         "/system/usr/keylayout",
                         "/system/usr/idc"
                     ).filter { File(it).isDirectory }.toTypedArray()
                     init.invoke(
                         instance,
-                        platformProperties,
-                        fontDirectory,
+                        emptyMap<String, String>(),
+                        fonts,
                         appContext.applicationInfo.nativeLibraryDir,
-                        icuDirectory.absolutePath,
-                        hyphenDirectory.absolutePath,
-                        keyboardDirectories,
-                        enumValueMap,
+                        icu.absolutePath,
+                        hyphen.absolutePath,
+                        keyboardPaths,
+                        emptyMap<String, Map<String, Int>>(),
                         log
                     )
                 }
-                else -> error("不支持的 Layoutlib Bridge.init() 参数数量：${init.parameterTypes.size}")
+                else -> error("不支持的 Bridge.init() 参数数量：${init.parameterTypes.size}")
             } as? Boolean ?: false
 
             if (!initialized) {
                 runCatching { type.getMethod("dispose").invoke(instance) }
                 Initialization(false, "Layoutlib Bridge.init() 返回 false", type.name)
             } else {
-                bridgeClass = type
                 bridge = instance
+                bridgeClass = type
+                layoutLog = log
                 Initialization(true, "Layoutlib Bridge 初始化成功", type.name)
             }
         } catch (failure: Throwable) {
@@ -123,12 +116,143 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
         }
     }
 
+    /** Load the committed XML fixture and send it through Bridge.createSession(). */
+    fun renderFixedXml(): Frame {
+        check(bridge != null) { "请先成功初始化 Layoutlib Bridge" }
+        val xml = appContext.assets.open("layout-preview/activity_preview.xml")
+            .bufferedReader()
+            .use { it.readText() }
+        val params = createSessionParams(xml)
+        return render(params)
+    }
+
     /**
-     * Renders a real SessionParams instance through Bridge.createSession().
+     * Creates the smallest SessionParams supported by the public API.
      *
-     * SessionParams is supplied by the resource/session bootstrapper; this method does
-     * not synthesize a render tree or replace the returned image with a mock.
+     * The fixture intentionally uses framework widgets only. Empty project resource maps
+     * are sufficient for this resource-free test layout; the selected framework theme is
+     * resolved by Layoutlib's ResourceResolver.
      */
+    private fun createSessionParams(xml: String): Any {
+        val loader = appContext.classLoader
+        val parserType = loader.loadClass("org.kxml2.io.KXmlParser")
+        val parser = parserType.getDeclaredConstructor().newInstance()
+        parserType.getMethod("setFeature", String::class.java, Boolean::class.javaPrimitiveType)
+            .invoke(parser, "http://xmlpull.org/v1/doc/features.html#process-namespaces", true)
+        parserType.getMethod("setInput", java.io.Reader::class.java)
+            .invoke(parser, StringReader(xml))
+
+        val pullParserType = loader.loadClass("com.android.ide.common.rendering.api.ILayoutPullParser")
+        val layoutParser = createProxy(pullParserType) { method, args ->
+            when (method) {
+                "getLayoutNamespace", "getViewCookie", "getParser" -> null
+                "getAaptDeclaredAttrs" -> emptyMap<Any, Any>()
+                else -> invokeIfPresent(parser, method, args)
+            }
+        }
+
+        val resolverType = loader.loadClass("com.android.ide.common.resources.ResourceResolver")
+        val resolverFactory = resolverType.methods.firstOrNull {
+            it.name == "create" && it.parameterTypes.size == 4
+        } ?: error("找不到 ResourceResolver.create(project, framework, theme, isProjectTheme)")
+        val resolver = resolverFactory.invoke(
+            null,
+            emptyMap<Any, Any>(),
+            emptyMap<Any, Any>(),
+            "Theme.Material.Light.NoActionBar",
+            false
+        )
+
+        val hardwareType = loader.loadClass("com.android.ide.common.rendering.api.HardwareConfig")
+        val hardware = createHardwareConfig(hardwareType)
+
+        val callbackType = loader.loadClass("com.android.ide.common.rendering.api.IProjectCallback")
+        val callback = createProxy(callbackType) { _, _ -> null }
+
+        val paramsType = loader.loadClass("com.android.ide.common.rendering.api.SessionParams")
+        val constructor = paramsType.constructors.firstOrNull {
+            it.parameterTypes.size in 9..10 &&
+                it.parameterTypes.any { p -> p.isInstance(layoutParser) } &&
+                it.parameterTypes.any { p -> p.isInstance(hardware) } &&
+                it.parameterTypes.any { p -> p.isInstance(resolver) }
+        } ?: error("找不到兼容当前 Layoutlib API 的 SessionParams 构造函数")
+
+        var intArgument = 0
+        val args = constructor.parameterTypes.map { parameter ->
+            when {
+                parameter.isInstance(layoutParser) -> layoutParser
+                parameter.isEnum && parameter.simpleName == "RenderingMode" ->
+                    enumValue(parameter, "NORMAL")
+                parameter.isInstance(hardware) -> hardware
+                parameter.isInstance(resolver) -> resolver
+                parameter.isInstance(callback) -> callback
+                layoutLog != null && parameter.isInstance(layoutLog) -> layoutLog
+                parameter == Int::class.javaPrimitiveType -> {
+                    val value = if (intArgument++ == 0) 21 else if (intArgument == 2) 35 else 0
+                    value
+                }
+                parameter == Any::class.java -> "ruomeng-layoutlib-preview"
+                else -> null
+            }
+        }.toTypedArray()
+
+        val params = constructor.newInstance(*args)
+        runCatching { paramsType.getMethod("setExtendedViewInfoMode", Boolean::class.javaPrimitiveType).invoke(params, true) }
+        runCatching { paramsType.getMethod("setForceNoDecor").invoke(params) }
+        return params
+    }
+
+    private fun createHardwareConfig(type: Class<*>): Any {
+        val constructor = type.constructors.firstOrNull {
+            it.parameterTypes.size >= 8 &&
+                it.parameterTypes[0] == Int::class.javaPrimitiveType &&
+                it.parameterTypes[1] == Int::class.javaPrimitiveType
+        } ?: error("找不到 HardwareConfig 构造函数")
+
+        return constructor.newInstance(*constructor.parameterTypes.mapIndexed { index, parameter ->
+            when {
+                index == 0 -> 393
+                index == 1 -> 852
+                parameter == Float::class.javaPrimitiveType -> 160f
+                parameter == Double::class.javaPrimitiveType -> 160.0
+                parameter == Boolean::class.javaPrimitiveType -> true
+                parameter.isEnum && parameter.simpleName == "Density" -> enumValue(parameter, "MEDIUM")
+                parameter.isEnum && parameter.simpleName == "ScreenSize" -> enumValue(parameter, "NORMAL")
+                parameter.isEnum && parameter.simpleName == "ScreenOrientation" -> enumValue(parameter, "PORTRAIT")
+                parameter.isEnum && parameter.simpleName == "ScreenRoundness" -> enumValue(parameter, "NOTROUND")
+                else -> null
+            }
+        }.toTypedArray())
+    }
+
+    private fun enumValue(type: Class<*>, preferred: String): Any =
+        type.enumConstants?.firstOrNull { (it as Enum<*>).name == preferred }
+            ?: type.enumConstants?.firstOrNull()
+            ?: error("枚举没有可用值：${type.name}")
+
+    private fun createProxy(
+        type: Class<*>,
+        call: (method: String, args: Array<out Any?>?) -> Any?
+    ): Any {
+        require(type.isInterface) { "Layoutlib bridge contract 不是接口：${type.name}" }
+        return Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { proxy, method, args ->
+            when (method.name) {
+                "toString" -> type.simpleName + "Proxy"
+                "hashCode" -> System.identityHashCode(proxy)
+                "equals" -> proxy === args?.firstOrNull()
+                else -> call(method.name, args) ?: defaultValue(method.returnType)
+            }
+        }
+    }
+
+    private fun invokeIfPresent(target: Any, name: String, args: Array<out Any?>?): Any? {
+        val values = args ?: emptyArray()
+        val method = target.javaClass.methods.firstOrNull {
+            it.name == name && it.parameterTypes.size == values.size
+        } ?: return null
+        return method.invoke(target, *values)
+    }
+
     fun render(sessionParams: Any): Frame {
         val activeBridge = bridge ?: error("请先成功初始化 Layoutlib Bridge")
         val type = bridgeClass ?: error("Layoutlib Bridge 类型不可用")
@@ -194,14 +318,7 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
             val name = runCatching {
                 view.javaClass.getMethod("getName").invoke(view)?.toString()
             }.getOrNull() ?: view.javaClass.simpleName
-
-            result += RenderedView(
-                name = name,
-                left = int("getLeft"),
-                top = int("getTop"),
-                right = int("getRight"),
-                bottom = int("getBottom")
-            )
+            result += RenderedView(name, int("getLeft"), int("getTop"), int("getRight"), int("getBottom"))
             val children = runCatching {
                 view.javaClass.getMethod("getChildren").invoke(view) as? Iterable<*>
             }.getOrNull()
@@ -213,11 +330,10 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
 
     override fun close() {
         val instance = bridge ?: return
-        runCatching {
-            bridgeClass?.getMethod("dispose")?.invoke(instance)
-        }
+        runCatching { bridgeClass?.getMethod("dispose")?.invoke(instance) }
         bridge = null
         bridgeClass = null
+        layoutLog = null
     }
 
     private fun defaultValue(type: Class<*>): Any? = when (type) {
