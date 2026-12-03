@@ -24,6 +24,11 @@ class DeviceArtRendererTest {
             PreviewDevice.PIXEL_TABLET to (2798 to 1837),
             PreviewDevice.TV_4K to (3912 to 2356)
         )
+        val expectedDisplayOrigins = mapOf(
+            PreviewDevice.PIXEL_9_PRO_FOLD to (62 to 62),
+            PreviewDevice.PIXEL_TABLET to (119 to 117),
+            PreviewDevice.TV_4K to (39 to 33)
+        )
 
         expected.forEach { (device, dimensions) ->
             val screen = Bitmap.createBitmap(
@@ -39,6 +44,19 @@ class DeviceArtRendererTest {
                 try {
                     assertEquals("${device.id} canvas width", dimensions.first, composed.width)
                     assertEquals("${device.id} canvas height", dimensions.second, composed.height)
+                    val expectedOrigin = expectedDisplayOrigins.getValue(device)
+                    assertEquals("${device.id} display left", expectedOrigin.first, displayBounds.left)
+                    assertEquals("${device.id} display top", expectedOrigin.second, displayBounds.top)
+                    assertEquals(
+                        "${device.id} display right",
+                        expectedOrigin.first + device.widthPx,
+                        displayBounds.right
+                    )
+                    assertEquals(
+                        "${device.id} display bottom",
+                        expectedOrigin.second + device.heightPx,
+                        displayBounds.bottom
+                    )
                     val centerX = (displayBounds.left + displayBounds.right) / 2
                     val centerY = (displayBounds.top + displayBounds.bottom) / 2
                     assertEquals(
