@@ -103,11 +103,12 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
                 runCatching { type.getMethod("dispose").invoke(instance) }
                 Initialization(false, "Layoutlib Bridge.init() 返回 false", type.name)
             } else {
+                val renderLog = loader.loadClass("com.android.ide.common.rendering.api.LayoutLog")
+                    .getDeclaredConstructor().newInstance()
                 bridge = instance
                 bridgeClass = type
                 layoutLog = log
-                sessionLog = loader.loadClass("com.android.ide.common.rendering.api.LayoutLog")
-                    .getDeclaredConstructor().newInstance()
+                sessionLog = renderLog
                 Initialization(true, "Layoutlib Bridge 初始化成功", type.name)
             }
         } catch (failure: Throwable) {
