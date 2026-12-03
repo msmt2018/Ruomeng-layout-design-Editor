@@ -52,12 +52,19 @@ fun LayoutlibDesignSurfaceDemo(
     snapshot: DesignSurfaceSnapshot = remember { createDemoScene() },
     onSelectionChanged: (DesignSurfaceNode?) -> Unit = {},
 ) {
-    var selectedId by remember(snapshot) {
-        mutableStateOf(snapshot.nodes.firstOrNull { it.id == "hero" }?.id ?: snapshot.nodes.firstOrNull()?.id)
+    var interactionState by remember(snapshot) {
+        mutableStateOf(
+            DesignSurfaceInteractionState(
+                selectedNodeIds = setOfNotNull(
+                    snapshot.nodes.firstOrNull { it.id == "hero" }?.id
+                        ?: snapshot.nodes.firstOrNull()?.id,
+                ),
+            ),
+        )
     }
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
-    val selectedNode = selectedId?.let(snapshot::nodeById)
+    val selectedNode = interactionState.selectedNodeIds.firstOrNull()?.let(snapshot::nodeById)
     val deviceFrame = snapshot.deviceFrame
 
     Column(
@@ -109,10 +116,8 @@ fun LayoutlibDesignSurfaceDemo(
                             )
                             val canvasPoint = transform.toScene(tap)
                             val node = snapshot.hitTest(canvasPoint - snapshot.screenOrigin)
-                            if (node != null) {
-                                selectedId = node.id
-                                onSelectionChanged(node)
-                            }
+                            interactionState = interactionState.select(node?.id)
+                            onSelectionChanged(node)
                         }
                     }
                     .pointerInput(Unit) {
