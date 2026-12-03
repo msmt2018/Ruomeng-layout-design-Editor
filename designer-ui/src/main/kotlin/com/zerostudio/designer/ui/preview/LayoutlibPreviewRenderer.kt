@@ -173,8 +173,7 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
         val hardwareType = loader.loadClass("com.android.ide.common.rendering.api.HardwareConfig")
         val hardware = createHardwareConfig(hardwareType)
 
-        val callbackType = loader.loadClass("com.android.ide.common.rendering.api.IProjectCallback")
-        val callback = createProxy(callbackType) { _, _ -> null }
+        val callback = MinimalLayoutlibCallback()
 
         val paramsType = loader.loadClass("com.android.ide.common.rendering.api.SessionParams")
         val constructor = paramsType.constructors.firstOrNull {
@@ -192,7 +191,7 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
                     enumValue(parameter, "NORMAL")
                 parameter.name == hardwareType.name -> hardware
                 parameter.isInstance(resolver) && parameter != Any::class.java -> resolver
-                parameter.name == callbackType.name -> callback
+                parameter.isInstance(callback) && parameter != Any::class.java -> callback
                 sessionLog != null && parameter.isInstance(sessionLog) && parameter != Any::class.java -> sessionLog
                 layoutLog != null && parameter.isInstance(layoutLog) && parameter != Any::class.java -> layoutLog
                 parameter == Int::class.javaPrimitiveType -> {
