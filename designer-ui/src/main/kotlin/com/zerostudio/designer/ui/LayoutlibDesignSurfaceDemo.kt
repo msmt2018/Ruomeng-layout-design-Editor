@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
@@ -197,7 +197,7 @@ fun LayoutlibDesignSurfaceDemo(modifier: Modifier = Modifier) {
                             },
                             modifier = Modifier
                                 .offset(x = screenLeft, y = screenTop)
-                                .size(width = viewWidthDp, height = viewHeightDp)
+                                .requiredSize(width = viewWidthDp, height = viewHeightDp)
                                 .graphicsLayer {
                                     transformOrigin = TransformOrigin(0f, 0f)
                                     scaleX = screenWidth / viewWidthDp
