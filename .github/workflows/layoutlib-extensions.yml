@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "source/layoutlib-extensions/**"
+      - "designer-ui/**"
       - "settings.gradle.kts"
       - "gradle/**"
       - "build-logic/**"
@@ -32,6 +33,7 @@ jobs:
           fetch-depth: 1
           sparse-checkout: |
             app
+            designer-ui
             build-logic
             core/syntax-i18n
             gradle
