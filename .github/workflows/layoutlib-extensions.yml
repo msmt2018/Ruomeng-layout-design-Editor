@@ -34,7 +34,9 @@ jobs:
           sparse-checkout: |
             app
             designer-ui
+            designer/artwork/resources
             build-logic
+            core/androidfw
             core/syntax-i18n
             gradle
             xml/aaptcompiler
