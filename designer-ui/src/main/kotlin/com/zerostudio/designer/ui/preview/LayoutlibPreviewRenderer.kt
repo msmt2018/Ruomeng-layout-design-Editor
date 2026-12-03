@@ -70,9 +70,9 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
                 }
             }
 
-            val fontDirectory = File(appContext.filesDir, "layoutlib/fonts").apply {
-                mkdirs()
-            }
+            // Use the real device font directory for this on-device compatibility test.
+            val fontDirectory = File("/system/fonts")
+            require(fontDirectory.isDirectory) { "设备缺少 /system/fonts" }
             val init = type.methods.firstOrNull {
                 it.name == "init" && it.parameterTypes.firstOrNull() == Map::class.java
             } ?: error("当前 Layoutlib Bridge 没有公开 init() 方法")
@@ -82,10 +82,15 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
             val initialized = when (init.parameterTypes.size) {
                 4 -> init.invoke(instance, platformProperties, fontDirectory, enumValueMap, log)
                 8 -> {
-                    val dataRoot = File(appContext.filesDir, "layoutlib").apply { mkdirs() }
-                    val icuDirectory = File(dataRoot, "icu").apply { mkdirs() }
-                    val hyphenDirectory = File(dataRoot, "hyphen").apply { mkdirs() }
-                    val keyboardDirectory = File(dataRoot, "keyboards").apply { mkdirs() }
+                    val icuDirectory = sequenceOf(
+                        File("/apex/com.android.i18n/etc/icu"),
+                        File("/system/usr/icu")
+                    ).firstOrNull { it.isDirectory } ?: File("/system/usr/icu")
+                    val hyphenDirectory = File("/system/usr/hyphen-data")
+                    val keyboardDirectories = arrayOf(
+                        "/system/usr/keylayout",
+                        "/system/usr/idc"
+                    ).filter { File(it).isDirectory }.toTypedArray()
                     init.invoke(
                         instance,
                         platformProperties,
@@ -93,7 +98,7 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
                         appContext.applicationInfo.nativeLibraryDir,
                         icuDirectory.absolutePath,
                         hyphenDirectory.absolutePath,
-                        arrayOf(keyboardDirectory.absolutePath),
+                        keyboardDirectories,
                         enumValueMap,
                         log
                     )
