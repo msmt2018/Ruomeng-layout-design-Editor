@@ -80,6 +80,7 @@ data class DesignSurfaceTransform(
             pan: Offset = Offset.Zero,
         ): DesignSurfaceTransform {
             require(sceneWidth > 0 && sceneHeight > 0)
+            require(viewport.width > 0f && viewport.height > 0f) { "viewport dimensions must be positive" }
             require(zoom > 0f && zoom.isFinite())
             val fitScale = min(viewport.width / sceneWidth, viewport.height / sceneHeight)
             val scale = fitScale * zoom
