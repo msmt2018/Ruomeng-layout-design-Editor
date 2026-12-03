@@ -49,7 +49,7 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
             val type = appContext.classLoader.loadClass("com.android.layoutlib.bridge.Bridge")
             val instance = type.getDeclaredConstructor().newInstance()
             val logType = appContext.classLoader.loadClass(
-                "com.android.ide.common.rendering.api.LayoutLog"
+                "com.android.ide.common.rendering.api.ILayoutLog"
             )
             val log = Proxy.newProxyInstance(
                 logType.classLoader,
@@ -74,16 +74,32 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
                 mkdirs()
             }
             val init = type.methods.firstOrNull {
-                it.name == "init" && it.parameterTypes.size == 4
-            } ?: error("当前 Layoutlib Bridge 没有预期的 init(Map, File, Map, LayoutLog) 方法")
+                it.name == "init" && it.parameterTypes.firstOrNull() == Map::class.java
+            } ?: error("当前 Layoutlib Bridge 没有公开 init() 方法")
 
-            val initialized = init.invoke(
-                instance,
-                emptyMap<String, String>(),
-                fontDirectory,
-                emptyMap<String, Map<String, Int>>(),
-                log
-            ) as? Boolean ?: false
+            val platformProperties = emptyMap<String, String>()
+            val enumValueMap = emptyMap<String, Map<String, Int>>()
+            val initialized = when (init.parameterTypes.size) {
+                4 -> init.invoke(instance, platformProperties, fontDirectory, enumValueMap, log)
+                8 -> {
+                    val dataRoot = File(appContext.filesDir, "layoutlib").apply { mkdirs() }
+                    val icuDirectory = File(dataRoot, "icu").apply { mkdirs() }
+                    val hyphenDirectory = File(dataRoot, "hyphen").apply { mkdirs() }
+                    val keyboardDirectory = File(dataRoot, "keyboards").apply { mkdirs() }
+                    init.invoke(
+                        instance,
+                        platformProperties,
+                        fontDirectory,
+                        appContext.applicationInfo.nativeLibraryDir,
+                        icuDirectory.absolutePath,
+                        hyphenDirectory.absolutePath,
+                        arrayOf(keyboardDirectory.absolutePath),
+                        enumValueMap,
+                        log
+                    )
+                }
+                else -> error("不支持的 Layoutlib Bridge.init() 参数数量：${init.parameterTypes.size}")
+            } as? Boolean ?: false
 
             if (!initialized) {
                 runCatching { type.getMethod("dispose").invoke(instance) }
