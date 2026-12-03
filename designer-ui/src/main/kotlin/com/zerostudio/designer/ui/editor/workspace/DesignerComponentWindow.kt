@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +40,8 @@ fun DesignerComponentWindow(
     width: Float,
     height: Float,
     minimized: Boolean,
+    focused: Boolean,
+    onFocus: () -> Unit,
     onDrag: (Float, Float) -> Unit,
     onResize: (Float, Float) -> Unit,
     onMinimize: () -> Unit,
@@ -48,7 +52,7 @@ fun DesignerComponentWindow(
     val muted = Color(0xFF9AA2B1)
     val header = Color(0xFF252932)
     Box(
-        Modifier.offset { IntOffset(x.dp.roundToPx(), y.dp.roundToPx()) }
+        Modifier.offset(x.dp, y.dp).zIndex(if (focused) 10f else 0f)
             .width(width.dp)
             .height(if (minimized) 36.dp else height.dp)
             .shadow(16.dp, RoundedCornerShape(6.dp))
@@ -60,7 +64,7 @@ fun DesignerComponentWindow(
             Row(
                 Modifier.fillMaxWidth().height(36.dp).background(header)
                     .pointerInput(title) {
-                        detectDragGestures { change, drag ->
+                        detectDragGestures(onDragStart = { onFocus() }) { change, drag ->
                             change.consume()
                             onDrag(drag.x, drag.y)
                         }
@@ -82,7 +86,7 @@ fun DesignerComponentWindow(
                 Row(Modifier.fillMaxWidth().height(18.dp).background(Color(0xFF202329)), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     Text("${width.toInt()} × ${height.toInt()} dp", color = muted, fontSize = 7.sp, modifier = Modifier.padding(end = 6.dp))
                     Box(Modifier.size(22.dp).pointerInput(Unit) {
-                        detectDragGestures { change, drag ->
+                        detectDragGestures(onDragStart = { onFocus() }) { change, drag ->
                             change.consume()
                             onResize(drag.x, drag.y)
                         }
