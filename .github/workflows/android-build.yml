@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   assemble:
-    name: Build AAPT Compiler and XML PSI/Analysis/DOM Android Libraries
+    name: Build Android Libraries and Layoutlib API JVM Module
     runs-on: ubuntu-latest
     steps:
       - name: Configure Git SHA-256 object format
@@ -43,6 +43,7 @@ jobs:
             xml/xml-structure-view-api
             xml/xml-psi-impl
             xml/dom-openapi
+            source/layoutlib-api
 
       - name: Set up JDK 25
         uses: actions/setup-java@v4
@@ -85,7 +86,7 @@ jobs:
           # Maven Central occasionally rate-limits parallel artifact downloads (HTTP 429).
           # Retry only that transient failure; fail immediately for source/configuration errors.
           for attempt in 1 2 3; do
-            if ./gradlew --max-workers=2 --configure-on-demand :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug :xml-analysis-api:assembleDebug :xml-structure-view-api:assembleDebug :xml-psi-impl:assembleDebug :xml-dom-openapi:assembleDebug --stacktrace > gradle-build.log 2>&1; then
+            if ./gradlew --max-workers=2 --configure-on-demand :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug :xml-analysis-api:assembleDebug :xml-structure-view-api:assembleDebug :xml-psi-impl:assembleDebug :xml-dom-openapi:assembleDebug :layoutlib-api:test --stacktrace > gradle-build.log 2>&1; then
               cat gradle-build.log
               exit 0
             else
