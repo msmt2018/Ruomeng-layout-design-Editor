@@ -77,7 +77,7 @@ private val deviceProfiles = listOf(
     )
 )
 
-private data class DeviceArtGeometry(
+internal data class DeviceArtGeometry(
     val outerWidth: Int,
     val outerHeight: Int,
     val screenX: Int,
@@ -89,7 +89,7 @@ private data class DeviceArtGeometry(
 }
 
 /** Reads the official artwork layout descriptor rather than duplicating its coordinates. */
-private fun loadDeviceArtGeometry(context: Context, assetPath: String): DeviceArtGeometry {
+internal fun loadDeviceArtGeometry(context: Context, assetPath: String): DeviceArtGeometry {
     val source = context.assets.open(assetPath).bufferedReader().use { it.readText() }
     val outer = Regex("""layouts\s*\{\s*landscape\s*\{\s*width\s+(\d+)\s+height\s+(\d+)""")
         .find(source)?.groupValues ?: error("Missing outer layout size in $assetPath")
