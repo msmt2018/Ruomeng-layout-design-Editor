@@ -248,16 +248,18 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
             when {
                 index == 0 -> device.widthPx
                 index == 1 -> device.heightPx
-                parameter == Float::class.javaPrimitiveType -> device.densityDpi.toFloat()
-                parameter == Double::class.javaPrimitiveType -> device.densityDpi.toDouble()
+                parameter == Float::class.javaPrimitiveType -> if (index == 3) device.xdpi else device.ydpi
+                parameter == Double::class.javaPrimitiveType -> if (index == 3) device.xdpi.toDouble() else device.ydpi.toDouble()
                 parameter == Boolean::class.javaPrimitiveType -> true
                 parameter.isEnum && parameter.simpleName == "Density" -> enumValue(parameter, when {
+                    device.densityDpi >= 560 -> "XXXHIGH"
                     device.densityDpi >= 400 -> "XXHIGH"
+                    device.densityDpi >= 320 -> "XHIGH"
                     device.densityDpi >= 240 -> "HIGH"
                     device.densityDpi >= 160 -> "MEDIUM"
                     else -> "LOW"
                 })
-                parameter.isEnum && parameter.simpleName == "ScreenSize" -> enumValue(parameter, "NORMAL")
+                parameter.isEnum && parameter.simpleName == "ScreenSize" -> enumValue(parameter, device.screenSize)
                 parameter.isEnum && parameter.simpleName == "ScreenOrientation" -> enumValue(
                     parameter,
                     if (device.widthPx >= device.heightPx) "LANDSCAPE" else "PORTRAIT"
