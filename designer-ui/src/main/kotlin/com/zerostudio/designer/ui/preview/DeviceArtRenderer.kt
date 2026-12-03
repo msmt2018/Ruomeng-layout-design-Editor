@@ -88,7 +88,11 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
             "设备配置分辨率与 device-art layout 不一致：${device.title} " +
                 "${device.widthPx}x${device.heightPx} != ${layout.displayWidth}x${layout.displayHeight}"
         }
-        require(screen.width > 0 && screen.height > 0) { "Layoutlib 返回的屏幕位图尺寸无效" }
+        require(screen.width == layout.displayWidth && screen.height == layout.displayHeight) {
+            "Layoutlib 输出尺寸必须与设备真实显示区域一致：${device.title} " +
+                "${screen.width}x${screen.height} != " +
+                "${layout.displayWidth}x${layout.displayHeight}；禁止通过缩放掩盖配置错误"
+        }
 
         val output = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
         try {
