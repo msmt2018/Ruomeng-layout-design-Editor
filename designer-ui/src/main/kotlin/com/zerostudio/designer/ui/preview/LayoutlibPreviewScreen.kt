@@ -219,7 +219,7 @@ fun LayoutlibPreviewScreen(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodySmall
         )
         Text(
-            "设备素材：assets/device-art-resources · XML：assets/layout-preview/activity_preview.xml",
+            "设备素材：designer/artwork/resources/device-art-resources · XML：assets/layout-preview/activity_preview.xml",
             color = Color(0xFF9AA4B2),
             style = MaterialTheme.typography.labelSmall
         )
