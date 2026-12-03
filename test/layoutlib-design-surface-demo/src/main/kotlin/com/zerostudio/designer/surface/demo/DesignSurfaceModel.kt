@@ -39,6 +39,7 @@ data class DesignSurfaceSnapshot(
     val heightPx: Int,
     val nodes: List<DesignSurfaceNode>,
     val image: ImageBitmap? = null,
+    val deviceFrame: DesignSurfaceDeviceFrame? = null,
 ) {
     init {
         require(widthPx > 0) { "widthPx must be positive" }
