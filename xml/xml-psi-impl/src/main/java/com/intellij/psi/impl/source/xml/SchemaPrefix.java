@@ -43,6 +43,15 @@ public class SchemaPrefix extends RenameableFakePsiElement {
     return XmlPsiBundle.message("xml.namespace.prefix");
   }
 
+  /**
+   * The Android surface does not render IntelliJ Swing icons. Keep the
+   * platform metadata contract without introducing a desktop icon dependency.
+   */
+  @Override
+  public javax.swing.Icon getIcon() {
+    return null;
+  }
+
   @Override
   public int getTextOffset() {
     return getParent().getTextRange().getStartOffset() + myRange.getStartOffset();
