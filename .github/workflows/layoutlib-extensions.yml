@@ -43,6 +43,7 @@ jobs:
             xml/xml-structure-view-api
             xml/xml-psi-impl
             xml/dom-openapi
+            source/layoutlib-api
             source/layoutlib-extensions
 
       - name: Set up JDK 25
