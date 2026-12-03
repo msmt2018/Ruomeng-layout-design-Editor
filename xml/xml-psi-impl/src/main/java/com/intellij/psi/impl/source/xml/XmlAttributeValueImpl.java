@@ -8,7 +8,6 @@ import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.HintedReferenceHost;
 import com.intellij.psi.LiteralTextEscaper;
-import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiLanguageInjectionHost;
 import com.intellij.psi.PsiReference;
@@ -138,11 +137,6 @@ public class XmlAttributeValueImpl extends XmlElementImpl
   @Override
   public @NotNull LiteralTextEscaper<XmlAttributeValueImpl> createLiteralTextEscaper() {
     return new XmlAttributeLiteralEscaper(this);
-  }
-
-  @Override
-  public String getName(final PsiElement context) {
-    return getValue();
   }
 
   public String getName() {
