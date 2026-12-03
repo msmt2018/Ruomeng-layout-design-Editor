@@ -179,22 +179,22 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
         val paramsType = loader.loadClass("com.android.ide.common.rendering.api.SessionParams")
         val constructor = paramsType.constructors.firstOrNull {
             it.parameterTypes.size in 9..10 &&
-                it.parameterTypes.any { p -> p.isInstance(layoutParser) } &&
-                it.parameterTypes.any { p -> p.isInstance(hardware) } &&
-                it.parameterTypes.any { p -> p.isInstance(resolver) }
+                it.parameterTypes.any { p -> p.name == pullParserType.name } &&
+                it.parameterTypes.any { p -> p.name == hardwareType.name } &&
+                it.parameterTypes.any { p -> p.isInstance(resolver) && p != Any::class.java }
         } ?: error("找不到兼容当前 Layoutlib API 的 SessionParams 构造函数")
 
         var intArgument = 0
         val args = constructor.parameterTypes.map { parameter ->
             when {
-                parameter.isInstance(layoutParser) -> layoutParser
+                parameter.name == pullParserType.name -> layoutParser
                 parameter.isEnum && parameter.simpleName == "RenderingMode" ->
                     enumValue(parameter, "NORMAL")
-                parameter.isInstance(hardware) -> hardware
-                parameter.isInstance(resolver) -> resolver
-                parameter.isInstance(callback) -> callback
-                layoutLog != null && parameter.isInstance(layoutLog) -> layoutLog
-                sessionLog != null && parameter.isInstance(sessionLog) -> sessionLog
+                parameter.name == hardwareType.name -> hardware
+                parameter.isInstance(resolver) && parameter != Any::class.java -> resolver
+                parameter.name == callbackType.name -> callback
+                sessionLog != null && parameter.isInstance(sessionLog) && parameter != Any::class.java -> sessionLog
+                layoutLog != null && parameter.isInstance(layoutLog) && parameter != Any::class.java -> layoutLog
                 parameter == Int::class.javaPrimitiveType -> {
                     val value = if (intArgument++ == 0) 21 else if (intArgument == 2) 35 else 0
                     value
