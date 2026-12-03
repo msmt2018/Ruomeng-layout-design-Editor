@@ -67,7 +67,7 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
 
     fun compose(device: PreviewDevice, screen: Bitmap): Bitmap {
         val root = "device-art-resources/${device.assetDirectory}"
-        val layoutText = context.assets.open("$root/layout").bufferedReader().use(BufferedReader::readText)
+        val layoutText = context.assets.open("$root/layout").bufferedReader().use { it.readText() }
         val layout = parseLayout(layoutText, root)
         require(screen.width > 0 && screen.height > 0) { "Layoutlib 返回的屏幕位图尺寸无效" }
 
