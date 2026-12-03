@@ -129,9 +129,9 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
     /**
      * Creates the smallest SessionParams supported by the public API.
      *
-     * The fixture intentionally uses framework widgets only. Empty project resource maps
-     * are sufficient for this resource-free test layout; the selected framework theme is
-     * resolved by Layoutlib's ResourceResolver.
+     * The fixture intentionally uses framework widgets only. This first test bootstrap
+     * supplies an empty resource map; missing framework resource/theme data must surface
+     * as a Layoutlib render error rather than being hidden by a fake preview.
      */
     private fun createSessionParams(xml: String): Any {
         val loader = appContext.classLoader
@@ -143,9 +143,12 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
             .invoke(parser, StringReader(xml))
 
         val pullParserType = loader.loadClass("com.android.ide.common.rendering.api.ILayoutPullParser")
+        val resourceNamespaceType = loader.loadClass("com.android.ide.common.rendering.api.ResourceNamespace")
+        val autoNamespace = resourceNamespaceType.getField("RES_AUTO").get(null)
         val layoutParser = createProxy(pullParserType) { method, args ->
             when (method) {
-                "getLayoutNamespace", "getViewCookie", "getParser" -> null
+                "getLayoutNamespace" -> autoNamespace
+                "getViewCookie", "getParser" -> null
                 "getAaptDeclaredAttrs" -> emptyMap<Any, Any>()
                 else -> invokeIfPresent(parser, method, args)
             }
