@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
+import android.graphics.Rect
 
 /**
  * Android Studio device-art resource reader and compositor.
@@ -66,6 +67,19 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
     )
 
     private val decoded = mutableMapOf<String, Bitmap>()
+
+    /** Returns the actual display rectangle in the composed device-art canvas coordinates. */
+    fun displayBounds(device: PreviewDevice): Rect {
+        val root = "device-art-resources/${device.assetDirectory}"
+        val layoutText = context.assets.open("$root/layout").bufferedReader().use { it.readText() }
+        val layout = parseLayout(layoutText, root)
+        return Rect(
+            layout.displayX,
+            layout.displayY,
+            layout.displayX + layout.displayWidth,
+            layout.displayY + layout.displayHeight
+        )
+    }
 
     fun compose(device: PreviewDevice, screen: Bitmap): Bitmap {
         val root = "device-art-resources/${device.assetDirectory}"
