@@ -23,19 +23,22 @@ enum class PreviewDevice(
     val assetDirectory: String,
     val widthPx: Int,
     val heightPx: Int,
-    val densityDpi: Int
+    val densityDpi: Int,
+    val xdpi: Float,
+    val ydpi: Float,
+    val screenSize: String
 ) {
     PIXEL_9_PRO_FOLD(
         "pixel_9_pro_fold", "Pixel 9 Pro Fold", "pixel_9_pro_fold/default",
-        2076, 2152, 420
+        2076, 2152, 420, 373.8f, 373.8f, "LARGE"
     ),
     PIXEL_TABLET(
         "pixel_tablet", "Pixel Tablet", "pixel_tablet",
-        2560, 1600, 240
+        2560, 1600, 320, 276.462f, 275.524f, "XLARGE"
     ),
     TV_4K(
         "tv_4k", "4K TV", "tv_4k",
-        3840, 2160, 160
+        3840, 2160, 320, 320f, 320f, "XLARGE"
     )
 }
 
@@ -69,6 +72,10 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
         val root = "device-art-resources/${device.assetDirectory}"
         val layoutText = context.assets.open("$root/layout").bufferedReader().use { it.readText() }
         val layout = parseLayout(layoutText, root)
+        require(layout.displayWidth == device.widthPx && layout.displayHeight == device.heightPx) {
+            "设备配置分辨率与 device-art layout 不一致：${device.title} "
+                + "${device.widthPx}x${device.heightPx} != ${layout.displayWidth}x${layout.displayHeight}"
+        }
         require(screen.width > 0 && screen.height > 0) { "Layoutlib 返回的屏幕位图尺寸无效" }
 
         val output = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
