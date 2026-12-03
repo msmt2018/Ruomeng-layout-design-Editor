@@ -44,7 +44,6 @@ include(
 
 project(":aaptcompiler").projectDir = file("xml/aaptcompiler")
 project(":xml-syntax").projectDir = file("xml/xml-syntax")
-project(":syntax-i18n").projectDir = file("core/syntax-i18n")
 
 project(":xml-parser").projectDir = file("xml/xml-parser")
 project(":xml-psi-api").projectDir = file("xml/xml-psi-api")
@@ -55,6 +54,5 @@ project(":xml-structure-view-api").projectDir = file("xml/xml-structure-view-api
 project(":xml-psi-impl").projectDir = file("xml/xml-psi-impl")
 project(":xml-dom-openapi").projectDir = file("xml/dom-openapi")
 
-project(":layoutlib-api").projectDir = file("source/layoutlib-api")
 
 project(":layoutlib-extensions").projectDir = file("source/layoutlib-extensions")
