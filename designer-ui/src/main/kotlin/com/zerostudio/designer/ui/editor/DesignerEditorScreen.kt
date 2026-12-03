@@ -404,7 +404,7 @@ fun DesignerEditorScreen(modifier: Modifier = Modifier) {
                 StatusBar(compact)
             }
             if (!compact && !medium && floatingToolsVisible) FloatingToolWindow(
-                modifier = Modifier.align(Alignment.TopEnd),
+                modifier = with(this@BoxWithConstraints) { Modifier.align(Alignment.TopEnd) },
                 selectedTab = floatingToolsTab, onSelectTab = { floatingToolsTab = it },
                 offsetX = floatingToolsX, offsetY = floatingToolsY,
                 width = floatingToolsWidth, height = floatingToolsHeight,
