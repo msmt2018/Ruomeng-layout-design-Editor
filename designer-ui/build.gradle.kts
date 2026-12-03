@@ -13,6 +13,7 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.kotlinx.coroutines.core)
 
     // The four published Layoutlib artifacts under test.
     implementation(libs.android.tools.layoutlib)
