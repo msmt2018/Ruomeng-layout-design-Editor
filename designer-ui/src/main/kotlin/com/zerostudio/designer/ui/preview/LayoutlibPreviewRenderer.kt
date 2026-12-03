@@ -18,6 +18,7 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
     private var bridge: Any? = null
     private var bridgeClass: Class<*>? = null
     private var layoutLog: Any? = null
+    private var sessionLog: Any? = null
 
     data class Initialization(
         val initialized: Boolean,
@@ -105,6 +106,8 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
                 bridge = instance
                 bridgeClass = type
                 layoutLog = log
+                sessionLog = loader.loadClass("com.android.ide.common.rendering.api.LayoutLog")
+                    .getDeclaredConstructor().newInstance()
                 Initialization(true, "Layoutlib Bridge 初始化成功", type.name)
             }
         } catch (failure: Throwable) {
@@ -190,6 +193,7 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
                 parameter.isInstance(resolver) -> resolver
                 parameter.isInstance(callback) -> callback
                 layoutLog != null && parameter.isInstance(layoutLog) -> layoutLog
+                sessionLog != null && parameter.isInstance(sessionLog) -> sessionLog
                 parameter == Int::class.javaPrimitiveType -> {
                     val value = if (intArgument++ == 0) 21 else if (intArgument == 2) 35 else 0
                     value
@@ -337,6 +341,7 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
         bridge = null
         bridgeClass = null
         layoutLog = null
+        sessionLog = null
     }
 
     private fun defaultValue(type: Class<*>): Any? = when (type) {
