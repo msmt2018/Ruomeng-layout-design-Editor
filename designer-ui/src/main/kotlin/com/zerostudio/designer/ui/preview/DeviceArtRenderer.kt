@@ -30,7 +30,7 @@ enum class PreviewDevice(
 ) {
     PIXEL_9_PRO_FOLD(
         "pixel_9_pro_fold", "Pixel 9 Pro Fold", "pixel_9_pro_fold/default",
-        2076, 2152, 420, 373.8f, 373.8f, "LARGE"
+        2076, 2152, 390, 373.8f, 373.8f, "LARGE"
     ),
     PIXEL_TABLET(
         "pixel_tablet", "Pixel Tablet", "pixel_tablet",
@@ -38,7 +38,7 @@ enum class PreviewDevice(
     ),
     TV_4K(
         "tv_4k", "4K TV", "tv_4k",
-        3840, 2160, 320, 320f, 320f, "XLARGE"
+        3840, 2160, 640, 320f, 320f, "XLARGE"
     )
 }
 
