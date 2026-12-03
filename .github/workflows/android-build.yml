@@ -30,6 +30,7 @@ jobs:
           sparse-checkout: |
             app
             designer-ui
+            test/layoutlib-design-surface-demo
             build-logic
             core/androidfw
             core/syntax-i18n
@@ -69,7 +70,7 @@ jobs:
         with:
           gradle-version: '9.7.0'
 
-      - name: Run Designer UI unit tests and assemble release APK
+      - name: Run Designer UI and Design Surface demo tests; assemble release artifacts
         run: |
           chmod +x ./gradlew
           ./gradlew --version
