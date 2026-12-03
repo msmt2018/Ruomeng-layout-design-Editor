@@ -166,7 +166,7 @@ fun LayoutNode.copyWithFreshIds(usedIds: MutableSet<String>): LayoutNode {
     fun allocateId(): String {
         var suffix = 1
         while ("node_copy_$suffix" in usedIds) suffix++
-        return "node_copy_$suffix".also(usedIds::add)
+        return "node_copy_$suffix".also { usedIds.add(it) }
     }
     return copy(
         id = allocateId(),
