@@ -321,7 +321,25 @@ class LayoutlibPreviewRenderer(context: Context) : AutoCloseable {
             ?: error("Bridge.createSession() 未返回 RenderSession")
 
         try {
-            val result = session.javaClass.getMethod("getResult").invoke(session)
+            // createSession() only creates the RenderSession; it does not execute the
+            // layout pass. Explicitly render before reading the result or image.
+            val renderMethod = session.javaClass.methods.firstOrNull {
+                it.name == "render" &&
+                    it.parameterTypes.size == 1 &&
+                    (it.parameterTypes[0] == java.lang.Long.TYPE ||
+                        it.parameterTypes[0] == java.lang.Integer.TYPE)
+            } ?: session.javaClass.methods.firstOrNull {
+                it.name == "render" && it.parameterTypes.isEmpty()
+            } ?: error("当前 Layoutlib RenderSession 没有可用的 render() 方法")
+
+            val renderedResult = when {
+                renderMethod.parameterTypes.isEmpty() -> renderMethod.invoke(session)
+                renderMethod.parameterTypes[0] == java.lang.Long.TYPE ->
+                    renderMethod.invoke(session, 10_000L)
+                else -> renderMethod.invoke(session, 10_000)
+            }
+            val result = renderedResult
+                ?: session.javaClass.getMethod("getResult").invoke(session)
             val success = result.javaClass.getMethod("isSuccess").invoke(result) as Boolean
             if (!success) {
                 val message = runCatching {
