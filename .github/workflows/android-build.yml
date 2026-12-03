@@ -46,6 +46,8 @@ jobs:
             source/layoutlib-api
             source/layoutlib-extensions
             source/layoutlib-loader
+            source/layoutlib-extensions
+            source/layoutlib-loader
 
       - name: Set up JDK 25
         uses: actions/setup-java@v4
@@ -88,7 +90,7 @@ jobs:
           # Maven Central occasionally rate-limits parallel artifact downloads (HTTP 429).
           # Retry only that transient failure; fail immediately for source/configuration errors.
           for attempt in 1 2 3; do
-            if ./gradlew --max-workers=2 --configure-on-demand :app:assembleDebug :designer-ui:assembleDebug :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug :xml-analysis-api:assembleDebug :designer-ui:testDebugUnitTest --stacktrace > gradle-build.log 2>&1; then
+            if ./gradlew --max-workers=2 --configure-on-demand :app:assembleDebug :designer-ui:assembleDebug :aaptcompiler:assembleDebug :xml-parser:assembleDebug :xml-psi-api:assembleDebug :xml-analysis-api:assembleDebug :designer-ui:testDebugUnitTest :layoutlib-loader:compileJava --stacktrace > gradle-build.log 2>&1; then
               cat gradle-build.log
               exit 0
             else
