@@ -11,6 +11,7 @@ android {
 
     sourceSets {
         getByName("main") {
+            java.setSrcDirs(emptyList<String>())
             java.srcDir(
                 fileTree("src/main/java") {
                     exclude(
@@ -24,6 +25,7 @@ android {
                     include("com/intellij/util/xml/ui/actions/generate/GenerateDomElementProvider.java")
                 }
             )
+            kotlin.setSrcDirs(emptyList<String>())
             kotlin.srcDir(
                 fileTree("src/main/kotlin") {
                     exclude(
@@ -32,7 +34,7 @@ android {
                     )
                 }
             )
-            resources.srcDirs("resources", "src/main/resources")
+            resources.setSrcDirs(listOf("resources", "src/main/resources"))
         }
     }
 }
