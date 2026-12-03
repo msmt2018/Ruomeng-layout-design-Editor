@@ -6,12 +6,13 @@ An isolated Android Gradle Compose library for iterating on the Layout Editor de
 
 - Phone viewport with fit-to-view, zoom controls, and pointer panning.
 - Tap-to-select nodes with z-index-aware hit testing and selected bounds.
+- Platform-independent Scene interaction state for additive selection, hover state, and reverse-direction marquee selection.
 - Immutable `DesignSurfaceSnapshot` and `DesignSurfaceNode` inputs.
 - Android `Bitmap` to `ImageBitmap` adapter with explicit bitmap ownership semantics.
 - Optional renderer `ImageBitmap` plus device frame back/front layers.
 - Screen-local node coordinates mapped into device-frame coordinates for rendering and hit testing.
 - Compact inspector readout with selected-node properties.
-- Unit tests for hit testing, transform round trips, duplicate IDs, and device-frame geometry.
+- Unit tests for hit testing, transform round trips, duplicate IDs, device-frame geometry, selection toggling, and marquee intersection.
 
 ## Renderer boundary
 
