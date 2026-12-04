@@ -62,6 +62,7 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
         val artworkY: Int,
         val background: String,
         val mask: String?,
+        val maskIsCutout: Boolean,
         val foreground: String?
     )
 
@@ -115,14 +116,32 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
 
                 layout.mask?.let { maskPath ->
                     val mask = bitmap(maskPath)
+                    // Device-art mask assets are authored in artwork-canvas coordinates,
+                    // not display-local coordinates. Crop the display window from the full
+                    // artwork mask before applying it to the Layoutlib screen bitmap.
+                    val maskSource = if (
+                        mask.width == layout.width && mask.height == layout.height
+                    ) {
+                        Rect(
+                            layout.displayX - layout.artworkX,
+                            layout.displayY - layout.artworkY,
+                            layout.displayX - layout.artworkX + layout.displayWidth,
+                            layout.displayY - layout.artworkY + layout.displayHeight
+                        )
+                    } else {
+                        Rect(0, 0, mask.width, mask.height)
+                    }
                     val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                        // Device-art masks define the visible display area. Retain screen
-                        // pixels where the mask is opaque, including Pixel 9 Pro Fold.
-                        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+                        // Fold mask artwork is an inverse cutout; the other bundled mask
+                        // assets mark the visible screen region directly.
+                        xfermode = PorterDuffXfermode(
+                            if (layout.maskIsCutout) PorterDuff.Mode.DST_OUT
+                            else PorterDuff.Mode.DST_IN
+                        )
                     }
                     Canvas(screenLayer).drawBitmap(
                         mask,
-                        null,
+                        maskSource,
                         Rect(0, 0, layout.displayWidth, layout.displayHeight),
                         maskPaint
                     )
@@ -219,6 +238,7 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
             artworkY = part1.value("y")?.toIntOrNull() ?: 0,
             background = "$root/$backgroundName",
             mask = maskName?.let { "$root/$it" },
+            maskIsCutout = root == "pixel_9_pro_fold/default",
             foreground = foregroundName?.let { "$root/$it" }
         )
     }
