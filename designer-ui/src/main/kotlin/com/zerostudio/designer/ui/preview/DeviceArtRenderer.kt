@@ -62,7 +62,6 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
         val artworkY: Int,
         val background: String,
         val mask: String?,
-        val maskIsCutout: Boolean,
         val foreground: String?
     )
 
@@ -117,13 +116,9 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
                 layout.mask?.let { maskPath ->
                     val mask = bitmap(maskPath)
                     val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                        // Pixel 9 Pro Fold's bundled inner-display mask is an inverse
-                        // cutout: opaque pixels describe the bezel, not the display.
-                        // Subtract it from the screen layer instead of retaining it.
-                        xfermode = PorterDuffXfermode(
-                            if (layout.maskIsCutout) PorterDuff.Mode.DST_OUT
-                            else PorterDuff.Mode.DST_IN
-                        )
+                        // Device-art masks define the visible display area. Retain screen
+                        // pixels where the mask is opaque, including Pixel 9 Pro Fold.
+                        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
                     }
                     Canvas(screenLayer).drawBitmap(
                         mask,
@@ -224,7 +219,6 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
             artworkY = part1.value("y")?.toIntOrNull() ?: 0,
             background = "$root/$backgroundName",
             mask = maskName?.let { "$root/$it" },
-            maskIsCutout = root == "pixel_9_pro_fold/default",
             foreground = foregroundName?.let { "$root/$it" }
         )
     }
