@@ -238,7 +238,7 @@ class DeviceArtRenderer(private val context: Context) : AutoCloseable {
             artworkY = part1.value("y")?.toIntOrNull() ?: 0,
             background = "$root/$backgroundName",
             mask = maskName?.let { "$root/$it" },
-            maskIsCutout = root == "pixel_9_pro_fold/default",
+            maskIsCutout = root == "pixel_9_pro_fold/default" || root == "pixel_tablet",
             foreground = foregroundName?.let { "$root/$it" }
         )
     }
