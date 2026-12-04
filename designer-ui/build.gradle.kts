@@ -48,5 +48,9 @@ dependencies {
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
+    // The AndroidX extension JUnit API does not guarantee the runner is present
+    // on the instrumentation APK runtime classpath. AGP launches this class
+    // from the test APK, so declare it explicitly.
+    androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation(libs.androidx.test.ext.junit)
 }
