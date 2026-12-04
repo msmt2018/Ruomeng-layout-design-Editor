@@ -17,6 +17,13 @@ val copyDeviceArtAssets by tasks.registering(Sync::class) {
 android {
     namespace = "com.zerostudio.designer.ui"
 
+    defaultConfig {
+        // The instrumentation APK contains the Compose UI runtime and its
+        // transitive AndroidX dependencies. Keep its DEX output multidex-capable
+        // instead of failing when the test runtime exceeds the 64K reference limit.
+        multiDexEnabled = true
+    }
+
     sourceSets {
         getByName("main") {
             assets.srcDir(deviceArtAssetsDirectory.get().asFile)
