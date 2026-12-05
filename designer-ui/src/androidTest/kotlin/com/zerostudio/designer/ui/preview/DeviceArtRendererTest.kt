@@ -54,10 +54,28 @@ class DeviceArtRendererTest {
                     )
                     val centerX = (displayBounds.left + displayBounds.right) / 2
                     val centerY = (displayBounds.top + displayBounds.bottom) / 2
+                    val centerPixel = composed.getPixel(centerX, centerY)
+                    // The TV foreground contains a translucent glass/reflection layer, so
+                    // its final pixel is not byte-for-byte equal to the source screen color.
+                    // Verify that the opaque magenta screen remains visible beneath it.
                     assertEquals(
-                        "${device.id} screen bitmap must occupy the artwork display rectangle",
-                        0xFFFF00FF.toInt(),
-                        composed.getPixel(centerX, centerY)
+                        "${device.id} display center must remain opaque",
+                        0xFF,
+                        (centerPixel ushr 24) and 0xFF
+                    )
+                    assertEquals(
+                        "${device.id} display center must preserve screen red",
+                        0xFF,
+                        (centerPixel ushr 16) and 0xFF
+                    )
+                    assertEquals(
+                        "${device.id} display center must preserve screen blue",
+                        0xFF,
+                        centerPixel and 0xFF
+                    )
+                    assertTrue(
+                        "${device.id} foreground must not obscure the screen center",
+                        (centerPixel ushr 8 and 0xFF) <= 0x40
                     )
                 } finally {
                     composed.recycle()
